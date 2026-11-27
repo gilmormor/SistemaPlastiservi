@@ -2056,3 +2056,5 @@ Route::get('regprodlote/corregir/{id}', 'RegProdLoteController@corregir')->name(
 Route::get('aprobregprodlote', 'AprobRegProdLoteController@index')->name('aprobregprodlote');
 Route::get('aprobregprodlotepage', 'AprobRegProdLoteController@page')->name('aprobregprodlotepage');
 Route::get('aprobregprodlote/totalizar', 'AprobRegProdLoteController@totalizar')->name('aprobregprodlote_totalizar');
+// Lo ultimo aprobado, con su numero de lote: al cerrar el aviso ese numero se perdia
+Route::get('aprobregprodlote/ultimos', 'AprobRegProdLoteController@ultimos')->name('aprobregprodlote_ultimos');

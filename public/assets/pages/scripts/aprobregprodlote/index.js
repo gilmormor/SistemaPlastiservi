@@ -26,6 +26,7 @@ $(document).ready(function () {
     /* Primera carga: se consulta solo, sin filtros. Entrar y ver cuantos hay
        pendientes es justo lo que esta pantalla viene a resolver. */
     consultar();
+    cargarUltimos();
 
     $('#btnconsultar').on('click', consultar);
 
@@ -115,6 +116,47 @@ function totalizar(aux_qs) {
             $('#tot-total').text(d.total);
             $('#tot-kg').text(MASKLA(d.kgprod, 2));
             $('#tot-bloq').text(d.bloqueados);
+        }
+    });
+}
+
+/* ------------------------------------------------------- ultimos aprobados */
+function cargarUltimos() {
+    $.ajax({
+        url : '/aprobregprodlote/ultimos',
+        type: 'GET',
+        success: function (resp) {
+            var aux_filas = resp.data || [];
+            if (!aux_filas.length) {
+                $('#tbody-ultimos').html('<tr><td colspan="10" class="text-muted">Todavía no hay registros aprobados en sus etapas.</td></tr>');
+                return;
+            }
+            var h = '';
+            for (var i = 0; i < aux_filas.length; i++) {
+                var f = aux_filas[i];
+                /* Lo aprobado por uno mismo se marca: la pregunta que resuelve
+                   este bloque es "cual acabo de aprobar yo". */
+                h += '<tr' + (f.es_mio == 1 ? ' style="background:#f4fbf4;"' : '') + '>'
+                   + '<td><strong>#' + f.lote_id + '</strong></td>'
+                   + '<td>' + (f.fecha_txt || '') + '</td>'
+                   + '<td>' + (f.etapaprod_nombre || '') + '</td>'
+                   + '<td>' + f.producto_id + '</td>'
+                   + '<td>' + (f.producto_nombre || '') + '</td>'
+                   + '<td class="text-right">' + MASKLA(f.kgprod, 2) + '</td>'
+                   + '<td>' + (f.op_id || '') + '</td>'
+                   + '<td>' + (f.operario_nombre || '') + '</td>'
+                   + '<td>' + (f.aprobo_nombre || ('usuario ' + f.aprobusu_id))
+                   + (f.es_mio == 1 ? ' <span class="label label-success" style="font-size:10px;">yo</span>' : '')
+                   + '</td>'
+                   + '<td><a class="btn-accion-tabla btn-sm tooltipsC" title="Ver etiqueta del lote ' + f.lote_id + '"'
+                   + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-regprod\')">'
+                   + '<i class="fa fa-fw fa-tag"></i></a></td>'
+                   + '</tr>';
+            }
+            $('#tbody-ultimos').html(h);
+        },
+        error: function () {
+            $('#tbody-ultimos').html('<tr><td colspan="10" class="text-muted">No se pudo cargar.</td></tr>');
         }
     });
 }
@@ -383,10 +425,24 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                 $("#fila" + id).remove();
                 totalizar(datosFiltros());
 
+                /* El lote recien creado se agrega al bloque de abajo y el
+                   bloque se abre: asi el numero queda a la vista aunque se
+                   cierre el aviso, que es lo que obligaba a ir a buscarlo a la
+                   trazabilidad de la OP. */
+                cargarUltimos();
+                var $aux_box = $('#box-ultimos');
+                if ($aux_box.hasClass('collapsed-box')) {
+                    $aux_box.find('[data-widget="collapse"]').trigger('click');
+                }
+
                 if (respuesta.opdetregprod_id) {
+                    /* El numero de lote va en el titulo y no solo en el boton:
+                       es el dato que hace falta despues y, si se cierra el
+                       aviso, queda igual en "Ultimos aprobados". */
                     swal({
-                        title  : 'Registro aprobado',
-                        text   : '¿Desea ver la etiqueta?',
+                        title  : 'Aprobado — lote #' + respuesta.opdetregprod_id,
+                        text   : 'Quedó registrado como lote N° ' + respuesta.opdetregprod_id
+                               + '. ¿Desea ver la etiqueta?',
                         icon   : 'success',
                         buttons: { cancel: 'No', confirm: 'Ver etiqueta' }
                     }).then(function (value) {

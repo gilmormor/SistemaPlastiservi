@@ -113,6 +113,74 @@ class AprobRegProdLoteController extends Controller
     }
 
     /**
+     * Lo ultimo que se aprobo, con su numero de lote.
+     *
+     * Al aprobar, el numero de lote solo aparece en el aviso del momento: si se
+     * cierra, la unica forma de recuperarlo era saber la OP y entrar a la
+     * trazabilidad. Aqui queda a la vista, en la misma pantalla donde se
+     * aprueba, con el enlace para volver a abrir la etiqueta.
+     *
+     * Muestra lo aprobado en SUS etapas y sucursales -no solo lo suyo- con la
+     * columna de quien aprobo: en un turno compartido tambien hace falta saber
+     * si un lote ya lo tomo otro supervisor. El alcance es el mismo de la
+     * pantalla, asi que no se ve nada que no se pudiera ver ya.
+     */
+    public function ultimos(Request $request)
+    {
+        can('listar-registro-produccion-aprobar-lote');
+
+        $user       = Usuario::findOrFail(auth()->id());
+        $sucurArray = $user->sucursales->pluck('id')->toArray();
+        $aux_etapas = array_keys($this->etapasDelUsuario());
+
+        if (count($aux_etapas) == 0 || count($sucurArray) == 0) {
+            return response()->json(['data' => []]);
+        }
+
+        /* La fecha es created_at del lote -el momento en que se creo al
+           aprobar- y NO aprobfechahora: ese campo se arrastra del registro
+           temporal y puede venir de dias antes. El lote 73 se creo el 27/11
+           16:55 y su aprobfechahora dice 23/11 15:42.
+
+           El nombre de quien aprobo sale de usuario y no de persona: un mismo
+           usuario puede tener MAS DE UNA persona -el 99 tiene dos- y el join
+           duplicaba la fila del lote, una por cada nombre. */
+        $datas = DB::select(
+            "SELECT odrp.id AS lote_id,
+                    DATE_FORMAT(odrp.created_at, '%d/%m/%Y %H:%i') AS fecha_txt,
+                    odrp.producto_id, odrp.kgprod, odrp.cantprod,
+                    odrp.opdet_id, opdet.op_id,
+                    ep.nombre AS etapaprod_nombre,
+                    oper.nombre AS operario_nombre,
+                    usu.nombre AS aprobo_nombre,
+                    odrp.aprobusu_id
+               FROM opdetregprod odrp
+               INNER JOIN etapaprod ep  ON ep.id = odrp.etapaprod_id
+               INNER JOIN opdet         ON opdet.id = odrp.opdet_id
+               LEFT  JOIN operario oper ON oper.id = odrp.operario_id
+               LEFT  JOIN usuario usu   ON usu.id = odrp.aprobusu_id
+              WHERE odrp.deleted_at IS NULL
+                AND odrp.etapaprod_id IN (" . implode(',', $aux_etapas) . ")
+                AND odrp.sucursal_id  IN (" . implode(',', $sucurArray) . ")
+              ORDER BY odrp.id DESC
+              LIMIT 15"
+        );
+
+        /* Mismo recordatorio de nombres que en el listado: el producto se
+           repite entre lotes y no hay por que consultarlo dos veces. */
+        $aux_nombres = [];
+        foreach ($datas as &$d) {
+            if (!array_key_exists($d->producto_id, $aux_nombres)) {
+                $aux_nombres[$d->producto_id] = Producto::atributosProducto($d->producto_id)["nombre"];
+            }
+            $d->producto_nombre = $aux_nombres[$d->producto_id];
+            $d->es_mio          = ($d->aprobusu_id == $user->id) ? 1 : 0;
+        }
+
+        return response()->json(['data' => $datas]);
+    }
+
+    /**
      * Normaliza una fecha escrita como dd/mm/aaaa a aaaa-mm-dd.
      * El date-picker entrega dd/mm/aaaa y MySQL no compara eso contra un
      * datetime: sin esto el filtro de fechas no devuelve lo que debe.

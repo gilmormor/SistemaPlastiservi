@@ -161,6 +161,49 @@ Aprobar Reg Prod x Lote
     </div>
 </div>
 
+{{-- Lo último aprobado, con su número de lote.
+     Al aprobar, ese número solo aparece en el aviso del momento: si se cierra,
+     recuperarlo obligaba a saber la OP y entrar a la trazabilidad. Aquí queda a
+     la vista, y el icono vuelve a abrir la etiqueta. --}}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="box box-success collapsed-box" id="box-ultimos">
+            <div class="box-header with-border">
+                <h3 class="box-title">
+                    <i class="fa fa-check-circle"></i> Últimos aprobados
+                    <small class="text-muted" style="font-size:12px;">— los 15 más recientes de sus etapas</small>
+                </h3>
+                <div class="box-tools pull-right">
+                    <button type="button" class="btn btn-box-tool" data-widget="collapse"><i class="fa fa-plus"></i></button>
+                </div>
+            </div>
+            <div class="box-body">
+                <div class="table-responsive">
+                    <table class="table table-condensed table-bordered table-hover" style="font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th title="N° de lote creado al aprobar">Lote</th>
+                                <th>Fecha</th>
+                                <th>Etapa</th>
+                                <th>CodProd</th>
+                                <th>Producto</th>
+                                <th class="text-right">Kg</th>
+                                <th>OP</th>
+                                <th>Operario</th>
+                                <th>Aprobó</th>
+                                <th title="Ver la etiqueta del lote">Etiqueta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-ultimos">
+                            <tr><td colspan="10" class="text-muted">Cargando…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Rechazo: la observación es obligatoria, por eso tiene modal propio y no un
      swal de confirmación como la aprobación. --}}
 <div class="modal fade" id="modalRechazarRP" tabindex="-1" role="dialog">
