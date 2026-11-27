@@ -1,0 +1,410 @@
+/* ====================================================================
+   APROBAR REGISTRO DE PRODUCCION x LOTE — todas las etapas juntas.
+
+   La pantalla de siempre obliga a elegir una etapa antes de ver nada, asi que
+   el supervisor no sabe cuantos registros tiene pendientes hasta entrar etapa
+   por etapa. Aqui los ve todos y filtra.
+
+   Aprobar y rechazar NO se reimplementan: van a la misma ruta de siempre,
+   opdetregprodtempaprobsup/aprob/{id}, que es donde vive el control de orden,
+   la bodega destino, el movimiento de inventario y la trazabilidad. Esta
+   pantalla solo decide QUE registro se manda y con que motivo.
+   ==================================================================== */
+
+var ARP_TABLA   = null;
+var ARP_RECH_ID = null;   // registro que se esta rechazando en el modal
+
+$(document).ready(function () {
+
+    $('.date-picker').datepicker({
+        language      : 'es',
+        format        : 'dd/mm/yyyy',
+        autoclose     : true,
+        todayHighlight: true
+    });
+
+    /* Primera carga: se consulta solo, sin filtros. Entrar y ver cuantos hay
+       pendientes es justo lo que esta pantalla viene a resolver. */
+    consultar();
+
+    $('#btnconsultar').on('click', consultar);
+
+    $('#btnlimpiar').on('click', function () {
+        $('#etapaprod_id').val([]);
+        if ($('#etapaprod_id').selectpicker) { $('#etapaprod_id').selectpicker('refresh'); }
+        $('#operario_id, #sucursal_id').val('');
+        if ($('#operario_id').selectpicker) { $('#operario_id, #sucursal_id').selectpicker('refresh'); }
+        $('#notaventa_id, #ot_id, #op_id, #producto_idPxP, #fecha_desde, #fecha_hasta').val('');
+        consultar();
+    });
+
+    /* Solo digitos en los campos de codigo; coma tambien en producto, que
+       admite una lista. */
+    $('#notaventa_id, #ot_id, #op_id').on('input', function () {
+        $(this).val($(this).val().replace(/[^0-9]/g, ''));
+    });
+    $('#producto_idPxP').on('input', function () {
+        $(this).val($(this).val().replace(/[^0-9,]/g, ''));
+    });
+
+    /* Buscar producto: mismo patron que reportccmuestra y reportinvmov. */
+    $('#btnbuscarproducto').on('click', function () {
+        $(".input-sm").val('');
+        var aux_id = $('#producto_idPxP').val();
+        $('#tabla-data-productos').DataTable().ajax
+            .url('producto/productobuscarpage/?cliente_id=&sucursal_id=&producto_id=').load();
+
+        if (aux_id == null || aux_id.length === 0 || /^\s+$/.test(aux_id)) {
+            $('#divprodselec').hide();
+            $('#productos').html('');
+        } else {
+            var arr = aux_id.split(',');
+            $('#productos').html('');
+            for (var i = 0; i < arr.length; i++) {
+                $('#productos').append("<option value='" + arr[i] + "' selected>" + arr[i] + "</option>");
+            }
+            $('#divprodselec').show();
+        }
+        $('#myModalBuscarProd').modal('show');
+    });
+
+    /* Rechazar: el motivo es obligatorio. Se valida aqui y el boton no envia
+       nada hasta que haya texto. */
+    $('#btnrechazarRP').on('click', function () {
+        var aux_obs = $.trim($('#rp-rech-obs').val());
+        if (aux_obs === '') {
+            $('#rp-rech-error').show();
+            $('#rp-rech-obs').focus();
+            return;
+        }
+        $('#rp-rech-error').hide();
+        enviarAprobacion(ARP_RECH_ID, 3, aux_obs, null);
+        $('#modalRechazarRP').modal('hide');
+    });
+
+    $('#rp-rech-obs').on('input', function () {
+        if ($.trim($(this).val()) !== '') { $('#rp-rech-error').hide(); }
+    });
+});
+
+/* ------------------------------------------------------------------ filtros */
+function datosFiltros() {
+    var aux_etapas = $('#etapaprod_id').val() || [];
+    return '?etapaprod_id='  + encodeURIComponent(aux_etapas.join(','))
+         + '&operario_id='   + $('#operario_id').val()
+         + '&sucursal_id='   + $('#sucursal_id').val()
+         + '&notaventa_id='  + $('#notaventa_id').val()
+         + '&ot_id='         + $('#ot_id').val()
+         + '&op_id='         + $('#op_id').val()
+         + '&producto_idPxP=' + encodeURIComponent($('#producto_idPxP').val())
+         + '&fecha_desde='   + encodeURIComponent($('#fecha_desde').val())
+         + '&fecha_hasta='   + encodeURIComponent($('#fecha_hasta').val());
+}
+
+function consultar() {
+    var aux_qs = datosFiltros();
+    configurarTabla('/aprobregprodlotepage' + aux_qs);
+    totalizar(aux_qs);
+}
+
+function totalizar(aux_qs) {
+    $.ajax({
+        url: '/aprobregprodlote/totalizar' + aux_qs,
+        type: 'GET',
+        success: function (d) {
+            $('#tot-total').text(d.total);
+            $('#tot-kg').text(MASKLA(d.kgprod, 2));
+            $('#tot-bloq').text(d.bloqueados);
+        }
+    });
+}
+
+/* ------------------------------------------------------------------- tabla */
+function configurarTabla(url) {
+    if ($.fn.DataTable.isDataTable('#tabla-data')) {
+        /* Solo se destruye la instancia; el <thead> se conserva. */
+        $('#tabla-data').DataTable().destroy();
+    }
+
+    ARP_TABLA = $('#tabla-data').DataTable({
+        'paging'      : true,
+        'lengthChange': true,
+        'searching'   : true,
+        'ordering'    : true,
+        'info'        : true,
+        'autoWidth'   : false,
+        'processing'  : true,
+        'serverSide'  : true,
+        'ajax'        : url,
+        'order'       : [[0, 'desc']],
+        'columns'     : [
+            {data: 'id'},                   // 0
+            {data: 'etapaprod_nombre'},     // 1
+            {defaultContent: ``},           // 2  trazabilidad NV/OT/OP
+            {data: 'producto_id'},          // 3
+            {data: 'producto_nombre'},      // 4
+            {data: 'razonsocial'},          // 5
+            {data: 'opdet_kgrec'},          // 6
+            {data: 'opdet_kgprod'},         // 7
+            {data: 'opdet_kgscrap'},        // 8
+            {data: 'kgprod'},               // 9
+            {data: 'kgscrap'},              // 10
+            {data: 'kgsaldo'},              // 11
+            {data: 'updatednum_at', className: "ocultar"}, // 12
+            {data: 'maquina_nombre'},       // 13
+            {data: 'operario_nombre'},      // 14
+            {data: 'fecharegistro_txt'},    // 15
+            {defaultContent: ``},           // 16 cierre UM
+            {defaultContent: ``}            // 17 acciones
+        ],
+        "language": {
+            "url": "https://cdn.datatables.net/plug-ins/1.10.20/i18n/Spanish.json"
+        },
+        "createdRow": function (row, data, index) {
+            $(row).attr('id', 'fila' + data.id);
+            $(row).attr('name', 'fila' + data.id);
+            $(row).attr('updated_at', data.updatednum_at);
+
+            // Muestra fisica para CC: mismo resaltado que la pantalla de siempre
+            if (data.es_muestra == 1) {
+                $(row).css('background', '#fff3e0');
+                var idCell = $('td', row).eq(0);
+                idCell.html(idCell.text()
+                    + '<br><span class="label" style="background:#e65100;color:#fff;font-size:10px;padding:2px 5px;">'
+                    + '<i class="fa fa-flask"></i> MUESTRA CC</span>');
+            }
+
+            /* Trazabilidad: NV (puede ser mas de una), OT, item de OT, OP y el
+               propio registro. Mismos enlaces que la pantalla de siempre. */
+            var aux_text = '';
+            if (data.notaventa_ids) {
+                var aux_nvs = String(data.notaventa_ids).split(',');
+                for (var n = 0; n < aux_nvs.length; n++) {
+                    aux_text += `<a class="btn-accion-tabla btn-sm tooltipsC" title="Nota Venta ${aux_nvs[n]}" onclick="genpdfNV(${aux_nvs[n]},1)" style="padding-left: 0px;">
+                        ${aux_nvs[n]}
+                    </a>`;
+                }
+            }
+            aux_text += `
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
+                    ${data.ot_id}
+                </a>
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo Detalle" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
+                    ${data.otdet_id}
+                </a>
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion ${data.op_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
+                    ${data.op_id}
+                </a>
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion Detalle ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
+                    ${data.id}
+                </a>`;
+            $('td', row).eq(2).html(aux_text);
+
+            // Codigo de producto: enlace al acuerdo tecnico y al arte, si los tiene
+            if (data.acuerdotecnico_id != null) {
+                var aux_cliente_id = data.hasOwnProperty('cliente_id') && data.cliente_id ? data.cliente_id : 0;
+                aux_text =
+                `<a style="padding-left: 0px;" class="btn-accion-tabla btn-sm tooltipsC" title="Acuerdo Técnico" onclick='genpdfAcuTec(${data.acuerdotecnico_id},${aux_cliente_id},"")'>
+                    ${data.producto_id}
+                </a>`;
+                if (data.at_impresofoto != "" && data.at_impresofoto != null) {
+                    aux_text +=
+                        `<a class="btn-accion-tabla btn-sm tooltipsC" title="Ver Imagen" onclick='verpdf2(\"at/${data.at_impresofoto}\",2,"","ver-arte-acuerdo-tecnico")'>
+                            <i class="fa fa-fw fa-photo"></i>
+                        </a>`;
+                }
+                $('td', row).eq(3).html(aux_text);
+            }
+
+            // Columnas numericas: alineadas a la derecha y con separador de miles
+            var aux_nums = [
+                [6,  data.opdet_kgrec],
+                [7,  data.opdet_kgprod],
+                [8,  data.opdet_kgscrap],
+                [9,  data.kgprod],
+                [10, data.kgscrap],
+                [11, data.kgsaldo]
+            ];
+            for (var k = 0; k < aux_nums.length; k++) {
+                var aux_c = aux_nums[k][0], aux_v = aux_nums[k][1];
+                $('td', row).eq(aux_c).attr('style', 'text-align:right');
+                $('td', row).eq(aux_c).attr('data-order', aux_v);
+                $('td', row).eq(aux_c).attr('data-search', aux_v);
+                $('td', row).eq(aux_c).html(MASKLA(aux_v, 2));
+            }
+
+            $('td', row).eq(12).attr('updated_at', data.updatednum_at);
+            $('td', row).eq(12).addClass('updated_at');
+
+            // Cierre de la unidad de medida de salida
+            var aux_cantprod = parseFloat(data.cantprod) || 0;
+            var aux_umSal    = data.unidadmedidasal_nombre ? data.unidadmedidasal_nombre : 'UM salida';
+            if (data.rollo_cerrado == 1 || aux_cantprod > 0) {
+                $('td', row).eq(16).html(
+                    `<span class="label" style="background-color:#5cb85c;color:#fff;padding:4px 8px;font-size:11px;" title="Este registro cerro ${aux_cantprod} ${aux_umSal}(s) de salida de la etapa">✔ ${aux_umSal} Cerrado: ${aux_cantprod}</span>`
+                );
+            } else {
+                $('td', row).eq(16).html(
+                    `<span class="label" style="background-color:#f0ad4e;color:#fff;padding:4px 8px;font-size:11px;" title="Registro parcial: kg procesados que aun no completan un(a) ${aux_umSal} de salida de la etapa">⚠ ${aux_umSal} Abierto (parcial)</span>`
+                );
+            }
+
+            /* Aprobar y rechazar, separados. Las reglas de orden dentro del
+               rollo llegan calculadas desde el SQL: si no corresponde, el boton
+               sale deshabilitado y el motivo va en el title. El servidor lo
+               vuelve a validar igual. */
+            var aux_pAprob = (data.puede_aprobar == 1 || data.puede_aprobar === true) ? 1 : 0;
+            var aux_pRech  = (data.puede_rechazar == 1 || data.puede_rechazar === true) ? 1 : 0;
+
+            var aux_btnAp = aux_pAprob
+                ? `<a class="btn btn-success btn-xs tooltipsC" title="Aprobar este registro"
+                       onclick="aprobarRP(${data.id})" style="margin-right:4px;">
+                       <i class="fa fa-thumbs-up"></i>
+                   </a>`
+                : `<a class="btn btn-success btn-xs tooltipsC disabled" style="margin-right:4px;opacity:.45;cursor:not-allowed;"
+                       title="No se puede aprobar: hay un registro anterior pendiente del mismo rollo. Apruebe primero el anterior.">
+                       <i class="fa fa-thumbs-up"></i>
+                   </a>`;
+
+            var aux_btnRe = aux_pRech
+                ? `<a class="btn btn-danger btn-xs tooltipsC" title="Rechazar este registro"
+                       onclick="rechazarRP(${data.id}, '${String(data.producto_id)}', '${String(data.etapaprod_nombre).replace(/'/g, "")}')">
+                       <i class="fa fa-thumbs-down"></i>
+                   </a>`
+                : `<a class="btn btn-danger btn-xs tooltipsC disabled" style="opacity:.45;cursor:not-allowed;"
+                       title="No se puede rechazar: hay un registro posterior del mismo rollo. Rechace primero el posterior.">
+                       <i class="fa fa-thumbs-down"></i>
+                   </a>`;
+
+            $('td', row).eq(17).html(aux_btnAp + aux_btnRe);
+        }
+    });
+}
+
+/* --------------------------------------------------------------- aprobar */
+function aprobarRP(id) {
+    /* La bodega destino la decide la etapa: si tiene una sola se manda sin
+       preguntar, y si tiene varias hay que elegir. Mismo criterio y misma ruta
+       que la pantalla de siempre. */
+    $.get('/opdetregprodtempaprobsup/' + id + '/bodegas', function (resp) {
+        if (resp.count > 1) {
+            var aux_opts = resp.bodegas.map(function (b) {
+                return '<option value="' + b.id + '">' + b.nombre + '</option>';
+            }).join('');
+            swal({
+                title  : 'Bodega de producción destino',
+                text   : 'Esta etapa tiene varias bodegas. ¿Dónde se registra la producción?',
+                content: {
+                    element   : 'select',
+                    attributes: { id: 'arp-select-bodega', className: 'form-control', innerHTML: aux_opts }
+                },
+                buttons: { cancel: 'Cancelar', confirm: 'Aprobar' }
+            }).then(function (value) {
+                if (value) {
+                    enviarAprobacion(id, 2, '', document.getElementById('arp-select-bodega').value);
+                }
+            });
+            return;
+        }
+
+        var aux_bodega = (resp.count === 1) ? resp.bodegas[0].id : null;
+        swal({
+            title  : '¿ Seguro desea Aprobar ?',
+            text   : 'Esta acción no se puede deshacer!',
+            icon   : 'warning',
+            buttons: { cancel: 'Cancelar', confirm: 'Aceptar' }
+        }).then(function (value) {
+            if (value) { enviarAprobacion(id, 2, '', aux_bodega); }
+        });
+    }).fail(function () {
+        Biblioteca.notificaciones('No se pudo consultar la bodega de la etapa.', 'Plastiservi', 'error');
+    });
+}
+
+/* --------------------------------------------------------------- rechazar */
+function rechazarRP(id, producto_id, etapa_nombre) {
+    ARP_RECH_ID = id;
+    $('#rp-rech-id').text('#' + id);
+    $('#rp-rech-resumen').html('Producto <strong>' + producto_id + '</strong> — etapa <strong>' + etapa_nombre + '</strong>.'
+        + ' El operario verá este motivo para poder corregirlo.');
+    $('#rp-rech-obs').val('');
+    $('#rp-rech-error').hide();
+    $('#modalRechazarRP').modal('show');
+    setTimeout(function () { $('#rp-rech-obs').focus(); }, 400);
+}
+
+/* ------------------------------------------------- envio (la ruta de siempre) */
+function enviarAprobacion(id, staaprob, obs, invbodega_id) {
+    var data = {
+        id        : id,
+        staaprob  : staaprob,
+        obsaprob  : obs,
+        /* El registro pudo cambiar mientras la pantalla estaba abierta: el
+           servidor compara este updated_at con el de la base y rechaza si no
+           coincide. El valor se guarda en la fila al pintarla. */
+        updated_at: $("#fila" + id).attr("updated_at"),
+        _token    : $('meta[name="csrf-token"]').attr('content') || $('input[name=_token]').val()
+    };
+    if (invbodega_id) {
+        data['invbodega_id'] = invbodega_id;
+    }
+
+    $.ajax({
+        url : '/opdetregprodtempaprobsup/aprob/' + id,
+        type: 'POST',
+        data: data,
+        success: function (respuesta) {
+            /* resp 2 = el servidor pide bodega. Puede pasar si la etapa quedo
+               con varias despues de pintar la pantalla. */
+            if (respuesta.resp == 2) {
+                var aux_opts = respuesta.bodegas.map(function (b) {
+                    return '<option value="' + b.id + '">' + b.nombre + '</option>';
+                }).join('');
+                swal({
+                    title  : 'Seleccionar bodega de producción',
+                    content: {
+                        element   : 'select',
+                        attributes: { id: 'arp-select-bodega2', className: 'form-control', innerHTML: aux_opts }
+                    },
+                    buttons: { cancel: 'Cancelar', confirm: 'Confirmar' }
+                }).then(function (value) {
+                    if (value) {
+                        enviarAprobacion(id, staaprob, obs, document.getElementById('arp-select-bodega2').value);
+                    }
+                });
+                return;
+            }
+
+            Biblioteca.notificaciones(respuesta.mensaje, 'Plastiservi', respuesta.tipmen);
+
+            if (respuesta.resp == 1) {
+                /* Se quita la fila y se refrescan los totales: lo que queda en
+                   pantalla es lo que sigue pendiente. */
+                $("#fila" + id).remove();
+                totalizar(datosFiltros());
+
+                if (respuesta.opdetregprod_id) {
+                    swal({
+                        title  : 'Registro aprobado',
+                        text   : '¿Desea ver la etiqueta?',
+                        icon   : 'success',
+                        buttons: { cancel: 'No', confirm: 'Ver etiqueta' }
+                    }).then(function (value) {
+                        if (value) {
+                            $('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
+                            $('#ifrEtiquetaEtapa').attr('src', '/opdetregprodtempaprobsup/etiqueta-etapa/' + respuesta.opdetregprod_id);
+                            $('#modalEtiquetaEtapa').modal('show');
+                        }
+                    });
+                }
+            } else {
+                /* Rechazo del servidor -orden, registro modificado por otro-:
+                   se recarga para que la pantalla muestre el estado real. */
+                consultar();
+            }
+        },
+        error: function () {
+            Biblioteca.notificaciones('Error de conexión.', 'Plastiservi', 'error');
+        }
+    });
+}

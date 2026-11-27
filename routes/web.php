@@ -2047,3 +2047,12 @@ Route::get('regprodlote/consultar/{id}', 'RegProdLoteController@consultar')->nam
 Route::post('regprodlote/buscar', 'RegProdLoteController@buscar')->name('regprodlote_buscar');
 // Corregir un registro rechazado por el supervisor (valida que sea del propio usuario)
 Route::get('regprodlote/corregir/{id}', 'RegProdLoteController@corregir')->name('regprodlote_corregir');
+
+/* ---------------------------------------------------------------------------
+   APROBAR REGISTRO DE PRODUCCION x LOTE — todas las etapas del usuario en una
+   sola pantalla, con filtros. Solo consulta: aprobar y rechazar siguen yendo a
+   opdetregprodtempaprobsup/aprob/{id}, que es donde vive esa logica.
+   --------------------------------------------------------------------------- */
+Route::get('aprobregprodlote', 'AprobRegProdLoteController@index')->name('aprobregprodlote');
+Route::get('aprobregprodlotepage', 'AprobRegProdLoteController@page')->name('aprobregprodlotepage');
+Route::get('aprobregprodlote/totalizar', 'AprobRegProdLoteController@totalizar')->name('aprobregprodlote_totalizar');

@@ -1,0 +1,196 @@
+@extends("theme.$theme.layout")
+@section('titulo')
+Aprobar Reg Prod x Lote
+@endsection
+
+@section("scripts")
+    <script src="{{autoVer("assets/pages/scripts/general.js")}}" type="text/javascript"></script>
+    <script src="{{autoVer("assets/pages/scripts/admin/indexnew.js")}}" type="text/javascript"></script>
+    <script src="{{autoVer("assets/pages/scripts/producto/buscar.js")}}" type="text/javascript"></script>
+    <script src="{{autoVer("assets/pages/scripts/aprobregprodlote/index.js")}}" type="text/javascript"></script>
+@endsection
+
+@section('contenido')
+<div class="row">
+    <div class="col-lg-12">
+        @include('includes.mensaje')
+        <div class="box box-danger">
+            <div class="box-header with-border">
+                <h3 class="box-title">
+                    <i class="fa fa-thumbs-o-up"></i> Aprobar Registro de Produccion x Lote
+                </h3>
+                <div class="box-tools pull-right">
+                    <button type="button" class="btn btn-box-tool" data-widget="collapse"><i class="fa fa-minus"></i></button>
+                </div>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    {{-- Filtros --}}
+                    <div class="col-xs-12 col-md-9 col-sm-12">
+
+                        {{-- Fila 1: Etapa (varias) + Operario --}}
+                        <div class="col-xs-12 col-md-12">
+                            <div class="col-xs-12 col-md-6">
+                                <label>Etapa de producción:</label>
+                                {{-- Solo las etapas asignadas al usuario en personaetapaprod y de
+                                     sus sucursales. El controlador las vuelve a exigir en el WHERE:
+                                     el combo se puede manipular, el permiso no. --}}
+                                <select name="etapaprod_id" id="etapaprod_id" class="selectpicker form-control"
+                                        data-live-search="true" multiple data-actions-box="true"
+                                        title="Todas las mías">
+                                    @foreach($tablas['etapas'] as $aux_id => $aux_nombre)
+                                        <option value="{{$aux_id}}">{{$aux_nombre}}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-xs-12 col-md-6">
+                                <label>Operario:</label>
+                                <select id="operario_id" name="operario_id" class="selectpicker form-control" data-live-search="true">
+                                    <option value="">Todos</option>
+                                    @foreach($tablas['operarios'] as $aux_op)
+                                        <option value="{{$aux_op->id}}">{{$aux_op->nombre}}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        {{-- Fila 2: NV + OT + OP + Producto --}}
+                        <div class="col-xs-12 col-md-12" style="margin-top:8px;">
+                            <div class="col-xs-12 col-md-3">
+                                <label>Nota de venta:</label>
+                                <input type="text" name="notaventa_id" id="notaventa_id" class="form-control" placeholder="N° NV" maxlength="10">
+                            </div>
+                            <div class="col-xs-12 col-md-3">
+                                <label>OT:</label>
+                                <input type="text" name="ot_id" id="ot_id" class="form-control" placeholder="N° OT" maxlength="10">
+                            </div>
+                            <div class="col-xs-12 col-md-3">
+                                <label>OP:</label>
+                                <input type="text" name="op_id" id="op_id" class="form-control" placeholder="N° OP" maxlength="10">
+                            </div>
+                            <div class="col-xs-12 col-md-3">
+                                <label>Producto (código):</label>
+                                <div class="input-group">
+                                    <input type="text" name="producto_idPxP" id="producto_idPxP" class="form-control" tipoval="numericootro" placeholder="ID(s) separados por coma">
+                                    <span class="input-group-btn">
+                                        <button class="btn btn-default" type="button" id="btnbuscarproducto" name="btnbuscarproducto">Buscar</button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Fila 3: Sucursal + Fechas --}}
+                        <div class="col-xs-12 col-md-12" style="margin-top:8px;">
+                            <div class="col-xs-12 col-md-4">
+                                <label>Sucursal:</label>
+                                <select id="sucursal_id" name="sucursal_id" class="selectpicker form-control" data-live-search="true">
+                                    <option value="">Todas</option>
+                                    @foreach($tablas['sucursales'] as $aux_s)
+                                        <option value="{{$aux_s->id}}">{{$aux_s->nombre}}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-xs-12 col-md-4">
+                                <label>Fecha desde:</label>
+                                <input type="text" id="fecha_desde" name="fecha_desde" class="form-control date-picker" placeholder="dd/mm/aaaa" readonly>
+                            </div>
+                            <div class="col-xs-12 col-md-4">
+                                <label>Fecha hasta:</label>
+                                <input type="text" id="fecha_hasta" name="fecha_hasta" class="form-control date-picker" placeholder="dd/mm/aaaa" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Botones acción --}}
+                    <div class="col-xs-12 col-md-3 col-sm-12 text-center" style="padding-top:20px;">
+                        <button type="button" id="btnconsultar" class="btn btn-success btn-block tooltipsC" title="Consultar">
+                            <i class="fa fa-search"></i> Consultar
+                        </button>
+                        <button type="button" id="btnlimpiar" class="btn btn-default btn-block tooltipsC" style="margin-top:6px;" title="Limpiar los filtros">
+                            <i class="fa fa-eraser"></i> Limpiar
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Totalizadores --}}
+                <div class="row" style="margin-top:12px;" id="div-totales">
+                    <div class="col-xs-12">
+                        <div class="col-xs-4 col-md-2 text-center">
+                            <strong>Pendientes</strong><br>
+                            <span id="tot-total" style="font-size:18px; font-weight:bold;">—</span>
+                        </div>
+                        <div class="col-xs-4 col-md-2 text-center">
+                            <strong>Kg a aprobar</strong><br>
+                            <span id="tot-kg" style="font-size:18px; font-weight:bold;">—</span>
+                        </div>
+                        <div class="col-xs-4 col-md-3 text-center">
+                            <strong class="text-red">Esperan a otro registro</strong><br>
+                            <span id="tot-bloq" style="font-size:18px; font-weight:bold;">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive" style="margin-top:10px;">
+                    <table class="table table-striped table-bordered table-hover" id="tabla-data">
+                        <thead>
+                            <tr>
+                                <th class="width70" title="Id Registro produccion temporal">ID</th>
+                                <th class="width70" title="Etapa de produccion">Etapa</th>
+                                <th class="width70" title="Trazabilidad">Trazabilidad</th>
+                                <th class="width70" title="Codigo de Producto">CodProd</th>
+                                <th class="width70" title="Producto">Producto</th>
+                                <th class="width70" title="Razon Social">Razon Social</th>
+                                <th class="width70" title="Kilos recibidos">KgRec</th>
+                                <th class="width70" title="Kilos procesados">KgProc</th>
+                                <th class="width70" title="Kilos de desperdicio">Kg Scrap</th>
+                                <th class="width70" title="Kilos">Kg</th>
+                                <th class="width70" title="Kilos de desperdicio">Kg Scrap</th>
+                                <th class="width70" title="Kilos de saldo">Kg Saldo</th>
+                                <th class="width70" title="Acciones"></th>
+                                <th class="width70" title="Maquina">Maquina</th>
+                                <th class="width70" title="Operario">Operario</th>
+                                <th class="width70" title="Fecha del registro">Fecha</th>
+                                <th class="width70" title="Estado del cierre de la unidad de medida de salida de la etapa (rollo, bolsa, pieza, etc.)">Cierre UM Sal.</th>
+                                <th class="width70" title="Aprobar o rechazar">Accion</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Rechazo: la observación es obligatoria, por eso tiene modal propio y no un
+     swal de confirmación como la aprobación. --}}
+<div class="modal fade" id="modalRechazarRP" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h3 class="modal-title"><i class="fa fa-thumbs-o-down text-red"></i> Rechazar registro <span id="rp-rech-id"></span></h3>
+            </div>
+            <div class="modal-body">
+                <div id="rp-rech-resumen" class="alert alert-warning" style="font-size:12px;"></div>
+                <div class="form-group">
+                    <label for="rp-rech-obs" class="control-label requerido">Motivo del rechazo</label>
+                    <textarea id="rp-rech-obs" class="form-control" rows="3" maxlength="300"
+                              placeholder="Explique por qué se rechaza: el operario lo va a leer para corregirlo"></textarea>
+                    <span class="help-block" id="rp-rech-error" style="color:#dd4b39; display:none;">El motivo del rechazo es obligatorio.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+                <button type="button" id="btnrechazarRP" class="btn btn-danger">
+                    <i class="fa fa-thumbs-o-down"></i> Rechazar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@include('generales.modalpdf')
+@include('generales.verpdf')
+@include('generales.modaletiquetaetapa')
+@include('generales.buscarproductobd')
+@endsection
