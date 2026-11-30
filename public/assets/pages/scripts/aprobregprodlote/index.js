@@ -13,6 +13,7 @@
 
 var ARP_TABLA   = null;
 var ARP_RECH_ID = null;   // registro que se esta rechazando en el modal
+var ARP_ULTIMOS_CARGADOS = false;   // el bloque de abajo se carga al abrirlo, no al entrar
 
 $(document).ready(function () {
 
@@ -23,20 +24,30 @@ $(document).ready(function () {
         todayHighlight: true
     });
 
-    /* Primera carga: se consulta solo, sin filtros. Entrar y ver cuantos hay
-       pendientes es justo lo que esta pantalla viene a resolver. */
-    consultar();
-    cargarUltimos();
+    /* Al entrar NO se consulta nada. La consulta recorre media docena de tablas
+       y la pantalla puede abrirse solo de paso, asi que se espera a que el
+       usuario pulse Consultar. La tabla queda vacia con un aviso. */
+    $('#tbody-vacio-aviso').show();
 
     $('#btnconsultar').on('click', consultar);
 
+    /* Limpiar deja los filtros en blanco pero NO vuelve a consultar: limpiar es
+       para empezar de nuevo, no para pedir otra vez lo mismo sin filtros. */
     $('#btnlimpiar').on('click', function () {
         $('#etapaprod_id').val([]);
         if ($('#etapaprod_id').selectpicker) { $('#etapaprod_id').selectpicker('refresh'); }
         $('#operario_id, #sucursal_id').val('');
         if ($('#operario_id').selectpicker) { $('#operario_id, #sucursal_id').selectpicker('refresh'); }
         $('#notaventa_id, #ot_id, #op_id, #producto_idPxP, #fecha_desde, #fecha_hasta').val('');
-        consultar();
+    });
+
+    /* Los ultimos aprobados se cargan la PRIMERA vez que se abre el bloque, no
+       al entrar: el bloque nace colapsado y consultarlo de entrada seria otra
+       consulta que nadie pidio. Despues de aprobar se recarga solo. */
+    $('#box-ultimos').find('[data-widget="collapse"]').on('click', function () {
+        if (!ARP_ULTIMOS_CARGADOS) {
+            cargarUltimos();
+        }
     });
 
     /* Solo digitos en los campos de codigo; coma tambien en producto, que
@@ -103,21 +114,32 @@ function datosFiltros() {
 }
 
 function consultar() {
-    var aux_qs = datosFiltros();
-    configurarTabla('/aprobregprodlotepage' + aux_qs);
-    totalizar(aux_qs);
+    /* El aviso de "pulse Consultar" se quita en cuanto hay una consulta: a
+       partir de aqui manda DataTables, que pinta su propio mensaje cuando no
+       encuentra nada. */
+    $('#tbody-vacio-aviso').remove();
+
+    /* Una sola peticion: trae las filas Y los totales. */
+    configurarTabla('/aprobregprodlotepage' + datosFiltros());
 }
 
-function totalizar(aux_qs) {
-    $.ajax({
-        url: '/aprobregprodlote/totalizar' + aux_qs,
-        type: 'GET',
-        success: function (d) {
-            $('#tot-total').text(d.total);
-            $('#tot-kg').text(MASKLA(d.kgprod, 2));
-            $('#tot-bloq').text(d.bloqueados);
-        }
+/* Totales a partir de lo que la tabla ya tiene cargado, sin pedir nada al
+   servidor. Se usa al consultar y cada vez que se aprueba o rechaza. */
+function pintarTotales(aux_total, aux_kg, aux_bloq) {
+    $('#tot-total').text(aux_total);
+    $('#tot-kg').text(MASKLA(aux_kg, 2));
+    $('#tot-bloq').text(aux_bloq);
+}
+
+function recalcularTotales() {
+    if (!ARP_TABLA) { return; }
+    var aux_kg = 0, aux_bloq = 0, aux_n = 0;
+    ARP_TABLA.rows().data().each(function (d) {
+        aux_n++;
+        aux_kg += parseFloat(d.kgprod) || 0;
+        if (!(d.puede_aprobar == 1 || d.puede_aprobar === true)) { aux_bloq++; }
     });
+    pintarTotales(aux_n, aux_kg, aux_bloq);
 }
 
 /* ------------------------------------------------------- ultimos aprobados */
@@ -129,6 +151,7 @@ function cargarUltimos() {
             var aux_filas = resp.data || [];
             if (!aux_filas.length) {
                 $('#tbody-ultimos').html('<tr><td colspan="10" class="text-muted">Todavía no hay registros aprobados en sus etapas.</td></tr>');
+                ARP_ULTIMOS_CARGADOS = true;
                 return;
             }
             var h = '';
@@ -154,6 +177,7 @@ function cargarUltimos() {
                    + '</tr>';
             }
             $('#tbody-ultimos').html(h);
+            ARP_ULTIMOS_CARGADOS = true;
         },
         error: function () {
             $('#tbody-ultimos').html('<tr><td colspan="10" class="text-muted">No se pudo cargar.</td></tr>');
@@ -176,8 +200,25 @@ function configurarTabla(url) {
         'info'        : true,
         'autoWidth'   : false,
         'processing'  : true,
-        'serverSide'  : true,
-        'ajax'        : url,
+        /* Paginado en el NAVEGADOR, no en el servidor. Con serverSide el SQL se
+           ejecutaba entero en cada clic de pagina, orden o busqueda -no lleva
+           LIMIT: las filas se traen todas y se recortan en PHP-, asi que lo
+           unico que conseguia era repetir la consulta. Asi se trae una vez y el
+           resto es instantaneo. Son los pendientes de aprobar: decenas, no
+           miles. Si algun dia fueran miles, lo que toca es paginar de verdad en
+           MySQL, no volver a esto. */
+        'serverSide'  : false,
+        'ajax'        : {
+            url    : url,
+            /* La misma respuesta trae los totales de la cabecera: pedirlos
+               aparte era ejecutar la consulta completa otra vez. */
+            dataSrc: function (json) {
+                if (json.totales) {
+                    pintarTotales(json.totales.total, json.totales.kgprod, json.totales.bloqueados);
+                }
+                return json.data;
+            }
+        },
         'order'       : [[0, 'desc']],
         'columns'     : [
             {data: 'id'},                   // 0
@@ -420,10 +461,16 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
             Biblioteca.notificaciones(respuesta.mensaje, 'Plastiservi', respuesta.tipmen);
 
             if (respuesta.resp == 1) {
-                /* Se quita la fila y se refrescan los totales: lo que queda en
-                   pantalla es lo que sigue pendiente. */
-                $("#fila" + id).remove();
-                totalizar(datosFiltros());
+                /* La fila se quita por la API de DataTables y NO del DOM: con el
+                   paginado en el navegador, la tabla guarda sus propios datos y
+                   un tr borrado a mano reaparece al cambiar de pagina.
+                   draw(false) redibuja sin perder la pagina en la que se esta. */
+                if (ARP_TABLA) {
+                    ARP_TABLA.row('#fila' + id).remove().draw(false);
+                    recalcularTotales();
+                } else {
+                    $("#fila" + id).remove();
+                }
 
                 /* El lote recien creado se agrega al bloque de abajo y el
                    bloque se abre: asi el numero queda a la vista aunque se

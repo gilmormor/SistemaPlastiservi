@@ -154,6 +154,18 @@ Aprobar Reg Prod x Lote
                                 <th class="width70" title="Aprobar o rechazar">Accion</th>
                             </tr>
                         </thead>
+                        {{-- Al entrar no se consulta nada: la consulta recorre media docena de
+                             tablas y la pantalla puede abrirse solo de paso. Este aviso ocupa el
+                             lugar de la tabla hasta que se pulsa Consultar; DataTables lo reemplaza
+                             al pintar la primera vez. --}}
+                        <tbody id="tbody-vacio-aviso">
+                            <tr>
+                                <td colspan="18" class="text-center text-muted" style="padding:18px;">
+                                    <i class="fa fa-search"></i>
+                                    Elija los filtros que necesite y pulse <strong>Consultar</strong>.
+                                </td>
+                            </tr>
+                        </tbody>
                     </table>
                 </div>
             </div>

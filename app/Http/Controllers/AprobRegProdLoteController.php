@@ -81,35 +81,33 @@ class AprobRegProdLoteController extends Controller
         return view('aprobregprodlote.index', compact('tablas'));
     }
 
+    /**
+     * Los datos de la tabla Y los totales de la cabecera, en UNA respuesta.
+     *
+     * Los totales se calculan del mismo resultado que ya esta en memoria. Antes
+     * los pedia la pantalla por su cuenta, y eso volvia a ejecutar la consulta
+     * entera -media docena de tablas- para contar tres numeros.
+     */
     public function page(Request $request)
     {
         can('listar-registro-produccion-aprobar-lote');
 
         $datas = $this->consultaSql($request);
-        return datatables()->collection(collect($datas))->toJson();
-    }
 
-    /**
-     * Cuantos pendientes hay, para el contador de la cabecera.
-     * Se calcula con los MISMOS filtros que la tabla.
-     */
-    public function totalizar(Request $request)
-    {
-        can('listar-registro-produccion-aprobar-lote');
-
-        $datas        = $this->consultaSql($request);
-        $aux_kg       = 0;
+        $aux_kg         = 0;
         $aux_bloqueados = 0;
         foreach ($datas as $aux_d) {
             $aux_kg += (float) $aux_d->kgprod;
             if (!$aux_d->puede_aprobar) { $aux_bloqueados++; }
         }
 
-        return response()->json([
-            'total'      => count($datas),
-            'kgprod'     => round($aux_kg, 2),
-            'bloqueados' => $aux_bloqueados,
-        ]);
+        return datatables()->collection(collect($datas))
+            ->with('totales', [
+                'total'      => count($datas),
+                'kgprod'     => round($aux_kg, 2),
+                'bloqueados' => $aux_bloqueados,
+            ])
+            ->toJson();
     }
 
     /**
