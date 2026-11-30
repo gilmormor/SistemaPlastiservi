@@ -219,26 +219,48 @@ function configurarTabla(url) {
                 return json.data;
             }
         },
-        'order'       : [[0, 'desc']],
+        /* Por el ID, que ahora es la columna 1: la 0 son los botones. */
+        'order'       : [[1, 'desc']],
         'columns'     : [
-            {data: 'id'},                   // 0
-            {data: 'etapaprod_nombre'},     // 1
-            {defaultContent: ``},           // 2  trazabilidad NV/OT/OP
-            {data: 'producto_id'},          // 3
-            {data: 'producto_nombre'},      // 4
-            {data: 'razonsocial'},          // 5
-            {data: 'opdet_kgrec'},          // 6
-            {data: 'opdet_kgprod'},         // 7
-            {data: 'opdet_kgscrap'},        // 8
-            {data: 'kgprod'},               // 9
-            {data: 'kgscrap'},              // 10
-            {data: 'kgsaldo'},              // 11
-            {data: 'updatednum_at', className: "ocultar"}, // 12
-            {data: 'maquina_nombre'},       // 13
-            {data: 'operario_nombre'},      // 14
-            {data: 'fecharegistro_txt'},    // 15
-            {defaultContent: ``},           // 16 cierre UM
-            {defaultContent: ``}            // 17 acciones
+            /* La accion va primera y no se ordena por ella. */
+            {defaultContent: ``, orderable: false},   // 0  aprobar / rechazar
+            {data: 'id'},                             // 1
+            {data: 'etapaprod_nombre'},               // 2
+            {defaultContent: ``},                     // 3  trazabilidad NV/OT/OP
+            /* Codigo y nombre del producto en una sola celda. El render agrega el
+               nombre al texto que se busca y se ordena: si no, al escribir el
+               nombre en el buscador no encontraria nada, porque el dato de la
+               columna es el codigo. */
+            {data: 'producto_id', render: function (d, type, row) {
+                if (type === 'filter' || type === 'sort') {
+                    return (row.producto_id || '') + ' ' + (row.producto_nombre || '');
+                }
+                return d;
+            }},                                       // 4
+            {data: 'razonsocial'},                    // 5
+            /* Avance acumulado de la OP: recibido / procesado / scrap. Eran tres
+               columnas para un dato que se lee junto. Se ordena por lo recibido. */
+            {data: 'opdet_kgrec', render: function (d, type, row) {
+                if (type === 'sort' || type === 'type') { return parseFloat(d) || 0; }
+                if (type === 'filter') {
+                    return (row.opdet_kgrec || '') + ' ' + (row.opdet_kgprod || '') + ' ' + (row.opdet_kgscrap || '');
+                }
+                return d;
+            }},                                       // 6
+            {data: 'kgprod'},                         // 7
+            {data: 'kgscrap'},                        // 8
+            {data: 'kgsaldo'},                        // 9
+            {data: 'updatednum_at', className: "ocultar"}, // 10
+            /* Maquina y operario comparten celda: son la misma pregunta -quien lo
+               hizo-. El render deja los dos en el texto buscable. */
+            {data: 'maquina_nombre', render: function (d, type, row) {
+                if (type === 'filter' || type === 'sort') {
+                    return (row.maquina_nombre || '') + ' ' + (row.operario_nombre || '');
+                }
+                return d;
+            }},                                       // 11
+            {data: 'fecharegistro_txt'},              // 12
+            {defaultContent: ``}                      // 13 cierre UM
         ],
         "language": {
             "url": "https://cdn.datatables.net/plug-ins/1.10.20/i18n/Spanish.json"
@@ -251,7 +273,7 @@ function configurarTabla(url) {
             // Muestra fisica para CC: mismo resaltado que la pantalla de siempre
             if (data.es_muestra == 1) {
                 $(row).css('background', '#fff3e0');
-                var idCell = $('td', row).eq(0);
+                var idCell = $('td', row).eq(1);
                 idCell.html(idCell.text()
                     + '<br><span class="label" style="background:#e65100;color:#fff;font-size:10px;padding:2px 5px;">'
                     + '<i class="fa fa-flask"></i> MUESTRA CC</span>');
@@ -281,32 +303,44 @@ function configurarTabla(url) {
                 <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion Detalle ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
                     ${data.id}
                 </a>`;
-            $('td', row).eq(2).html(aux_text);
+            $('td', row).eq(3).html(aux_text);
 
-            // Codigo de producto: enlace al acuerdo tecnico y al arte, si los tiene
+            /* Producto: el codigo arriba -con sus enlaces al acuerdo tecnico y al
+               arte, si los tiene- y el nombre debajo, en la misma celda. */
+            var aux_cod = String(data.producto_id);
             if (data.acuerdotecnico_id != null) {
                 var aux_cliente_id = data.hasOwnProperty('cliente_id') && data.cliente_id ? data.cliente_id : 0;
-                aux_text =
+                aux_cod =
                 `<a style="padding-left: 0px;" class="btn-accion-tabla btn-sm tooltipsC" title="Acuerdo Técnico" onclick='genpdfAcuTec(${data.acuerdotecnico_id},${aux_cliente_id},"")'>
                     ${data.producto_id}
                 </a>`;
                 if (data.at_impresofoto != "" && data.at_impresofoto != null) {
-                    aux_text +=
+                    aux_cod +=
                         `<a class="btn-accion-tabla btn-sm tooltipsC" title="Ver Imagen" onclick='verpdf2(\"at/${data.at_impresofoto}\",2,"","ver-arte-acuerdo-tecnico")'>
                             <i class="fa fa-fw fa-photo"></i>
                         </a>`;
                 }
-                $('td', row).eq(3).html(aux_text);
             }
+            $('td', row).eq(4).html('<strong>' + aux_cod + '</strong>'
+                + '<br><small class="text-muted">' + (data.producto_nombre || '') + '</small>');
 
-            // Columnas numericas: alineadas a la derecha y con separador de miles
+            /* Avance de la OP: los tres acumulados en una celda, con el detalle
+               en el title para no tener que recordar el orden. */
+            $('td', row).eq(6).attr('style', 'text-align:right;white-space:nowrap;');
+            $('td', row).eq(6).attr('title',
+                'Recibido ' + MASKLA(data.opdet_kgrec, 2) + ' kg  |  '
+                + 'Procesado ' + MASKLA(data.opdet_kgprod, 2) + ' kg  |  '
+                + 'Scrap ' + MASKLA(data.opdet_kgscrap, 2) + ' kg');
+            $('td', row).eq(6).addClass('tooltipsC');
+            $('td', row).eq(6).html('<small>' + MASKLA(data.opdet_kgrec, 2)
+                + ' <span class="text-muted">/</span> ' + MASKLA(data.opdet_kgprod, 2)
+                + ' <span class="text-muted">/</span> ' + MASKLA(data.opdet_kgscrap, 2) + '</small>');
+
+            // Kilos de ESTE registro, alineados a la derecha
             var aux_nums = [
-                [6,  data.opdet_kgrec],
-                [7,  data.opdet_kgprod],
-                [8,  data.opdet_kgscrap],
-                [9,  data.kgprod],
-                [10, data.kgscrap],
-                [11, data.kgsaldo]
+                [7, data.kgprod],
+                [8, data.kgscrap],
+                [9, data.kgsaldo]
             ];
             for (var k = 0; k < aux_nums.length; k++) {
                 var aux_c = aux_nums[k][0], aux_v = aux_nums[k][1];
@@ -316,18 +350,22 @@ function configurarTabla(url) {
                 $('td', row).eq(aux_c).html(MASKLA(aux_v, 2));
             }
 
-            $('td', row).eq(12).attr('updated_at', data.updatednum_at);
-            $('td', row).eq(12).addClass('updated_at');
+            $('td', row).eq(10).attr('updated_at', data.updatednum_at);
+            $('td', row).eq(10).addClass('updated_at');
+
+            /* Maquina arriba, operario debajo. */
+            $('td', row).eq(11).html((data.maquina_nombre || '<span class="text-muted">—</span>')
+                + '<br><small class="text-muted">' + (data.operario_nombre || '') + '</small>');
 
             // Cierre de la unidad de medida de salida
             var aux_cantprod = parseFloat(data.cantprod) || 0;
             var aux_umSal    = data.unidadmedidasal_nombre ? data.unidadmedidasal_nombre : 'UM salida';
             if (data.rollo_cerrado == 1 || aux_cantprod > 0) {
-                $('td', row).eq(16).html(
+                $('td', row).eq(13).html(
                     `<span class="label" style="background-color:#5cb85c;color:#fff;padding:4px 8px;font-size:11px;" title="Este registro cerro ${aux_cantprod} ${aux_umSal}(s) de salida de la etapa">✔ ${aux_umSal} Cerrado: ${aux_cantprod}</span>`
                 );
             } else {
-                $('td', row).eq(16).html(
+                $('td', row).eq(13).html(
                     `<span class="label" style="background-color:#f0ad4e;color:#fff;padding:4px 8px;font-size:11px;" title="Registro parcial: kg procesados que aun no completan un(a) ${aux_umSal} de salida de la etapa">⚠ ${aux_umSal} Abierto (parcial)</span>`
                 );
             }
@@ -359,7 +397,8 @@ function configurarTabla(url) {
                        <i class="fa fa-thumbs-down"></i>
                    </a>`;
 
-            $('td', row).eq(17).html(aux_btnAp + aux_btnRe);
+            $('td', row).eq(0).html(aux_btnAp + aux_btnRe);
+            $('td', row).eq(0).attr('style', 'white-space:nowrap;text-align:center;');
         }
     });
 }

@@ -134,24 +134,25 @@ Aprobar Reg Prod x Lote
                     <table class="table table-striped table-bordered table-hover" id="tabla-data">
                         <thead>
                             <tr>
+                                {{-- La acción va PRIMERA: con 18 columnas los botones quedaban al final y
+                                     había que desplazarse hasta allá solo para aprobar. Además los tres
+                                     kilos del acumulado de la OP se juntan en "Avance OP", el nombre del
+                                     producto va debajo de su código, y máquina y operario comparten celda:
+                                     ningún dato se pierde, solo deja de ocupar una columna cada uno. --}}
+                                <th class="width80" title="Aprobar o rechazar">Acción</th>
                                 <th class="width70" title="Id Registro produccion temporal">ID</th>
                                 <th class="width70" title="Etapa de produccion">Etapa</th>
-                                <th class="width70" title="Trazabilidad">Trazabilidad</th>
-                                <th class="width70" title="Codigo de Producto">CodProd</th>
-                                <th class="width70" title="Producto">Producto</th>
+                                <th class="width70" title="Nota de venta, OT, ítem de OT y OP">Trazabilidad</th>
+                                <th class="width70" title="Código del producto y su nombre">Producto</th>
                                 <th class="width70" title="Razon Social">Razon Social</th>
-                                <th class="width70" title="Kilos recibidos">KgRec</th>
-                                <th class="width70" title="Kilos procesados">KgProc</th>
-                                <th class="width70" title="Kilos de desperdicio">Kg Scrap</th>
-                                <th class="width70" title="Kilos">Kg</th>
-                                <th class="width70" title="Kilos de desperdicio">Kg Scrap</th>
+                                <th class="width70" title="Avance acumulado de la orden de producción: recibido / procesado / scrap">Avance OP</th>
+                                <th class="width70" title="Kilos producidos en ESTE registro">Kg</th>
+                                <th class="width70" title="Kilos de desperdicio de ESTE registro">Kg Scrap</th>
                                 <th class="width70" title="Kilos de saldo">Kg Saldo</th>
                                 <th class="width70" title="Acciones"></th>
-                                <th class="width70" title="Maquina">Maquina</th>
-                                <th class="width70" title="Operario">Operario</th>
+                                <th class="width70" title="Máquina y operario del registro">Máquina / Operario</th>
                                 <th class="width70" title="Fecha del registro">Fecha</th>
                                 <th class="width70" title="Estado del cierre de la unidad de medida de salida de la etapa (rollo, bolsa, pieza, etc.)">Cierre UM Sal.</th>
-                                <th class="width70" title="Aprobar o rechazar">Accion</th>
                             </tr>
                         </thead>
                         {{-- Al entrar no se consulta nada: la consulta recorre media docena de
@@ -160,7 +161,7 @@ Aprobar Reg Prod x Lote
                              al pintar la primera vez. --}}
                         <tbody id="tbody-vacio-aviso">
                             <tr>
-                                <td colspan="18" class="text-center text-muted" style="padding:18px;">
+                                <td colspan="14" class="text-center text-muted" style="padding:18px;">
                                     <i class="fa fa-search"></i>
                                     Elija los filtros que necesite y pulse <strong>Consultar</strong>.
                                 </td>
