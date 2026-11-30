@@ -959,6 +959,22 @@ public function etapaprod()
                 'cantunid'                 => $umReg['cant_id'] ? $request->input('cantunid') : null,
             ]);
 
+            /* usuario_id es QUIEN REGISTRO la produccion, y editar no cambia eso.
+               El formulario manda un hidden con el usuario actual -lo necesita al
+               crear, porque crear y editar comparten la misma vista- y como el
+               campo es fillable, update($request->all()) lo pisaba: el registro
+               cambiaba de dueno con cada edicion.
+
+               La consecuencia no era cosmetica: en regprodlote cada operario ve
+               y corrige SUS registros, asi que un rechazo corregido por un
+               companero desaparecia de la lista del operario que lo hizo y
+               aparecia en la del que lo corrigio. Y la columna "Usuario" del
+               listado mostraba al ultimo editor, no a quien registro.
+
+               Quien edito queda en logcambio, con usuario, IP y fecha, asi que
+               no hace falta guardarlo aqui. */
+            $request->merge(['usuario_id' => $opdetregprodtemp->usuario_id]);
+
             $opdetregprodtemp->update($request->all());
 
             // Actualizar campos adicionales (reemplazar los existentes).
