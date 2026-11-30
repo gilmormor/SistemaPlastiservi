@@ -20,6 +20,25 @@ use Illuminate\Database\Eloquent\Builder;
 if (!function_exists('getMenuActivo')) {
     function getMenuActivo($ruta)
     {
+        /* Una misma pantalla puede abrirse desde dos menus distintos, y el menu
+           se marca por la URL: "Registrar Produccion x Lote" deriva al registro
+           de produccion de siempre -opdetregprodtemp/...- y entonces se encendia
+           "Registro de Produccion", el menu por el que el operario NO entro.
+
+           Cuando el usuario viene por el registro por lote queda una marca en
+           sesion -la pone RegProdLoteController y ya la usa para devolverlo a su
+           pantalla al guardar-: si esa marca existe y la URL actual es del
+           registro de produccion, se enciende el menu por el que si entro.
+
+           Fuera de ese caso esta funcion se comporta exactamente igual que
+           antes, lo que importa porque corre para cada item del menu en todas
+           las pantallas. */
+        if (request()->is('opdetregprodtemp') || request()->is('opdetregprodtemp/*')) {
+            if (session('regprodlote_lote_id') || session('regprodlote_edit')) {
+                return $ruta === 'regprodlote' ? 'active menu-open' : '';
+            }
+        }
+
         if (request()->is($ruta) || request()->is($ruta . '/*')) {
             return 'active menu-open';
         } else {

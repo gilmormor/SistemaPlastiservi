@@ -97,6 +97,15 @@ public function etapaprod()
     public function index01()
     {
         can('listar-registro-produccion');
+
+        /* Entrar por aqui es entrar por el camino de siempre, asi que se sueltan
+           las marcas del registro por lote. Hacen dos cosas si se quedan vivas:
+           el menu seguiria encendido en "Registrar Produccion x Lote" -que no es
+           por donde entro- y el selector de lotes de origen seguiria fijado en
+           un solo lote, el que venia de la etiqueta. */
+        session()->forget('regprodlote_lote_id');
+        session()->forget('regprodlote_edit');
+
         $etapaprod_id = $this->resolverEtapaprodId();
         if (!$etapaprod_id) {
             // Sin sesión y más de una etapa: el usuario debe elegir
