@@ -75,6 +75,20 @@ class OpDetRegProdTemp extends Model
     }
 
     /**
+     * Maquina con la que el operario registro esta produccion.
+     *
+     * La tabla se venia manejando suelta -se borra y se recrea al editar-, sin
+     * relacion en el modelo. Hace falta una para que el log de cambios pueda
+     * comparar la maquina antes y despues: guardarLogCambioModelo() lee las
+     * relaciones cargadas del modelo. Es hasMany y no hasOne porque la tabla
+     * admite varias filas por registro, aunque hoy se escriba una sola.
+     */
+    public function maquinas()
+    {
+        return $this->hasMany(OpDetRegProdTempMaq::class, 'opdetregprodtemp_id');
+    }
+
+    /**
      * Busca el primer registro bloqueante DENTRO DEL MISMO ROLLO del opdet_id dado.
      *
      * Concepto de "mismo rollo": un rollo es la secuencia de registros que termina cuando

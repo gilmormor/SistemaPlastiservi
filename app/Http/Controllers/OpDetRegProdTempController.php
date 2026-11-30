@@ -915,6 +915,26 @@ public function etapaprod()
             ]);
         }
 
+        /* Estado ANTES de tocar nada, para el log de cambios. Se lee aqui y no
+           dentro de la transaccion porque despues del update() el "original" ya
+           no existe: hay que fotografiarlo primero.
+
+           Se cargan los campos adicionales de la etapa, que son lo que edita el
+           operario. NO se cargan los origenes: esos lotes los reasigna el FIFO
+           solo en cada edicion, asi que apareceria un cambio en cada guardado
+           aunque nadie hubiera tocado nada, y taparia los cambios de verdad.
+
+           La maquina NO va como relacion sino como un dato mas del registro: la
+           fila de opdetregprodtempmaq se borra y se recrea en cada edicion, asi
+           que comparada como relacion saldria siempre "eliminada" y "nueva" por
+           el cambio de id, incluso siendo la misma maquina. Comparada por su
+           valor, solo aparece cuando de verdad cambia. */
+        $aux_tempOriginal = OpDetRegProdTemp::with(['campovalues'])->find($id);
+        if ($aux_tempOriginal) {
+            $aux_tempOriginal->maquina_id = OpDetRegProdTempMaq::where('opdetregprodtemp_id', $id)
+                ->value('maquina_id');
+        }
+
         DB::beginTransaction();
         try {
             $opdet = OpDet::findOrFail($opdetregprodtemp->opdet_id);
@@ -1017,6 +1037,33 @@ public function etapaprod()
                 $opdetregprodtemp->aprobusu_id    = auth()->id();
                 $opdetregprodtemp->aprobfechahora = date('Y-m-d H:i:s');
                 $opdetregprodtemp->save();
+            }
+
+            /* Que cambio en esta edicion: se compara el estado de antes con el
+               de ahora y se deja en logcambio, igual que producto, cliente o el
+               acuerdo tecnico. Hay que releer el registro con las relaciones
+               para que la comparacion vea los campos adicionales y la maquina
+               ya actualizados, no los que tenia en memoria.
+
+               Va dentro de la transaccion, como en el resto del proyecto: si
+               fallara el log, la edicion se revierte con el. */
+            if ($aux_tempOriginal) {
+                $aux_tempModificado = OpDetRegProdTemp::with(['campovalues'])
+                    ->find($opdetregprodtemp->id);
+                if ($aux_tempModificado) {
+                    /* La maquina, por valor y no por relacion: ver el comentario
+                       de arriba. Es un atributo suelto para la comparacion, este
+                       modelo no se guarda. */
+                    $aux_tempModificado->maquina_id = OpDetRegProdTempMaq::where(
+                        'opdetregprodtemp_id', $opdetregprodtemp->id
+                    )->value('maquina_id');
+
+                    guardarLogCambioModelo(
+                        $aux_tempModificado,
+                        ['campovalues'],
+                        $aux_tempOriginal
+                    );
+                }
             }
 
             DB::commit();
