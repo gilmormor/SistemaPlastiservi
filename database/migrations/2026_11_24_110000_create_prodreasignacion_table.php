@@ -37,6 +37,7 @@ class CreateProdreasignacionTable extends Migration
     public function up()
     {
         Schema::create('prodreasignacion', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
 
             /* El lote que cambia de dueno. */

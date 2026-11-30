@@ -19,6 +19,7 @@ class CrearProductoPendientexproducirCache extends Migration
         // debido a la materialización de la vista vista_sumorddespxnvdetid, lo que hacía lenta la carga de
         // cotización/nota de venta al ingresar varios productos.
         Schema::create('producto_pendientexproducir_cache', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('producto_id');
             $table->unsignedBigInteger('sucursal_id');

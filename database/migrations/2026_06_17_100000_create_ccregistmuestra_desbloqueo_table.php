@@ -9,6 +9,7 @@ class CreateCcregistmuestraDesbloqueoTable extends Migration
     public function up()
     {
         Schema::create('ccregistmuestra_desbloqueo', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('ccregistmuestra_id');
             $table->text('observacion');

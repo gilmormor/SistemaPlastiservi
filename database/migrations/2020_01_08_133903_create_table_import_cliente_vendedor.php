@@ -14,6 +14,7 @@ class CreateTableImportClienteVendedor extends Migration
     public function up()
     {
         Schema::create('importclientevendedor', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->string("cliente_rut",12)->comment('RUT del cliente');
             $table->unsignedBigInteger('vendedor_id');

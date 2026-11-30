@@ -20,6 +20,7 @@ class CreateEtapaprodCampoTables extends Migration
     {
         // 1. Definición de campos extra por etapa
         Schema::create('etapaprod_campo', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             // A qué configuración de etapa por área-sucursal pertenece
             $table->unsignedBigInteger('apsucetapaprod_id');
@@ -53,6 +54,7 @@ class CreateEtapaprodCampoTables extends Migration
 
         // 2. Valores ingresados por el operario (registro temporal)
         Schema::create('opdetregprodtemp_campoval', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('opdetregprodtemp_id');
             $table->unsignedBigInteger('etapaprod_campo_id');
@@ -73,6 +75,7 @@ class CreateEtapaprodCampoTables extends Migration
 
         // 3. Valores en el registro aprobado (espejo definitivo)
         Schema::create('opdetregprod_campoval', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('opdetregprod_id');
             $table->unsignedBigInteger('etapaprod_campo_id');

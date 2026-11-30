@@ -33,11 +33,26 @@ class ModuloOtSeeder extends Seeder
         // Usuario "creador" para las filas: id=1, existe en todos los ambientes (usuario admin original).
         $usuarioId = DB::table('usuario')->orderBy('id')->value('id');
 
+        $aux_creados = 0;
+        $aux_ocupados = [];
+
         foreach ($modulos as $modulo) {
-            $existe = DB::table('modulo')->where('id', $modulo['id'])->exists();
-            if ($existe) {
+            $aux_actual = DB::table('modulo')->where('id', $modulo['id'])->first();
+
+            if ($aux_actual) {
+                /* Estos ids NO son intercambiables: los controladores del modulo
+                   los llevan escritos. Si el id ya esta ocupado por OTRO modulo
+                   -produccion pudo crear alguno despues de que se eligieran-,
+                   saltarlo en silencio dejaria al codigo apuntando al modulo
+                   equivocado, y el desbloqueo de cliente por nota de venta se
+                   aplicaria donde no toca. Se avisa para que se resuelva a mano. */
+                if (trim($aux_actual->nombre) !== $modulo['nombre']) {
+                    $aux_ocupados[] = 'el id ' . $modulo['id'] . ' deberia ser "' . $modulo['nombre']
+                        . '" pero lo ocupa "' . $aux_actual->nombre . '"';
+                }
                 continue;
             }
+
             DB::table('modulo')->insert([
                 'id' => $modulo['id'],
                 'nombre' => $modulo['nombre'],
@@ -47,8 +62,18 @@ class ModuloOtSeeder extends Seeder
                 'created_at' => Carbon::now(),
                 'updated_at' => Carbon::now(),
             ]);
+            $aux_creados++;
         }
 
-        $this->command->info('Modulos OT (31 a 35): verificados/creados correctamente.');
+        $this->command->info('Modulos OT (31 a 35): ' . $aux_creados . ' creado(s), '
+            . (count($modulos) - $aux_creados - count($aux_ocupados)) . ' ya estaban.');
+
+        foreach ($aux_ocupados as $aux_o) {
+            $this->command->error('  ATENCION: ' . $aux_o);
+        }
+        if (count($aux_ocupados)) {
+            $this->command->error('  El codigo del Modulo Produccion usa esos ids fijos: hay que'
+                . ' resolver el choque antes de usar OT, o las pantallas apuntaran al modulo equivocado.');
+        }
     }
 }

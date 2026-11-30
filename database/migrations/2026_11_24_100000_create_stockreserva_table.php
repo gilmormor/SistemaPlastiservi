@@ -33,6 +33,7 @@ class CreateStockreservaTable extends Migration
     public function up()
     {
         Schema::create('stockreserva', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
 
             /* DONDE esta el stock. invbodegaproducto es bodega + producto, que es

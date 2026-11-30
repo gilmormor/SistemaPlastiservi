@@ -16,6 +16,7 @@ class CreateOpdetregprodtempOrigenTable extends Migration
     public function up()
     {
         Schema::create('opdetregprodtemp_origen', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('opdetregprodtemp_id'); // registro temp de la etapa actual (hijo)
             $table->unsignedBigInteger('opdetregprod_id');     // lote aprobado de la etapa anterior (padre/origen)

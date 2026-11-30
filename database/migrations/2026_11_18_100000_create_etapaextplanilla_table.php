@@ -29,6 +29,7 @@ class CreateEtapaextplanillaTable extends Migration
     public function up()
     {
         Schema::create('etapaextplanilla', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('opdetregprod_id');          // lote de origen que se va a procesar
             $table->unsignedBigInteger('etapaprod_id');             // etapa en la que se procesa (la siguiente del lote)

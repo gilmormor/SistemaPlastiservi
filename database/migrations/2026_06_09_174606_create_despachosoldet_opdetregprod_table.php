@@ -14,6 +14,7 @@ class CreateDespachosoldetOpdetregprodTable extends Migration
     public function up()
     {
         Schema::create('despachosoldet_opdetregprod', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('despachosoldet_id');
             $table->unsignedBigInteger('opdetregprod_id');

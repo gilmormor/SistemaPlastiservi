@@ -9,6 +9,7 @@ class CreateApsucetapaprodBodegaTable extends Migration
     public function up()
     {
         Schema::create('apsucetapaprod_bodega', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             // Etapa de producción en el área (areaproduccionsucetapaprod)
             $table->unsignedBigInteger('apsucetapaprod_id');

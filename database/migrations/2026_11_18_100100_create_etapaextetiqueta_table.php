@@ -29,6 +29,7 @@ class CreateEtapaextetiquetaTable extends Migration
     public function up()
     {
         Schema::create('etapaextetiqueta', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->bigIncrements('id');
             $table->unsignedBigInteger('etapaextplanilla_id')->nullable(); // planilla de la que salio, si la hubo
             $table->unsignedBigInteger('opdetregprod_id');                 // lote de origen

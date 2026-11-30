@@ -16,6 +16,7 @@ class CreateTableIndtrasladoAndAddToDtetrans extends Migration
     public function up()
     {
         Schema::create('tipotraslado', function (Blueprint $table) {
+            $table->engine = 'InnoDB';
             $table->increments('id');
             $table->tinyInteger('indtraslado')->unsigned()->unique()->comment('Indicador Tipo de traslado de bienes');
             $table->string('desc', 100)->comment('Descripción del indicador');
