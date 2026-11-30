@@ -14,6 +14,7 @@
 var ARP_TABLA   = null;
 var ARP_RECH_ID = null;   // registro que se esta rechazando en el modal
 var ARP_ULTIMOS_CARGADOS = false;   // el bloque de abajo se carga al abrirlo, no al entrar
+var ARP_RECHAZADOS_CARGADOS = false;  // idem para el de rechazados sin corregir
 
 $(document).ready(function () {
 
@@ -47,6 +48,14 @@ $(document).ready(function () {
     $('#box-ultimos').find('[data-widget="collapse"]').on('click', function () {
         if (!ARP_ULTIMOS_CARGADOS) {
             cargarUltimos();
+        }
+    });
+
+    /* Lo mismo con los rechazados sin corregir: nace colapsado y se consulta la
+       primera vez que se abre. */
+    $('#box-rechazados').find('[data-widget="collapse"]').on('click', function () {
+        if (!ARP_RECHAZADOS_CARGADOS) {
+            cargarRechazados();
         }
     });
 
@@ -140,6 +149,66 @@ function recalcularTotales() {
         if (!(d.puede_aprobar == 1 || d.puede_aprobar === true)) { aux_bloq++; }
     });
     pintarTotales(aux_n, aux_kg, aux_bloq);
+}
+
+/* --------------------------------------------- rechazados sin corregir */
+function cargarRechazados() {
+    $.ajax({
+        url : '/aprobregprodlote/rechazados',
+        type: 'GET',
+        success: function (resp) {
+            var aux_filas = resp.data || [];
+
+            if (resp.total > 0) {
+                $('#rech-contador').text(resp.total).show();
+            } else {
+                $('#rech-contador').hide();
+            }
+
+            if (!aux_filas.length) {
+                $('#tbody-rechazados').html('<tr><td colspan="11" class="text-muted">No hay registros rechazados esperando corrección en sus etapas.</td></tr>');
+                ARP_RECHAZADOS_CARGADOS = true;
+                return;
+            }
+
+            var h = '';
+            for (var i = 0; i < aux_filas.length; i++) {
+                var f = aux_filas[i];
+                /* Los que llevan varios dias se marcan: un rechazo olvidado es
+                   produccion que nadie esta rehaciendo. */
+                var aux_dias = parseInt(f.dias, 10) || 0;
+                var aux_cls  = aux_dias >= 3 ? ' style="background:#fdf3f2;"' : '';
+                h += '<tr' + aux_cls + '>'
+                   + '<td><strong>#' + f.id + '</strong></td>'
+                   + '<td>' + (f.fecha_txt || '') + '</td>'
+                   + '<td>' + (aux_dias >= 3
+                        ? '<span class="label label-danger">' + aux_dias + '</span>'
+                        : aux_dias) + '</td>'
+                   + '<td>' + (f.etapaprod_nombre || '') + '</td>'
+                   + '<td>' + f.producto_id + '</td>'
+                   + '<td>' + (f.producto_nombre || '') + '</td>'
+                   + '<td class="text-right">' + MASKLA(f.kgprod, 2) + '</td>'
+                   + '<td>' + (f.op_id || '') + '</td>'
+                   + '<td>' + (f.operario_nombre || '') + '</td>'
+                   + '<td>' + (f.registro_nombre || '') + '</td>'
+                   + '<td><small>' + (f.aprobobs || '<span class="text-muted">sin motivo</span>') + '</small></td>'
+                   + '</tr>';
+            }
+
+            /* El servidor devuelve como mucho 50: si hay mas, se dice. */
+            if (resp.total > aux_filas.length) {
+                h += '<tr><td colspan="11" class="text-muted">'
+                   + 'Se muestran los ' + aux_filas.length + ' más recientes de ' + resp.total + '.'
+                   + '</td></tr>';
+            }
+
+            $('#tbody-rechazados').html(h);
+            ARP_RECHAZADOS_CARGADOS = true;
+        },
+        error: function () {
+            $('#tbody-rechazados').html('<tr><td colspan="11" class="text-muted">No se pudo cargar.</td></tr>');
+        }
+    });
 }
 
 /* ------------------------------------------------------- ultimos aprobados */
@@ -515,6 +584,12 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                    bloque se abre: asi el numero queda a la vista aunque se
                    cierre el aviso, que es lo que obligaba a ir a buscarlo a la
                    trazabilidad de la OP. */
+                /* Un rechazo cambia la lista de abajo; solo se recarga si el
+                   supervisor ya la habia abierto. */
+                if (staaprob == 3 && ARP_RECHAZADOS_CARGADOS) {
+                    cargarRechazados();
+                }
+
                 cargarUltimos();
                 var $aux_box = $('#box-ultimos');
                 if ($aux_box.hasClass('collapsed-box')) {

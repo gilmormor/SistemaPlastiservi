@@ -217,6 +217,53 @@ Aprobar Reg Prod x Lote
     </div>
 </div>
 
+{{-- Rechazos que siguen sin corregir, en las etapas del supervisor.
+     En regprodlote cada operario ve SOLO los suyos (se filtra por usuario_id),
+     que es lo correcto para corregir; pero entonces nadie ve el conjunto y un
+     rechazo que el operario no mira se queda ahí sin que nadie lo note. Aquí se
+     filtra por etapa y sucursal, no por usuario. Es de solo lectura: corregir
+     sigue siendo del operario, que es quien registró. --}}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="box box-warning collapsed-box" id="box-rechazados">
+            <div class="box-header with-border">
+                <h3 class="box-title">
+                    <i class="fa fa-thumbs-o-down"></i> Rechazados pendientes de corrección
+                    <span class="label label-danger" id="rech-contador" style="display:none;"></span>
+                    <small class="text-muted" style="font-size:12px;">— de sus etapas, los haya rechazado quien los haya rechazado</small>
+                </h3>
+                <div class="box-tools pull-right">
+                    <button type="button" class="btn btn-box-tool" data-widget="collapse"><i class="fa fa-plus"></i></button>
+                </div>
+            </div>
+            <div class="box-body">
+                <div class="table-responsive">
+                    <table class="table table-condensed table-bordered table-hover" style="font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th title="Registro de producción rechazado">Registro</th>
+                                <th title="Fecha del rechazo">Fecha</th>
+                                <th title="Días que lleva sin corregirse">Días</th>
+                                <th>Etapa</th>
+                                <th>CodProd</th>
+                                <th>Producto</th>
+                                <th class="text-right">Kg</th>
+                                <th>OP</th>
+                                <th title="Operario del registro">Operario</th>
+                                <th title="Usuario que registró la producción: es quien puede corregirla">Lo registró</th>
+                                <th title="Motivo del rechazo. Incluye quién rechazó y cuándo">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-rechazados">
+                            <tr><td colspan="11" class="text-muted">Cargando…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Rechazo: la observación es obligatoria, por eso tiene modal propio y no un
      swal de confirmación como la aprobación. --}}
 <div class="modal fade" id="modalRechazarRP" tabindex="-1" role="dialog">

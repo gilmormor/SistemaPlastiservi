@@ -179,6 +179,73 @@ class AprobRegProdLoteController extends Controller
     }
 
     /**
+     * Rechazos que siguen sin corregir, en las etapas del usuario.
+     *
+     * Es la otra cara de lo que ve el operario en regprodlote: alli cada uno ve
+     * SOLO lo suyo -se filtra por usuario_id- porque nadie tiene que corregir el
+     * rechazo de un companero. Pero entonces nadie ve el conjunto, y un rechazo
+     * que el operario no mira se queda ahi sin que nadie lo note.
+     *
+     * Aqui se filtra por etapa y sucursal, NO por usuario: el supervisor ve lo
+     * que rechazo el y lo que rechazaron otros en sus etapas. Es de solo
+     * lectura; corregir sigue siendo del operario, que es quien registro.
+     *
+     * El motivo se muestra entero porque lleva dentro quien rechazo y cuando:
+     * aprobusu_id no servia para eso hasta hoy -lo escribia el envio a
+     * aprobacion, no el rechazo-, asi que para los registros anteriores el texto
+     * es la unica constancia.
+     */
+    public function rechazados(Request $request)
+    {
+        can('listar-registro-produccion-aprobar-lote');
+
+        $user       = Usuario::findOrFail(auth()->id());
+        $sucurArray = $user->sucursales->pluck('id')->toArray();
+        $aux_etapas = array_keys($this->etapasDelUsuario());
+
+        if (count($aux_etapas) == 0 || count($sucurArray) == 0) {
+            return response()->json(['data' => [], 'total' => 0]);
+        }
+
+        $aux_where = "t.aprobstatus = 3
+                      AND t.deleted_at IS NULL
+                      AND t.etapaprod_id IN (" . implode(',', $aux_etapas) . ")
+                      AND t.sucursal_id  IN (" . implode(',', $sucurArray) . ")";
+
+        /* Cuantos hay en total, para avisar si la lista viene recortada. */
+        $aux_total = DB::select("SELECT COUNT(*) AS n FROM opdetregprodtemp t WHERE " . $aux_where);
+        $aux_total = (int) $aux_total[0]->n;
+
+        $datas = DB::select(
+            "SELECT t.id, t.producto_id, t.kgprod, t.kgscrap, t.aprobobs,
+                    DATE_FORMAT(t.updated_at, '%d/%m/%Y %H:%i') AS fecha_txt,
+                    DATEDIFF(NOW(), t.updated_at) AS dias,
+                    d.op_id, t.opdet_id,
+                    ep.nombre AS etapaprod_nombre,
+                    oper.nombre AS operario_nombre,
+                    usu.nombre AS registro_nombre
+               FROM opdetregprodtemp t
+               INNER JOIN opdet d        ON d.id = t.opdet_id
+               INNER JOIN etapaprod ep   ON ep.id = t.etapaprod_id
+               LEFT  JOIN operario oper  ON oper.id = t.operario_id
+               LEFT  JOIN usuario usu    ON usu.id = t.usuario_id
+              WHERE " . $aux_where . "
+              ORDER BY t.updated_at DESC
+              LIMIT 50"
+        );
+
+        $aux_nombres = [];
+        foreach ($datas as &$d) {
+            if (!array_key_exists($d->producto_id, $aux_nombres)) {
+                $aux_nombres[$d->producto_id] = Producto::atributosProducto($d->producto_id)["nombre"];
+            }
+            $d->producto_nombre = $aux_nombres[$d->producto_id];
+        }
+
+        return response()->json(['data' => $datas, 'total' => $aux_total]);
+    }
+
+    /**
      * Normaliza una fecha escrita como dd/mm/aaaa a aaaa-mm-dd.
      * El date-picker entrega dd/mm/aaaa y MySQL no compara eso contra un
      * datetime: sin esto el filtro de fechas no devuelve lo que debe.

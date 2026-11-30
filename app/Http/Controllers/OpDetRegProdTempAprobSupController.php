@@ -357,6 +357,13 @@ class OpDetRegProdTempAprobSupController extends Controller
                 $opdet->updated_at = date("Y-m-d H:i:s");
                 $opdetregprodtemp->updated_at = date("Y-m-d H:i:s");
                 $opdetregprodtemp->aprobstatus = $request->staaprob;
+                /* Quien aprueba o rechaza queda registrado en su campo. Hasta aqui
+                   no se guardaba: la unica constancia era el texto que se concatena
+                   mas abajo al motivo del rechazo, y el aprobusu_id que traia la
+                   fila lo habia escrito OTRO paso -el envio a aprobacion-, asi que
+                   decia el operario y no el supervisor. Los rechazos anteriores
+                   siguen con el dato dentro del texto; no se reescriben. */
+                $opdetregprodtemp->aprobusu_id = auth()->id();
                 if($request->obsaprob){
                     //$opdetregprodtemp->aprobobs = ($request->obsaprob ?? "") . $request->obsaprob ?? " / Usuario: " . auth()->id() . " " . $usuario->nombre . " " . date("d-m-Y H:i:s");
                     $opdetregprodtemp->aprobobs = $request->obsaprob;

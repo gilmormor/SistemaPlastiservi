@@ -2057,3 +2057,5 @@ Route::get('aprobregprodlote', 'AprobRegProdLoteController@index')->name('aprobr
 Route::get('aprobregprodlotepage', 'AprobRegProdLoteController@page')->name('aprobregprodlotepage');
 // Lo ultimo aprobado, con su numero de lote: al cerrar el aviso ese numero se perdia
 Route::get('aprobregprodlote/ultimos', 'AprobRegProdLoteController@ultimos')->name('aprobregprodlote_ultimos');
+// Rechazos sin corregir de SUS etapas: regprodlote solo le muestra a cada operario los suyos
+Route::get('aprobregprodlote/rechazados', 'AprobRegProdLoteController@rechazados')->name('aprobregprodlote_rechazados');
