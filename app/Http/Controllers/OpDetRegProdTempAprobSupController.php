@@ -249,6 +249,33 @@ class OpDetRegProdTempAprobSupController extends Controller
     public function aprob(Request $request)
     {
         if ($request->ajax()) {
+            /* ------------------------------------------------------------------
+               Permisos. Esta ruta solo comprobaba que la peticion fuera ajax, de
+               modo que CUALQUIER usuario autenticado podia aprobar o rechazar un
+               registro llamandola a mano, y con ello mover inventario y crear el
+               lote definitivo.
+
+               La usan DOS pantallas -la de siempre y Aprobar Reg Prod x Lote-,
+               cada una con su propio permiso de listar; basta con tener el de
+               una. No se crea un permiso nuevo a proposito: habria que repartirlo
+               entre los roles que ya aprueban y cualquier olvido los dejaria sin
+               poder trabajar. Nadie pierde acceso con esto, porque para entrar a
+               cualquiera de las dos pantallas ya hace falta uno de los dos.
+
+               Responde con el mismo JSON que el resto del metodo -resp 0 mas
+               mensaje- y no con el abort(403) que hace can() por su cuenta: el JS
+               de las dos pantallas espera JSON, y un 403 le llega como "Error de
+               conexion", que no le dice nada al usuario.
+               ------------------------------------------------------------------ */
+            if (!can('listar-registro-produccion-aprobar-supervidor', false)
+                and !can('listar-registro-produccion-aprobar-lote', false)) {
+                return response()->json([
+                    'resp'    => 0,
+                    'tipmen'  => 'error',
+                    'mensaje' => 'No tiene permiso para aprobar o rechazar registros de produccion.'
+                ]);
+            }
+
             //dd($request);
             // 1️⃣ Obtener el registro base
             $opdetregprodtemp = OpDetRegProdTemp::findOrFail($request->id);
