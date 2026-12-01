@@ -187,7 +187,7 @@ $(document).ready(function () {
             $('td', row).eq(11).attr('id','updated_at'+data.id);
             $('td', row).eq(11).attr('name','updated_at'+data.id);
             aux_text = aux_text +
-            `<a style="padding-left: 0px;" class="btn-accion-tabla btn-sm" title="Anular OT" data-toggle="tooltip" item="${data.id}" onclick="procesarReg(${data.id},32,'/otnv/anular',${data.updatednum_at},'Anular',1)">
+            `<a style="padding-left: 0px;" class="btn-accion-tabla btn-sm" title="Anular OT" data-toggle="tooltip" item="${data.id}" onclick="procesarReg(${data.id},32,'/otnv/anular',${data.updatednum_at},'Anular',1,'','',100)">
                 <span class="glyphicon glyphicon-remove text-danger"></span>
             </a>
             <a ${aux_displaybtnbl} class="btn-accion-tabla btn-sm botonbloq${data.id}" title="${aux_mensajebloqueo}" onclick="llenartablaDataCobranza(${data.id},${data.cliente_id},${data.notaventa_id},0)">

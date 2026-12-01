@@ -101,7 +101,7 @@ $(document).ready(function () {
 					<a href="${data.rutaeditar}" class="btn-accion-tabla action-buttons" title="Editar" style="padding-left: 0px;">
 						<i class="fa fa-fw fa-pencil acciones1 fa-lg"></i>
 					</a>
-					<a id="btnanularnv${data.id}" name="btnanularnv${data.id}" class="btn-accion-tabla btn-sm action-buttons" onclick="procesarReg(${data.id},31,'/ot/anular',${data.updatednum_at},'Anular',1)" title="Anular" style="padding-left: 0px;">
+					<a id="btnanularnv${data.id}" name="btnanularnv${data.id}" class="btn-accion-tabla btn-sm action-buttons" onclick="procesarReg(${data.id},31,'/ot/anular',${data.updatednum_at},'Anular',1,'','',100)" title="Anular" style="padding-left: 0px;">
 						<i class="fa fa-fw fa-close acciones1 fa-lg text-danger"></i>
 					</a>
 				</div>`;

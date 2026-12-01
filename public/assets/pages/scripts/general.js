@@ -5562,7 +5562,12 @@ $(document).on('changed.bs.select', '#categoriaprod_id', function () {
 
 // genpdfOD ya está definida arriba (línea 1540, idéntica) — se omite la duplicada que traía esta rama
 
-function procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje, staobs, mensajeError = '', nombreobjeto = '') {
+/* aux_maxlen es el tope de caracteres de la observacion, y va como PARAMETRO
+   porque las rutas que usan esta caja guardan en columnas de distinto tamano:
+   el rechazo de OT en ot.obsrechazo, varchar(40), y las anulaciones en
+   otanul.obs, varchar(100). Un tope fijo le quitaria a unas lo que le sobra a
+   otras. Sin ese argumento la caja se comporta igual que antes, sin tope. */
+function procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje, staobs, mensajeError = '', nombreobjeto = '', aux_maxlen = 0) {
     var data = {
         id: id,
         nfila: id,
@@ -5576,7 +5581,7 @@ function procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje, staobs, me
     swal({
         title: `¿${mensaje}?`,
         text: "Esta acción no se puede deshacer!",
-        content: createCustomContent(mensajeError,staobs), // Función para añadir la caja de texto y mensaje
+        content: createCustomContent(mensajeError,staobs,aux_maxlen), // Función para añadir la caja de texto y mensaje
         buttons: {
             cancel: "Cancelar",
             confirm: "Aceptar"
@@ -5593,11 +5598,16 @@ function procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje, staobs, me
         if (value) {
             // Obtener el valor de la caja de texto de observaciones
             if(staobs == 1){
-                var observacion = document.getElementById('observacion').value.trim();
+                /* Los saltos de linea pasan a espacio: la caja es de varias
+                   lineas para poder leer lo que se escribe, pero en 40 o 100
+                   caracteres no caben parrafos y un salto dentro de la
+                   observacion descuadra los listados y el PDF. */
+                var observacion = document.getElementById('observacion').value
+                    .replace(/\s*[\r\n]+\s*/g, ' ').trim();
                 if (!observacion ) {
 					//console.log($("#" + nombreobjeto).attr('id'));
                     // Mostrar mensaje de error si el campo está vacío
-                    procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje,1,"El campo no puede quedar en blanco",nombreobjeto);
+                    procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje,1,"El campo no puede quedar en blanco",nombreobjeto,aux_maxlen);
         
                     /* document.getElementById('error-message').textContent = "El campo no puede quedar en blanco";
                     return swal({
@@ -5631,17 +5641,47 @@ function procesarReg(id, aux_modulo_id, ruta, updatednum_at, mensaje, staobs, me
 }
 
 // Función para crear el contenido personalizado
-function createCustomContent(mensajeError,staobs) {
+function createCustomContent(mensajeError,staobs,aux_maxlen) {
 	if(staobs == 1){
 		var container = document.createElement('div');
 
-		// Crear la caja de texto
-		var input = document.createElement('input');
-		input.type = 'text';
+		/* Caja de varias lineas: era un input de una sola y no se alcanzaba
+		   a leer lo que se escribia. El valor se lee igual con .value, asi
+		   que la validacion de obligatorio no cambia. */
+		var input = document.createElement('textarea');
 		input.id = 'observacion';
+		input.rows = 2;
 		input.placeholder = 'Ingrese su observación aquí';
 		input.style.width = '100%';
-		input.style.marginBottom = '10px';
+		input.style.marginBottom = '4px';
+		input.style.resize = 'vertical';
+
+		/* El tope lo pone quien llama, segun la columna donde se guarda. */
+		aux_maxlen = parseInt(aux_maxlen, 10) || 0;
+		if (aux_maxlen > 0) {
+			input.maxLength = aux_maxlen;
+		}
+
+		// Contador, para no descubrir el tope al chocar con el
+		var contador = document.createElement('div');
+		contador.id = 'observacion-contador';
+		contador.style.fontSize = '11px';
+		contador.style.textAlign = 'right';
+		contador.style.marginBottom = '6px';
+		contador.style.color = '#888';
+		var pintarContador = function () {
+			var aux_n = input.value.length;
+			if (aux_maxlen > 0) {
+				contador.textContent = aux_n + ' / ' + aux_maxlen;
+				/* Se avisa al acercarse, no solo al llegar. */
+				contador.style.color = (aux_n >= aux_maxlen) ? '#dd4b39'
+					: ((aux_n >= aux_maxlen - 10) ? '#f0ad4e' : '#888');
+			} else {
+				contador.textContent = aux_n + ' caracteres';
+			}
+		};
+		pintarContador();
+		input.addEventListener('input', pintarContador);
 	
 		// Crear el contenedor para el mensaje de error
 		var errorMessage = document.createElement('div');
@@ -5652,6 +5692,7 @@ function createCustomContent(mensajeError,staobs) {
 	
 		// Añadir elementos al contenedor
 		container.appendChild(input);
+		container.appendChild(contador);
 		container.appendChild(errorMessage);
 		const inputField = document.getElementById('observacion');
 		if (inputField) {

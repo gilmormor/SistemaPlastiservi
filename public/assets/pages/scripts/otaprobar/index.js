@@ -113,7 +113,7 @@ $(document).ready(function () {
 						    <i class="fa fa-thumbs-o-up fa-lg text-aqua"></i>
                         </button>
 					</a>
-                    <a ${aux_displaybtnac} id="bntrechazarbnv${data.id}" name="bntrechazarbnv${data.id}" class="btn-accion-tabla btn-sm action-buttons botonac${data.id}" onclick="procesarReg(${data.id},31,'/otaprobar/rechazar',${data.updatednum_at},'Rechazar',1,'','bntrechazarbnv${data.id}')" title="Rechazar">
+                    <a ${aux_displaybtnac} id="bntrechazarbnv${data.id}" name="bntrechazarbnv${data.id}" class="btn-accion-tabla btn-sm action-buttons botonac${data.id}" onclick="procesarReg(${data.id},31,'/otaprobar/rechazar',${data.updatednum_at},'Rechazar',1,'','bntrechazarbnv${data.id}',40)" title="Rechazar">
                         <button type="button" class="btn btn-default btn-xs">
 						    <i class="fa fa-thumbs-o-down fa-lg text-red"></i>
                         </button>
