@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\NotaVentaDetalle;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +19,7 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
      *
      * @var string
      */
-    protected $description = 'Recalcula totalkilos en notaventadetalle donde vale 0, usando acuerdotecnico.at_peso. Idempotente: se puede ejecutar las veces que sea necesario.';
+    protected $description = 'Pobla peso y totalkilos en notaventadetalle donde estan vacios, usando acuerdotecnico.at_peso. Idempotente: se puede ejecutar las veces que sea necesario.';
 
     /**
      * Create a new command instance.
@@ -39,63 +38,68 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
      */
     public function handle()
     {
-        /* Misma logica que la migracion 2025_02_05_111144_add_at_peso_to_acuerdotecnico_table,
-           extraida a un comando para poder re-ejecutarla despues del merge de ramas,
-           ya que produccion sigue generando registros con totalkilos = 0.
+        /* Los productos con acuerdo tecnico no guardaban el peso en la nota de
+           venta: peso y totalkilos quedaban en 0. Hoy el codigo ya los graba,
+           pero lo historico sigue vacio y la pantalla de OT desde nota de venta
+           lee de ahi, asi que el campo Kg sale sin valor.
 
-           Tambien se pobla PESO -el peso unitario- y no solo totalkilos: la pantalla
-           de OT lo necesita, y aunque sabe deducirlo dividiendo totalkilos entre la
-           cantidad, el dato queda mejor guardado que calculado. Por eso la seleccion
-           incluye los que ya tienen kilos pero no peso. */
-        $sql = "SELECT id
-        FROM notaventadetalle
-        WHERE (totalkilos = 0 OR totalkilos IS NULL OR peso = 0 OR peso IS NULL)
-        AND isnull(notaventadetalle.deleted_at)";
-        $nvdets = DB::select($sql);
+           Se resuelve con DOS SENTENCIAS SQL y no recorriendo modelos: en el
+           hosting el memory_limit del CLI es de 32 MB y cargar los registros uno
+           a uno reventaba a mitad -en la marcha blanca del 01/12/2026 habia
+           23.217 pendientes-. Asi tambien tarda segundos en vez de minutos.
 
-        $actualizados = 0;
-        $omitidos = 0;
-        $aux_kilos = 0;
-        $aux_pesos = 0;
-        foreach ($nvdets as $nvdet) {
-            $nvdetr = NotaVentaDetalle::findOrFail($nvdet->id);
-            if(isset($nvdetr->producto) and isset($nvdetr->producto->acuerdotecnico) and $nvdetr->producto->acuerdotecnico->at_peso > 0){
-                $aux_atpeso = $nvdetr->producto->acuerdotecnico->at_peso;
-                $aux_cambio = false;
+           El JOIN a acuerdotecnico equivale al hasOne del modelo: no hay ningun
+           producto con mas de un acuerdo tecnico activo.
 
-                /* Si la linea YA trae su peso unitario, los kilos se calculan con ese
-                   y no con el del acuerdo tecnico: si no, quedarian peso y totalkilos
-                   contradiciendose -peso x cantidad daria otra cosa-, que es peor que
-                   dejar el campo vacio. El at_peso solo manda cuando no hay peso. */
-                $aux_peso = $nvdetr->peso > 0 ? $nvdetr->peso : $aux_atpeso;
+           NO se toca updated_at a proposito: esto rellena un dato derivado que
+           faltaba, no es una edicion del usuario, y no tiene por que alterar el
+           control de edicion concurrente de 23.000 filas. */
 
-                /* Solo se rellena lo que esta vacio. Un peso ya guardado puede venir
-                   de una nota de venta antigua, incluso facturada, y el at_peso de hoy
-                   puede ser otro: pisarlo cambiaria los kilos de documentos ya
-                   emitidos. */
-                if (!$nvdetr->totalkilos) {
-                    $nvdetr->totalkilos = $nvdetr->cant * $aux_peso;
-                    $aux_kilos++;
-                    $aux_cambio = true;
-                }
-                if (!$nvdetr->peso) {
-                    $nvdetr->peso = $aux_atpeso;
-                    $aux_pesos++;
-                    $aux_cambio = true;
-                }
+        $aux_sinKilos = DB::selectOne("SELECT COUNT(*) AS n FROM notaventadetalle
+            WHERE (totalkilos = 0 OR totalkilos IS NULL) AND deleted_at IS NULL")->n;
+        $aux_sinPeso = DB::selectOne("SELECT COUNT(*) AS n FROM notaventadetalle
+            WHERE (peso = 0 OR peso IS NULL) AND deleted_at IS NULL")->n;
 
-                if ($aux_cambio) {
-                    $nvdetr->save();
-                    $actualizados++;
-                }
-            }else{
-                // Sin producto, sin acuerdo técnico o at_peso en 0: no se puede calcular
-                $omitidos++;
-            }
-        }
+        /* 1) Los kilos. Si la linea YA trae su peso unitario se usa ESE y no el
+              del acuerdo tecnico: si no, peso y totalkilos se contradirian
+              -peso por cantidad daria otra cosa-, que es peor que dejarlo vacio.
+              El at_peso solo manda cuando no hay peso. */
+        $aux_kilos = DB::update("
+            UPDATE notaventadetalle d
+              INNER JOIN acuerdotecnico a
+                 ON a.producto_id = d.producto_id
+                AND a.deleted_at IS NULL
+                AND a.at_peso > 0
+               SET d.totalkilos = d.cant * IF(d.peso > 0, d.peso, a.at_peso)
+             WHERE d.deleted_at IS NULL
+               AND (d.totalkilos = 0 OR d.totalkilos IS NULL)");
 
-        $this->info("Registros encontrados sin totalkilos o sin peso: " . count($nvdets));
-        $this->info("Actualizados: $actualizados  (totalkilos: $aux_kilos, peso: $aux_pesos)");
-        $this->info("Omitidos (sin AT o at_peso=0): $omitidos");
+        /* 2) El peso unitario, solo donde falta. Un peso ya guardado puede venir
+              de una nota de venta antigua, incluso facturada, y el at_peso de hoy
+              puede ser otro: pisarlo cambiaria los kilos de documentos emitidos.
+
+              Si la linea YA tiene kilos, su peso unitario es kilos / cantidad y
+              NO el at_peso de hoy. Ponerle el del acuerdo tecnico dejaba peso y
+              totalkilos contradiciendose: en la prueba sobre datos reales eso
+              creaba 209 lineas donde cantidad x peso no daba el total. El
+              at_peso solo manda cuando la linea no tiene kilos de los que
+              deducirlo. */
+        $aux_pesos = DB::update("
+            UPDATE notaventadetalle d
+              INNER JOIN acuerdotecnico a
+                 ON a.producto_id = d.producto_id
+                AND a.deleted_at IS NULL
+                AND a.at_peso > 0
+               SET d.peso = IF(d.totalkilos > 0 AND d.cant > 0, d.totalkilos / d.cant, a.at_peso)
+             WHERE d.deleted_at IS NULL
+               AND (d.peso = 0 OR d.peso IS NULL)");
+
+        $aux_quedan = DB::selectOne("SELECT COUNT(*) AS n FROM notaventadetalle
+            WHERE (totalkilos = 0 OR totalkilos IS NULL OR peso = 0 OR peso IS NULL)
+              AND deleted_at IS NULL")->n;
+
+        $this->info("Antes: $aux_sinKilos sin totalkilos, $aux_sinPeso sin peso");
+        $this->info("Poblados: $aux_kilos totalkilos, $aux_pesos peso");
+        $this->info("Quedan sin poblar: $aux_quedan (sin acuerdo tecnico o con at_peso en 0)");
     }
 }
