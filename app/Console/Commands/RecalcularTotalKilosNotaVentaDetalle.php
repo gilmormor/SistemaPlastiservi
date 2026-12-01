@@ -90,9 +90,23 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
                  ON a.producto_id = d.producto_id
                 AND a.deleted_at IS NULL
                 AND a.at_peso > 0
-               SET d.peso = IF(d.totalkilos > 0 AND d.cant > 0, d.totalkilos / d.cant, a.at_peso)
+               SET d.peso = ROUND(IF(d.totalkilos > 0 AND d.cant > 0, d.totalkilos / d.cant, a.at_peso), 10)
              WHERE d.deleted_at IS NULL
                AND (d.peso = 0 OR d.peso IS NULL)");
+
+        /* 3) Recortar a 10 decimales los pesos que ya esten guardados con mas.
+              notaventadetalle.peso es un double SIN escala, asi que se traga
+              todos los decimales que salgan de dividir kilos entre cantidad
+              -se vieron valores de 16-, mientras que acuerdotecnico.at_peso es
+              double(15,10). Se iguala a esa precision, que es la del dato de
+              origen. Solo recorta: no cambia el valor significativo, y MySQL no
+              cuenta como modificadas las filas que quedan igual. */
+        $aux_redondeados = DB::update("
+            UPDATE notaventadetalle
+               SET peso = ROUND(peso, 10)
+             WHERE deleted_at IS NULL
+               AND peso > 0
+               AND peso <> ROUND(peso, 10)");
 
         $aux_quedan = DB::selectOne("SELECT COUNT(*) AS n FROM notaventadetalle
             WHERE (totalkilos = 0 OR totalkilos IS NULL OR peso = 0 OR peso IS NULL)
@@ -100,6 +114,7 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
 
         $this->info("Antes: $aux_sinKilos sin totalkilos, $aux_sinPeso sin peso");
         $this->info("Poblados: $aux_kilos totalkilos, $aux_pesos peso");
+        $this->info("Pesos recortados a 10 decimales: $aux_redondeados");
         $this->info("Quedan sin poblar: $aux_quedan (sin acuerdo tecnico o con at_peso en 0)");
     }
 }
