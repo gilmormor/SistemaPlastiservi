@@ -98,6 +98,10 @@ $(document).ready(function () {
             $('#rp-rech-obs').focus();
             return;
         }
+        /* Cinturon: maxlength frena al teclear y al pegar, pero no a un valor
+           puesto por codigo. La columna es varchar y con MySQL en modo estricto
+           un texto mas largo aborta el guardado. */
+        aux_obs = aux_obs.substring(0, maxlenMotivoRP());
         $('#rp-rech-error').hide();
         enviarAprobacion(ARP_RECH_ID, 3, aux_obs, null);
         $('#modalRechazarRP').modal('hide');
@@ -105,6 +109,7 @@ $(document).ready(function () {
 
     $('#rp-rech-obs').on('input', function () {
         if ($.trim($(this).val()) !== '') { $('#rp-rech-error').hide(); }
+        pintarContadorRP();
     });
 });
 
@@ -295,7 +300,19 @@ function configurarTabla(url) {
             {defaultContent: ``, orderable: false},   // 0  aprobar / rechazar
             {data: 'id'},                             // 1
             {data: 'etapaprod_nombre'},               // 2
-            {defaultContent: ``},                     // 3  trazabilidad NV/OT/OP
+            /* Trazabilidad NV/OT/OP. Lleva data y render para que el buscador la
+               encuentre: era {defaultContent} y el HTML lo pinta createdRow, asi
+               que DataTables no tenia ningun valor con el que filtrar y escribir
+               el numero de nota de venta, de OT o de OP no devolvia nada. Se
+               ordena por el numero de OT, que es el que manda en la celda. */
+            {data: 'ot_id', render: function (d, type, row) {
+                if (type === 'sort' || type === 'type') { return parseFloat(row.ot_id) || 0; }
+                if (type === 'filter') {
+                    return (row.notaventa_ids || '') + ' ' + (row.ot_id || '')
+                         + ' ' + (row.op_id || '');
+                }
+                return d;
+            }},                                       // 3  trazabilidad NV/OT/OP
             /* Codigo y nombre del producto en una sola celda. El render agrega el
                nombre al texto que se busca y se ordena: si no, al escribir el
                nombre en el buscador no encontraria nada, porque el dato de la
@@ -348,30 +365,31 @@ function configurarTabla(url) {
                     + '<i class="fa fa-flask"></i> MUESTRA CC</span>');
             }
 
-            /* Trazabilidad: NV (puede ser mas de una), OT, item de OT, OP y el
-               propio registro. Mismos enlaces que la pantalla de siempre. */
+            /* Trazabilidad: NV (puede ser mas de una), OT y OP, cada una rotulada
+               y en SU linea. Antes eran cinco numeros pelados y seguidos -NV, OT,
+               item de OT, OP y el propio registro- sin etiqueta que dijera cual
+               era cual, y la columna quedaba muy ancha; los dos de detalle
+               abrian EL MISMO PDF que el de al lado, asi que no llevaban a
+               ninguna parte distinta, y el quinto era data.id, que ya se ve en la
+               columna ID. Los numeros de item no se pierden: van en el title.
+               Mismo formato que opdetregprodtemp/index01 y listaropdet. */
             var aux_text = '';
             if (data.notaventa_ids) {
                 var aux_nvs = String(data.notaventa_ids).split(',');
                 for (var n = 0; n < aux_nvs.length; n++) {
-                    aux_text += `<a class="btn-accion-tabla btn-sm tooltipsC" title="Nota Venta ${aux_nvs[n]}" onclick="genpdfNV(${aux_nvs[n]},1)" style="padding-left: 0px;">
-                        ${aux_nvs[n]}
+                    aux_text += `<a class="btn-accion-tabla btn-sm tooltipsC" title="Nota de Venta ${aux_nvs[n]}" onclick="genpdfNV(${aux_nvs[n]},1)" style="padding-left:0px; display:block;">
+                        NV${aux_nvs[n]}
                     </a>`;
                 }
             }
             aux_text += `
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
-                    ${data.ot_id}
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden de Trabajo ${data.ot_id} - item ${data.otdet_id}" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left:0px; display:block;">
+                    OT${data.ot_id}
                 </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo Detalle" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
-                    ${data.otdet_id}
-                </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion ${data.op_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
-                    ${data.op_id}
-                </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion Detalle ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
-                    ${data.id}
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden de Produccion ${data.op_id} - item ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left:0px; display:block;">
+                    OP${data.op_id}
                 </a>`;
+            $('td', row).eq(3).attr('style','text-align:left; white-space:nowrap; line-height:1.2;');
             $('td', row).eq(3).html(aux_text);
 
             /* Producto: el codigo arriba -con sus enlaces al acuerdo tecnico y al
@@ -513,6 +531,26 @@ function aprobarRP(id) {
 }
 
 /* --------------------------------------------------------------- rechazar */
+
+/* Tope del motivo: se lee del maxlength del propio textarea, que la vista saca
+   de INFORMATION_SCHEMA (opdetregprodtemp.aprobobs). Asi el js no repite el
+   numero y si la columna cambia de tamano lo sigue solo. */
+function maxlenMotivoRP() {
+    return parseInt($('#rp-rech-obs').attr('maxlength'), 10) || 300;
+}
+
+/* Contador de lo que queda por escribir, con el mismo criterio que
+   createCustomContent() de general.js: avisa al ACERCARSE al tope (naranja a
+   10 caracteres) y no solo al chocar con el. */
+function pintarContadorRP() {
+    var aux_max = maxlenMotivoRP();
+    var aux_n   = ($('#rp-rech-obs').val() || '').length;
+    $('#rp-rech-contador')
+        .text(aux_n + ' / ' + aux_max + ' caracteres (quedan ' + (aux_max - aux_n) + ')')
+        .css('color', (aux_n >= aux_max) ? '#dd4b39'
+                    : ((aux_n >= aux_max - 10) ? '#f0ad4e' : '#888'));
+}
+
 function rechazarRP(id, producto_id, etapa_nombre) {
     ARP_RECH_ID = id;
     $('#rp-rech-id').text('#' + id);
@@ -520,6 +558,9 @@ function rechazarRP(id, producto_id, etapa_nombre) {
         + ' El operario verá este motivo para poder corregirlo.');
     $('#rp-rech-obs').val('');
     $('#rp-rech-error').hide();
+    /* Se repinta al ABRIR, no solo al escribir: el textarea se vacia aqui y sin
+       esto el contador se quedaria con la cuenta del rechazo anterior. */
+    pintarContadorRP();
     $('#modalRechazarRP').modal('show');
     setTimeout(function () { $('#rp-rech-obs').focus(); }, 400);
 }

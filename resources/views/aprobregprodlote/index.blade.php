@@ -142,7 +142,7 @@ Aprobar Reg Prod x Lote
                                 <th class="width80" title="Aprobar o rechazar">Acción</th>
                                 <th class="width70" title="Id Registro produccion temporal">ID</th>
                                 <th class="width70" title="Etapa de produccion">Etapa</th>
-                                <th class="width70" title="Nota de venta, OT, ítem de OT y OP">Trazabilidad</th>
+                                <th class="width70" title="Nota de Venta / Orden de Trabajo / Orden de Produccion. El número de ítem va en cada enlace">Trazabilidad</th>
                                 <th class="width70" title="Código del producto y su nombre">Producto</th>
                                 <th class="width70" title="Razon Social">Razon Social</th>
                                 <th class="width70" title="Avance acumulado de la orden de producción: recibido / procesado / scrap">Avance OP</th>
@@ -275,10 +275,29 @@ Aprobar Reg Prod x Lote
             </div>
             <div class="modal-body">
                 <div id="rp-rech-resumen" class="alert alert-warning" style="font-size:12px;"></div>
+                @php
+                    /* Tope del motivo leido de la propia columna y no escrito a
+                       mano: si manana opdetregprodtemp.aprobobs cambia de tamano,
+                       el modal lo sigue solo. Mismo patron que otnv/form. */
+                    $aux_maxlenAprobobs = 300;
+                    $aux_colAprobobs = DB::select(
+                        'SELECT CHARACTER_MAXIMUM_LENGTH len'
+                        . '  FROM INFORMATION_SCHEMA.COLUMNS'
+                        . ' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?'
+                        . '   AND COLUMN_NAME = ?',
+                        ['opdetregprodtemp', 'aprobobs']
+                    );
+                    if (!empty($aux_colAprobobs) && (int) $aux_colAprobobs[0]->len > 0) {
+                        $aux_maxlenAprobobs = (int) $aux_colAprobobs[0]->len;
+                    }
+                @endphp
                 <div class="form-group">
                     <label for="rp-rech-obs" class="control-label requerido">Motivo del rechazo</label>
-                    <textarea id="rp-rech-obs" class="form-control" rows="3" maxlength="300"
+                    <textarea id="rp-rech-obs" class="form-control" rows="3" maxlength="{{$aux_maxlenAprobobs}}"
                               placeholder="Explique por qué se rechaza: el operario lo va a leer para corregirlo"></textarea>
+                    {{-- Contador: para no descubrir el tope al chocar con el. Lo
+                         pinta el js leyendo el maxlength de arriba. --}}
+                    <div id="rp-rech-contador" style="font-size:11px; text-align:right; color:#888;"></div>
                     <span class="help-block" id="rp-rech-error" style="color:#dd4b39; display:none;">El motivo del rechazo es obligatorio.</span>
                 </div>
             </div>
