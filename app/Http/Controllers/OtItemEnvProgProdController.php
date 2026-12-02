@@ -38,6 +38,23 @@ class OtItemEnvProgProdController extends Controller
         // Mostrar ítems no enviados (0) y con envío parcial (1)
         $request->request->set('sta_envprog', '0,1');
         $request->request->set('sta_fabricacion', 1);
+        /* merge() ADEMAS de los set(): esta ruta es GET, y en una peticion GET
+           Laravel lee la entrada de $request->query y no de $request->request,
+           asi que ninguno de los cinco parametros llegaba a reportOtItem(). El
+           join del desbloqueo quedaba en "modulo_id = 0" y no casaba nunca -el
+           candado dependia solo de la deuda, ignorando la habilitacion-, y sin
+           aux_estado, sta_envprog ni sta_fabricacion la pantalla listaba los
+           items de cualquier ot y no solo los que tocan: de ot aprobada, no
+           enviados todavia y que requieren fabricacion. Medido en local: 16
+           items contra 1. Se dejan los set() para no cambiar nada de lo que ya
+           funciona. */
+        $request->merge([
+            'aux_estado'       => 3,
+            'noanul'           => 1,
+            'modulo_id'        => 34,
+            'sta_envprog'      => '0,1',
+            'sta_fabricacion'  => 1,
+        ]);
 
         $datas = Ot::reportOtItem($request);
         return datatables($datas)->toJson();
@@ -76,9 +93,20 @@ class OtItemEnvProgProdController extends Controller
             }
             $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
             if(!is_null($clibloq["bloqueo"])){
-                return redirect('ot')->with([
-                    "mensaje" => "Condición financiera en revisión: " . $clibloq["bloqueo"],
-                    "tipo_alert" => "alert-error"
+                /* Se responde JSON y NO redirect: este bloque esta dentro de
+                   $request->ajax(), asi que el navegador seguia el redirect,
+                   recibia el HTML de /ot y el aviso se perdia. El item NO se
+                   procesaba -eso ya funcionaba-, pero el usuario no veia nada.
+                   Importa sobre todo aqui: la pantalla pinta el boton al cargar
+                   y si la habilitacion se quita despues, el boton sigue activo;
+                   esta es la unica validacion que queda. Mismo formato que los
+                   demas errores del metodo, que es el que ajaxRequestGeneral
+                   muestra; el icono es 'error' y no "alert-error", que no es un
+                   icono valido de sweetalert. */
+                return response()->json([
+                    'id' => 0,
+                    'mensaje' => "Condición financiera en revisión: " . $clibloq["bloqueo"],
+                    'tipo_alert' => 'error'
                 ]);
             }
             $request1->merge(['deldesbloqueo' => 1]);
