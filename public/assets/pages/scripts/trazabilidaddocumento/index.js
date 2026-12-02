@@ -229,6 +229,24 @@ function renderResultados(items, nvInfo, otInfo, opInfo, cadenas) {
     agruparPorOp(items).forEach(function (grupo) {
         html += renderItem(grupo);
     });
+
+    /* Las OP sin ningun lote se pintan TAMBIEN cuando hay tarjetas. Antes solo
+       salian si la busqueda no devolvia nada, asi que una nota de venta con dos
+       OP -una produciendo y otra sin empezar- mostraba la primera y escondia la
+       segunda, que es justo la que hay que ver para saber que queda pendiente.
+       Van debajo y con su propio titulo para que no se confundan con lo
+       producido; el servidor ya excluyo de esta lista las OP que tienen lote. */
+    if ((cadenas || []).length) {
+        html += '<div class="trz-sinprod-titulo" style="margin:18px 0 8px; padding-top:12px;'
+              + ' border-top:1px solid #ddd; font-weight:bold; color:#8a6d3b;">'
+              + '<i class="fa fa-hourglass-half"></i> '
+              + cadenas.length + (cadenas.length === 1
+                    ? ' orden de producción sin producción registrada'
+                    : ' órdenes de producción sin producción registrada')
+              + '</div>';
+        html += cadenas.map(renderItemSinLotes).join('');
+    }
+
     $cont.html(html);
 }
 

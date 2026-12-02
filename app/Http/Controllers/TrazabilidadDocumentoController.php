@@ -134,31 +134,33 @@ class TrazabilidadDocumentoController extends Controller
             $opInfo = $this->estadoOp($request->op_id);
         }
 
-        /* Cadena NV -> OT -> OP para cuando no hay lotes. Solo se arma en ese
-           caso: si la busqueda devolvio tarjetas, la cadena ya va dentro de
-           cada una y repetirla arriba seria la misma cabecera dos veces. */
+        /* Cadena NV -> OT -> OP de las OP que NO tienen ningun lote.
+           Se arma SIEMPRE, haya tarjetas o no: antes solo se armaba cuando la
+           busqueda salia vacia, asi que una nota de venta con dos OP -una
+           produciendo y otra sin empezar- mostraba la primera y escondia la
+           segunda, que es justo la que interesa ver para saber que queda
+           pendiente. La OP que ya tiene lote no se repite aqui: sale como
+           tarjeta y la cadena va dentro de ella (lo filtra cadenasSinLotes). */
         $cadenas = [];
-        if (!count($items)) {
-            if ($nvInfo && !empty($nvInfo['existe'])) {
-                $cadenas = $this->cadenasSinLotes($nvInfo['ots'], $nvInfo['notaventa_id']);
-            } elseif ($otInfo && !empty($otInfo['existe'])) {
-                $cadenas = $this->cadenasSinLotes([[
-                    'id'        => $otInfo['ot_id'],
-                    'aprobada'  => $otInfo['aprobada'],
-                    'rechazada' => $otInfo['rechazada'],
-                    'anulada'   => $otInfo['anulada'],
-                    'ops_det'   => $otInfo['ops_det'],
-                ]], $otInfo['notaventa_id']);
-            } elseif ($opInfo && !empty($opInfo['existe'])) {
-                $estadoOt = $this->estadoOt($opInfo['ot_id']);
-                $cadenas = $this->cadenasSinLotes([[
-                    'id'        => $estadoOt['ot_id'],
-                    'aprobada'  => $estadoOt['aprobada'],
-                    'rechazada' => $estadoOt['rechazada'],
-                    'anulada'   => $estadoOt['anulada'],
-                    'ops_det'   => $estadoOt['ops_det'],
-                ]], $estadoOt['notaventa_id'], $opInfo['op_id']);
-            }
+        if ($nvInfo && !empty($nvInfo['existe'])) {
+            $cadenas = $this->cadenasSinLotes($nvInfo['ots'], $nvInfo['notaventa_id']);
+        } elseif ($otInfo && !empty($otInfo['existe'])) {
+            $cadenas = $this->cadenasSinLotes([[
+                'id'        => $otInfo['ot_id'],
+                'aprobada'  => $otInfo['aprobada'],
+                'rechazada' => $otInfo['rechazada'],
+                'anulada'   => $otInfo['anulada'],
+                'ops_det'   => $otInfo['ops_det'],
+            ]], $otInfo['notaventa_id']);
+        } elseif ($opInfo && !empty($opInfo['existe'])) {
+            $estadoOt = $this->estadoOt($opInfo['ot_id']);
+            $cadenas = $this->cadenasSinLotes([[
+                'id'        => $estadoOt['ot_id'],
+                'aprobada'  => $estadoOt['aprobada'],
+                'rechazada' => $estadoOt['rechazada'],
+                'anulada'   => $estadoOt['anulada'],
+                'ops_det'   => $estadoOt['ops_det'],
+            ]], $estadoOt['notaventa_id'], $opInfo['op_id']);
         }
 
         return response()->json([
@@ -361,6 +363,13 @@ class TrazabilidadDocumentoController extends Controller
             foreach ($ops as $op) {
                 // Buscando por OP concreta se muestra solo esa, no las hermanas.
                 if ($solo_op_id !== null && $op['id'] != $solo_op_id) { continue; }
+
+                /* La OP que YA tiene algun lote no entra aqui: sale como tarjeta
+                   y la cadena va dentro de ella, asi que repetirla seria la misma
+                   cabecera dos veces. Lo que queda son las OP sin ningun lote,
+                   que es lo que esta lista existe para mostrar. Cuando no hay
+                   tarjetas esto no cambia nada: ninguna OP tiene lotes. */
+                if (!empty($op['etapas_con_lote'])) { continue; }
 
                 $prod = Producto::atributosProducto($op['producto_id']);
                 $cadenas[] = [
