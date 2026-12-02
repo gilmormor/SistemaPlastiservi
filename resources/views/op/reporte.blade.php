@@ -79,12 +79,16 @@
 					<tr class="headt" style="height:150%;">
 						<td class="textleft">{{$opdet->areaproduccionsucetapaprod->etapaprod->nombre}}</td>
 						<td class="textleft">{{$opdet->obs}}</td>
+						{{-- La cantidad son unidades y va entera; los KILOS llevan 2
+						     decimales, igual que en las pantallas del modulo. Con 0
+						     decimales la OP 11 (781,20 kg) salia como 781 y el papel
+						     no cuadraba con lo que se habia programado. --}}
 						<td class="textright">{{number_format($opdet->cant, 0, ",", ".")}}</td>
-						<td class="textright">{{number_format($opdet->kg, 0, ",", ".")}}</td>
-						<td class="textright">{{number_format($opdet->kgrec, 0, ",", ".")}}</td>
-						<td class="textright">{{number_format($opdet->kgprod, 0, ",", ".")}}</td>
-						<td class="textright">{{number_format($opdet->kgscrap, 0, ",", ".")}}</td>
-						<td class="textright">{{number_format($opdet->saldokg, 0, ",", ".")}}</td>
+						<td class="textright">{{number_format($opdet->kg, 2, ",", ".")}}</td>
+						<td class="textright">{{number_format($opdet->kgrec, 2, ",", ".")}}</td>
+						<td class="textright">{{number_format($opdet->kgprod, 2, ",", ".")}}</td>
+						<td class="textright">{{number_format($opdet->kgscrap, 2, ",", ".")}}</td>
+						<td class="textright">{{number_format($opdet->saldokg, 2, ",", ".")}}</td>
 					</tr>
 				@endforeach
 			</tbody>
