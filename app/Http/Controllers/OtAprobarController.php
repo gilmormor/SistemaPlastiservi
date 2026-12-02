@@ -29,8 +29,16 @@ class OtAprobarController extends Controller
            en 0. El join del desbloqueo nunca casaba y el candado salia siempre,
            aunque la nota de venta estuviera habilitada. merge() escribe en el
            bag que corresponde al metodo de la peticion. Se deja el set() para
-           no cambiar nada de lo que ya funciona. */
-        $request->merge(['modulo_id' => 33]);
+           no cambiar nada de lo que ya funciona.
+
+           Lo mismo le pasaba a aux_estado y a noanul, que tampoco llegaban:
+           reportot() dejaba el filtro de estado en " true" y esta pantalla
+           listaba TODAS las ot -borradores, aprobadas, rechazadas y anuladas-
+           con sus botones de aprobar y rechazar, en vez de solo las que estan
+           esperando aprobacion. aux_estado = 2 es ot.aprobstatus = 1, y noanul
+           agrega "y que no este anulada"; ojo que noanul SOLO se aplica si
+           aux_estado llega, porque se define dentro de ese else. */
+        $request->merge(['aux_estado' => 2, 'noanul' => 1, 'modulo_id' => 33]);
         //dd($request);
         $datas = Ot::reportot($request);
         return datatables($datas)->toJson();
