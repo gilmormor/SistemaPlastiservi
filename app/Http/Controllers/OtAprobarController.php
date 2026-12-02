@@ -52,9 +52,17 @@ class OtAprobarController extends Controller
             }
             $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
             if(!is_null($clibloq["bloqueo"])){
-                return redirect('ot')->with([
-                    "mensaje" => "Condición financiera en revisión: " . $clibloq["bloqueo"],
-                    "tipo_alert" => "alert-error"
+                /* Se responde JSON y NO redirect: este bloque esta dentro de
+                   $request->ajax(), asi que el navegador seguia el redirect,
+                   recibia el HTML de /ot y el aviso se perdia sin que el
+                   usuario viera nada. El formato -id 0, mensaje, tipo_alert-
+                   es el mismo que ya usan los demas errores de este metodo,
+                   que ajaxRequestGeneral si muestra. El icono es 'error' y no
+                   "alert-error", que no es un icono valido de sweetalert. */
+                return response()->json([
+                    'id' => 0,
+                    'mensaje' => "Condición financiera en revisión: " . $clibloq["bloqueo"],
+                    'tipo_alert' => 'error'
                 ]);
             }
             $request1->merge(['deldesbloqueo' => 1]);
@@ -116,9 +124,17 @@ class OtAprobarController extends Controller
             $request1->request->set('deldesbloqueo', 0);
             $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
             if(!is_null($clibloq["bloqueo"])){
-                return redirect('ot')->with([
-                    "mensaje" => "Condición financiera en revisión: " . $clibloq["bloqueo"],
-                    "tipo_alert" => "alert-error"
+                /* Se responde JSON y NO redirect: este bloque esta dentro de
+                   $request->ajax(), asi que el navegador seguia el redirect,
+                   recibia el HTML de /ot y el aviso se perdia sin que el
+                   usuario viera nada. El formato -id 0, mensaje, tipo_alert-
+                   es el mismo que ya usan los demas errores de este metodo,
+                   que ajaxRequestGeneral si muestra. El icono es 'error' y no
+                   "alert-error", que no es un icono valido de sweetalert. */
+                return response()->json([
+                    'id' => 0,
+                    'mensaje' => "Condición financiera en revisión: " . $clibloq["bloqueo"],
+                    'tipo_alert' => 'error'
                 ]);
             }
             $request1->merge(['deldesbloqueo' => 1]);
