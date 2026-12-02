@@ -40,7 +40,7 @@ function buscarTrazabilidad() {
 
     $.get("/trazabilidaddocumento/buscar", params)
         .done(function (resp) {
-            renderResultados(resp.items || [], resp.nv_info);
+            renderResultados(resp.items || [], resp.nv_info, resp.ot_info, resp.op_info, resp.cadenas || []);
         })
         .fail(function (xhr) {
             var msg = (xhr.responseJSON && xhr.responseJSON.error) ? xhr.responseJSON.error : "Error al buscar la trazabilidad.";
@@ -51,7 +51,7 @@ function buscarTrazabilidad() {
 // Aviso del estado de la NV: aclara si no existe, si no tiene OT creada, o
 // que OT(s) tiene y en que estado. Sin esto, una NV sin OT devolvia "sin
 // resultados" sin explicar el motivo.
-function renderAvisoNv(nv) {
+function renderAvisoNv(nv, hayItems) {
     if (!nv) return '';
 
     if (!nv.existe) {
@@ -78,19 +78,150 @@ function renderAvisoNv(nv) {
             if (!o.aprobada)      return 'OT-' + o.id + ' pendiente de aprobar';
             return 'OT-' + o.id + ' aprobada pero sin OP';
         }).join(', ');
-        return '<div class="trz-empty" style="color:#b7600a;border-left:3px solid #f39c12;padding-left:10px;">' +
-               '<i class="fa fa-exclamation-triangle"></i> La Nota de Venta <strong>' + nv.notaventa_id +
-               '</strong> tiene OT pero aun no hay produccion: ' + det + '.</div>';
+        return avisoNaranja('La Nota de Venta <strong>' + nv.notaventa_id +
+                            '</strong> tiene OT pero aun no hay produccion: ' + det + '.');
+    }
+
+    /* Cuarto caso, el que faltaba: hay OT y hay OP, pero todavia no se registro
+       produccion. Esta pantalla traza desde los LOTES hacia arriba, asi que sin
+       un opdetregprod no dibuja nada y quedaba solo el "Sin resultados"
+       generico, que hace pensar que la NV no tiene trazabilidad cuando la tiene
+       hasta la OP. Solo se muestra cuando la busqueda no devolvio nada: si hay
+       lotes, la cadena ya se ve y el aviso sobraria. */
+    if (!hayItems) {
+        var opsNv = [];
+        nv.ots.forEach(function (o) { opsNv = opsNv.concat(o.ops_det || []); });
+        return avisoNaranja('La Nota de Venta <strong>' + nv.notaventa_id + '</strong> ' +
+                            textoAvanceOts(nv.ots) + '. ' + cierreSinLotes(opsNv));
     }
     return '';
 }
 
-function renderResultados(items, nvInfo) {
+/* Frase final de los avisos. Se separa porque la razon de que no haya nada que
+   mostrar no siempre es la misma: con 0 etapas producidas es que la produccion
+   no ha empezado, pero si ya hay etapas con lote y aun asi la busqueda vino
+   vacia, el motivo son los otros filtros. Decir "aun no se ha registrado
+   produccion" en ese segundo caso se contradice con el propio recuento que va
+   dos palabras antes. */
+function cierreSinLotes(ops) {
+    var producido = (ops || []).some(function (p) { return p.etapas_con_lote > 0; });
+    if (producido) {
+        return 'No hay lotes que coincidan con los filtros indicados.';
+    }
+    return '<strong>Aun no se ha registrado produccion</strong>, por eso no hay lotes que trazar.';
+}
+
+/* Caja de aviso naranja, el mismo formato que ya usaban los tres avisos de la
+   nota de venta. Se extrae para no repetir el estilo en cada caso nuevo. */
+function avisoNaranja(html) {
+    return '<div class="trz-empty" style="color:#b7600a;border-left:3px solid #f39c12;padding-left:10px;">' +
+           '<i class="fa fa-exclamation-triangle"></i> ' + html + '</div>';
+}
+
+/* "tiene la OT-13 aprobada y la OP-11 creada (0 de 6 etapas con produccion)".
+   El avance se nombra en etapas porque es la unidad en la que el operario
+   registra: una OP con 6 etapas y 2 trabajadas esta a medio camino, y decir
+   solo "sin lotes" no lo distinguiria de una recien programada. */
+function textoAvanceOts(ots) {
+    return ots.map(function (o) {
+        var t = 'tiene la OT-' + o.id + ' ';
+        if (o.anulada)        { t += 'anulada'; }
+        else if (o.rechazada) { t += 'rechazada'; }
+        else if (!o.aprobada) { t += 'pendiente de aprobar'; }
+        else                  { t += 'aprobada'; }
+        var ops = o.ops_det || [];
+        if (ops.length) { t += ' y ' + textoAvanceOps(ops); }
+        return t;
+    }).join('; ');
+}
+
+function textoAvanceOps(ops) {
+    return ops.map(function (p) {
+        var t = 'la OP-' + p.id + ' creada (' + p.etapas_con_lote + ' de ' + p.etapas +
+                ' etapas con produccion aprobada';
+        /* Los registros en curso cuentan aparte: hay trabajo hecho que todavia
+           no es lote porque el supervisor no lo aprobo, y sin decirlo parece
+           que nadie toco la OP. */
+        if (p.etapas_en_curso > 0) {
+            t += ', ' + p.etapas_en_curso + ' pendiente(s) de aprobar';
+        }
+        return t + ')';
+    }).join(', ');
+}
+
+/* Aviso entrando por OT: misma idea que el de la nota de venta. */
+function renderAvisoOt(ot, hayItems) {
+    if (!ot) return '';
+    if (!ot.existe) {
+        return '<div class="trz-empty" style="color:#a93226;border-left:3px solid #a93226;padding-left:10px;">' +
+               '<i class="fa fa-exclamation-triangle"></i> La Orden de Trabajo <strong>' + ot.ot_id +
+               '</strong> no existe.</div>';
+    }
+    if (hayItems) return '';
+
+    var t = 'La Orden de Trabajo <strong>' + ot.ot_id + '</strong> ';
+    if (ot.anulada)        { t += 'esta anulada'; }
+    else if (ot.rechazada) { t += 'esta rechazada'; }
+    else if (!ot.aprobada) { t += 'esta pendiente de aprobar'; }
+    else                   { t += 'esta aprobada'; }
+    if (ot.notaventa_id)   { t += ' (Nota de Venta ' + ot.notaventa_id + ')'; }
+
+    var ops = ot.ops_det || [];
+    if (!ops.length) {
+        /* "y", no "pero": con una OT anulada o rechazada no tener OP es lo
+           esperado, y el "pero" la presentaba como una anomalia. */
+        t += ' y <strong>aun no tiene OP creada</strong>, por eso no hay lotes que trazar.';
+    } else {
+        t += ', tiene ' + textoAvanceOps(ops) + '. ' + cierreSinLotes(ops);
+    }
+    return avisoNaranja(t);
+}
+
+/* Aviso entrando por OP. */
+function renderAvisoOp(op, hayItems) {
+    if (!op) return '';
+    if (!op.existe) {
+        return '<div class="trz-empty" style="color:#a93226;border-left:3px solid #a93226;padding-left:10px;">' +
+               '<i class="fa fa-exclamation-triangle"></i> La Orden de Produccion <strong>' + op.op_id +
+               '</strong> no existe.</div>';
+    }
+    if (hayItems) return '';
+
+    var t = 'La Orden de Produccion <strong>' + op.op_id + '</strong> pertenece a la OT-' + op.ot_id;
+    if (op.notaventa_id) { t += ' (Nota de Venta ' + op.notaventa_id + ')'; }
+    if (op.detalle) {
+        t += ' y esta creada con ' + op.detalle.etapas + ' etapa(s): ' +
+             op.detalle.etapas_con_lote + ' con produccion aprobada';
+        if (op.detalle.etapas_en_curso > 0) {
+            t += ' y ' + op.detalle.etapas_en_curso + ' pendiente(s) de aprobar';
+        }
+        t += '. ' + cierreSinLotes([op.detalle]);
+    } else {
+        t += '. ' + cierreSinLotes([]);
+    }
+    return avisoNaranja(t);
+}
+
+function renderResultados(items, nvInfo, otInfo, opInfo, cadenas) {
     var $cont = $("#trz-resultados");
-    var aviso = renderAvisoNv(nvInfo);
+    /* hayItems se pasa a los avisos para que el de "sin produccion todavia" no
+       aparezca cuando la cadena ya se dibuja: ahi el estado se ve en la propia
+       tarjeta y repetirlo arriba solo haria ruido. */
+    var hayItems = !!items.length;
+    var aviso = renderAvisoNv(nvInfo, hayItems)
+              + renderAvisoOt(otInfo, hayItems)
+              + renderAvisoOp(opInfo, hayItems);
 
     if (!items.length) {
-        $cont.html(aviso + '<div class="trz-empty"><i class="fa fa-inbox"></i> Sin resultados para los filtros indicados.</div>');
+        /* Sin lotes, pero con la cadena NV -> OT -> OP: se pinta igualmente,
+           con los chips clicables y las etapas pendientes. El aviso queda
+           arriba explicando por que no hay lotes. */
+        var sinLotes = (cadenas || []).map(renderItemSinLotes).join('');
+        /* Con aviso no se agrega el "Sin resultados" generico: el aviso ya dice
+           por que no hay nada, y las dos cajas juntas se contradecian a la
+           vista. Sin aviso (factura, guia, lote, producto) se mantiene igual. */
+        $cont.html((aviso + sinLotes) ||
+            '<div class="trz-empty"><i class="fa fa-inbox"></i> Sin resultados para los filtros indicados.</div>');
         return;
     }
 
@@ -135,7 +266,12 @@ function fechaCorta(fh) {
            (s.length > 10 ? ' ' + s.substring(11,16) : '');
 }
 
-function renderItem(it) {
+/* Cadena de chips NV -> OT -> OP. Se extrae de renderItem() porque la usan dos
+   sitios: la tarjeta de un lote y la tarjeta de una OP que todavia no produjo
+   nada. Deben verse y comportarse igual -mismos colores, mismos PDF al hacer
+   clic-, asi que el codigo tiene que ser el mismo y no una copia.
+   El chip de OP es opcional: una OT sin OP corta la cadena ahi. */
+function renderFlow(it) {
     var flow = '<div class="trz-flow">';
     if (it.notaventa_id) {
         flow += '<a href="javascript:void(0)" class="trz-chip purple" style="cursor:pointer;" ' +
@@ -155,12 +291,73 @@ function renderItem(it) {
         'onclick=\'genpdf(' + it.ot_id + ',"","ver-pdf-ot","/ot/exportPdf/' + it.ot_id + '")\' title="' + otTitle + '">' +
         '<i class="fa fa-clipboard"></i> OT-' + it.ot_id + otNota +
     '</a>';
-    flow += '<span class="trz-arrow"><i class="fa fa-long-arrow-right"></i></span>';
-    flow += '<a href="javascript:void(0)" class="trz-chip blue" style="cursor:pointer;" ' +
-        'onclick=\'genpdf(' + it.op_id + ',"","ver-pdf-op","/op/exportPdf/' + it.op_id + '")\' title="Orden de Producción">' +
-        '<i class="fa fa-cogs"></i> OP-' + it.op_id +
-    '</a>';
+    if (it.op_id) {
+        flow += '<span class="trz-arrow"><i class="fa fa-long-arrow-right"></i></span>';
+        flow += '<a href="javascript:void(0)" class="trz-chip blue" style="cursor:pointer;" ' +
+            'onclick=\'genpdf(' + it.op_id + ',"","ver-pdf-op","/op/exportPdf/' + it.op_id + '")\' title="Orden de Producción">' +
+            '<i class="fa fa-cogs"></i> OP-' + it.op_id +
+        '</a>';
+    }
     flow += '</div>';
+    return flow;
+}
+
+/* Tarjeta para una cadena SIN lotes: la NV, la OT y la OP existen y se pueden
+   abrir, pero aun no se registro produccion. Antes este caso no pintaba nada
+   -ni siquiera los chips- porque la pantalla arranca el dibujo desde el lote.
+   Debajo de la cadena van las etapas de la OP, que es lo que falta por hacer. */
+function renderItemSinLotes(c) {
+    var etapas = c.etapas_det || [];
+    var filas = etapas.map(function (e) {
+        var estado, color;
+        if (e.lotes > 0)        { estado = 'producida';           color = '#1a6b1a'; }
+        else if (e.en_curso > 0){ estado = 'registrada, pendiente de aprobar'; color = '#c0691a'; }
+        else                    { estado = 'sin registrar';       color = '#8a99aa'; }
+        return '<div style="display:flex; gap:8px; padding:3px 0; border-bottom:1px solid #f0f2f5;">' +
+                 '<span style="width:22px; color:#8a99aa;">' + (e.orden !== null ? e.orden : '·') + '</span>' +
+                 '<span style="flex:1; font-weight:600;">' + e.etapa_nombre + '</span>' +
+                 '<span style="color:#8a99aa;">' + MASKLA(e.kg, 2) + ' kg</span>' +
+                 '<span style="width:200px; text-align:right; color:' + color + ';">' + estado + '</span>' +
+               '</div>';
+    }).join('');
+
+    var cab;
+    if (!c.op_id) {
+        cab = '<span class="lote-tag" style="background:#f39c12;">' +
+              '<i class="fa fa-clock-o"></i> Sin OP</span>';
+    } else {
+        cab = '<span class="lote-tag" style="background:#f39c12;">' +
+              '<i class="fa fa-clock-o"></i> Sin producción</span>';
+    }
+
+    return '<div class="trz-item">' +
+        '<div class="trz-item-header">' +
+            cab +
+            '<span style="font-weight:600;">' +
+                (c.producto_nombre || (c.producto_id ? ('Prod. ' + c.producto_id) : 'OT sin OP')) +
+            '</span>' +
+            (c.op_id
+                ? '<span style="color:#8a99aa; font-size:11px;">' +
+                      c.etapas_con_lote + ' de ' + c.etapas + ' etapas producidas' +
+                  '</span>'
+                : '') +
+            (c.op_id
+                ? '<span style="margin-left:auto; text-align:right; font-size:11px; color:#8a99aa;">' +
+                      MASKLA(c.kgprod, 2) + ' kg &nbsp;/&nbsp; ' + MASKLA(c.cantprod, 0) + ' u.<br>programados' +
+                  '</span>'
+                : '') +
+        '</div>' +
+        '<div class="trz-item-body">' +
+            renderFlow(c) +
+            (filas
+                ? '<div class="trz-lotes-title"><i class="fa fa-industry"></i> Etapas de la orden de producción</div>' + filas
+                : '') +
+        '</div>' +
+    '</div>';
+}
+
+function renderItem(it) {
+    var flow = renderFlow(it);
 
     // .trz-item es la TARJETA del resultado (borde, sombra, fondo blanco), no
     // una rama del arbol: son clases distintas y no deben confundirse.

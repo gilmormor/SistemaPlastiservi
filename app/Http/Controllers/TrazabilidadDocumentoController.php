@@ -120,7 +120,54 @@ class TrazabilidadDocumentoController extends Controller
             $nvInfo = $this->estadoNotaVenta($request->notaventa_id);
         }
 
-        return response()->json(['items' => $items, 'nv_info' => $nvInfo]);
+        /* Lo mismo entrando por OT o por OP. Antes el aviso solo existia para la
+           nota de venta, asi que buscar por una OT con la OP ya creada pero sin
+           produccion registrada mostraba "Sin resultados" y nada mas: esta
+           pantalla traza desde los lotes hacia arriba y sin lote no dibuja la
+           cadena, aunque NV -> OT -> OP exista entera. */
+        $otInfo = null;
+        if (!empty($request->ot_id)) {
+            $otInfo = $this->estadoOt($request->ot_id);
+        }
+        $opInfo = null;
+        if (!empty($request->op_id)) {
+            $opInfo = $this->estadoOp($request->op_id);
+        }
+
+        /* Cadena NV -> OT -> OP para cuando no hay lotes. Solo se arma en ese
+           caso: si la busqueda devolvio tarjetas, la cadena ya va dentro de
+           cada una y repetirla arriba seria la misma cabecera dos veces. */
+        $cadenas = [];
+        if (!count($items)) {
+            if ($nvInfo && !empty($nvInfo['existe'])) {
+                $cadenas = $this->cadenasSinLotes($nvInfo['ots'], $nvInfo['notaventa_id']);
+            } elseif ($otInfo && !empty($otInfo['existe'])) {
+                $cadenas = $this->cadenasSinLotes([[
+                    'id'        => $otInfo['ot_id'],
+                    'aprobada'  => $otInfo['aprobada'],
+                    'rechazada' => $otInfo['rechazada'],
+                    'anulada'   => $otInfo['anulada'],
+                    'ops_det'   => $otInfo['ops_det'],
+                ]], $otInfo['notaventa_id']);
+            } elseif ($opInfo && !empty($opInfo['existe'])) {
+                $estadoOt = $this->estadoOt($opInfo['ot_id']);
+                $cadenas = $this->cadenasSinLotes([[
+                    'id'        => $estadoOt['ot_id'],
+                    'aprobada'  => $estadoOt['aprobada'],
+                    'rechazada' => $estadoOt['rechazada'],
+                    'anulada'   => $estadoOt['anulada'],
+                    'ops_det'   => $estadoOt['ops_det'],
+                ]], $estadoOt['notaventa_id'], $opInfo['op_id']);
+            }
+        }
+
+        return response()->json([
+            'items'   => $items,
+            'nv_info' => $nvInfo,
+            'ot_info' => $otInfo,
+            'op_info' => $opInfo,
+            'cadenas' => $cadenas,
+        ]);
     }
 
     /**
@@ -199,8 +246,207 @@ class TrazabilidadDocumentoController extends Controller
                     'rechazada' => ($st === 3),
                     'anulada'   => ((int) $o->anulada > 0),
                     'con_op'    => ((int) $o->ops > 0),
+                    /* Las OP con su avance: sin el id, el aviso de "tiene OP
+                       pero aun no hay produccion" no podria nombrarla. */
+                    'ops_det'   => $this->opsDeOt($o->id),
                 ];
             }, $ots),
+        ];
+    }
+
+    /**
+     * OP de una OT con su avance: cuantas etapas tiene cada una y en cuantas se
+     * registro produccion (lotes aprobados y, aparte, registros en curso).
+     *
+     * Hace falta porque esta pantalla traza desde los LOTES hacia arriba: una OP
+     * recien programada no tiene ningun opdetregprod, asi que la busqueda sale
+     * vacia aunque la cadena NV -> OT -> OP exista entera. Con esto el aviso
+     * puede decir en que punto se corta en vez de un "sin resultados" a secas.
+     */
+    private function opsDeOt($ot_id)
+    {
+        $rows = DB::select("
+            SELECT op.id, op.otdet_id, op.cantprod, op.kgprod, od.producto_id,
+                   (SELECT COUNT(*) FROM opdet d
+                     WHERE d.op_id = op.id AND ISNULL(d.deleted_at))                      AS etapas,
+                   (SELECT COUNT(DISTINCT d.id) FROM opdet d
+                     INNER JOIN opdetregprod r ON r.opdet_id = d.id
+                                               AND r.es_muestra = 0 AND ISNULL(r.deleted_at)
+                     WHERE d.op_id = op.id AND ISNULL(d.deleted_at))                      AS etapas_con_lote,
+                   (SELECT COUNT(DISTINCT d.id) FROM opdet d
+                     INNER JOIN opdetregprodtemp t ON t.opdet_id = d.id AND ISNULL(t.deleted_at)
+                     WHERE d.op_id = op.id AND ISNULL(d.deleted_at))                      AS etapas_en_curso
+            FROM   otdet od
+            INNER  JOIN op ON op.otdet_id = od.id AND ISNULL(op.deleted_at)
+            WHERE  od.ot_id = ? AND ISNULL(od.deleted_at)
+            ORDER  BY op.id
+        ", [$ot_id]);
+
+        return array_map(function ($r) {
+            return [
+                'id'              => (int) $r->id,
+                'otdet_id'        => (int) $r->otdet_id,
+                'producto_id'     => (int) $r->producto_id,
+                'cantprod'        => (float) $r->cantprod,
+                'kgprod'          => (float) $r->kgprod,
+                'etapas'          => (int) $r->etapas,
+                'etapas_con_lote' => (int) $r->etapas_con_lote,
+                'etapas_en_curso' => (int) $r->etapas_en_curso,
+            ];
+        }, $rows);
+    }
+
+    /**
+     * Etapas de una OP con su estado, para dibujar la cadena cuando todavia no
+     * hay ningun lote. Cada opdet es una etapa de la ruta productiva.
+     */
+    private function etapasDeOp($op_id)
+    {
+        $rows = DB::select("
+            SELECT d.id, d.kg, d.cant, d.kgprod, d.kgrec,
+                   ep.nombre AS etapa_nombre, apse.orden,
+                   (SELECT COUNT(*) FROM opdetregprod r
+                     WHERE r.opdet_id = d.id AND r.es_muestra = 0 AND ISNULL(r.deleted_at))  AS lotes,
+                   (SELECT COUNT(*) FROM opdetregprodtemp t
+                     WHERE t.opdet_id = d.id AND ISNULL(t.deleted_at))                        AS en_curso
+            FROM   opdet d
+            LEFT   JOIN areaproduccionsucetapaprod apse ON apse.id = d.apsucetapaprod_id
+            LEFT   JOIN etapaprod ep ON ep.id = apse.etapaprod_id
+            WHERE  d.op_id = ? AND ISNULL(d.deleted_at)
+            ORDER  BY apse.orden, d.id
+        ", [$op_id]);
+
+        return array_map(function ($r) {
+            return [
+                'opdet_id'     => (int) $r->id,
+                'etapa_nombre' => $r->etapa_nombre ?: '—',
+                'orden'        => $r->orden !== null ? (int) $r->orden : null,
+                'kg'           => (float) $r->kg,
+                'cant'         => (float) $r->cant,
+                'kgprod'       => (float) $r->kgprod,
+                'lotes'        => (int) $r->lotes,
+                'en_curso'     => (int) $r->en_curso,
+            ];
+        }, $rows);
+    }
+
+    /**
+     * Cadenas NV -> OT -> OP para dibujarlas cuando la busqueda no devuelve
+     * ningun lote. La pantalla traza desde los lotes hacia arriba, asi que una
+     * OP recien programada no pintaba NADA: ni la OT ni la OP, aunque existan y
+     * se puedan abrir. Esto arma la misma cabecera de chips que renderItem()
+     * usa en las tarjetas normales, sin lotes debajo.
+     *
+     * Una OT sin OP tambien entra, con la cadena cortada en la OT.
+     */
+    private function cadenasSinLotes(array $ots, $notaventa_id = null, $solo_op_id = null)
+    {
+        $cadenas = [];
+        foreach ($ots as $ot) {
+            $ops = isset($ot['ops_det']) ? $ot['ops_det'] : [];
+
+            if (!count($ops)) {
+                $cadenas[] = [
+                    'notaventa_id' => $notaventa_id,
+                    'ot_id'        => $ot['id'],
+                    'ot_aprobada'  => $ot['aprobada'],
+                    'ot_rechazada' => $ot['rechazada'],
+                    'ot_anulada'   => $ot['anulada'],
+                    'op_id'        => null,
+                    'etapas_det'   => [],
+                ];
+                continue;
+            }
+
+            foreach ($ops as $op) {
+                // Buscando por OP concreta se muestra solo esa, no las hermanas.
+                if ($solo_op_id !== null && $op['id'] != $solo_op_id) { continue; }
+
+                $prod = Producto::atributosProducto($op['producto_id']);
+                $cadenas[] = [
+                    'notaventa_id'    => $notaventa_id,
+                    'ot_id'           => $ot['id'],
+                    'ot_aprobada'     => $ot['aprobada'],
+                    'ot_rechazada'    => $ot['rechazada'],
+                    'ot_anulada'      => $ot['anulada'],
+                    'op_id'           => $op['id'],
+                    'producto_id'     => $op['producto_id'],
+                    'producto_nombre' => isset($prod['nombre']) ? $prod['nombre'] : ('Prod. ' . $op['producto_id']),
+                    'kgprod'          => $op['kgprod'],
+                    'cantprod'        => $op['cantprod'],
+                    'etapas'          => $op['etapas'],
+                    'etapas_con_lote' => $op['etapas_con_lote'],
+                    'etapas_en_curso' => $op['etapas_en_curso'],
+                    'etapas_det'      => $this->etapasDeOp($op['id']),
+                ];
+            }
+        }
+        return $cadenas;
+    }
+
+    /**
+     * Estado de una OT: mismo papel que estadoNotaVenta() pero entrando por la
+     * OT. Hasta ahora el aviso solo se calculaba para la nota de venta, asi que
+     * buscar por OT u OP sin lotes devolvia "Sin resultados" sin ninguna pista.
+     */
+    private function estadoOt($ot_id)
+    {
+        $ot = DB::selectOne("
+            SELECT ot.id, ot.aprobstatus,
+                   (SELECT COUNT(*) FROM otanul WHERE otanul.ot_id = ot.id AND ISNULL(otanul.deleted_at)) AS anulada,
+                   (SELECT otnv.notaventa_id FROM otnotaventa otnv
+                     WHERE otnv.ot_id = ot.id AND ISNULL(otnv.deleted_at) LIMIT 1)                         AS notaventa_id
+            FROM   ot WHERE ot.id = ? AND ISNULL(ot.deleted_at)
+        ", [$ot_id]);
+
+        if (!$ot) {
+            return ['existe' => false, 'ot_id' => (int) $ot_id, 'ops_det' => []];
+        }
+
+        $st = (int) $ot->aprobstatus;
+        return [
+            'existe'       => true,
+            'ot_id'        => (int) $ot->id,
+            'notaventa_id' => $ot->notaventa_id ? (int) $ot->notaventa_id : null,
+            'aprobada'     => ($st === 2),
+            'rechazada'    => ($st === 3),
+            'anulada'      => ((int) $ot->anulada > 0),
+            'ops_det'      => $this->opsDeOt($ot->id),
+        ];
+    }
+
+    /**
+     * Estado de una OP: a que OT y nota de venta pertenece y cuanto lleva
+     * producido. Misma razon que estadoOt().
+     */
+    private function estadoOp($op_id)
+    {
+        $op = DB::selectOne("
+            SELECT op.id, od.ot_id,
+                   (SELECT otnv.notaventa_id FROM otnotaventa otnv
+                     WHERE otnv.ot_id = od.ot_id AND ISNULL(otnv.deleted_at) LIMIT 1) AS notaventa_id
+            FROM   op
+            INNER  JOIN otdet od ON od.id = op.otdet_id AND ISNULL(od.deleted_at)
+            WHERE  op.id = ? AND ISNULL(op.deleted_at)
+        ", [$op_id]);
+
+        if (!$op) {
+            return ['existe' => false, 'op_id' => (int) $op_id];
+        }
+
+        /* Se reutiliza opsDeOt() y se queda con la OP pedida: asi el calculo del
+           avance vive en un solo sitio. */
+        $det = null;
+        foreach ($this->opsDeOt($op->ot_id) as $o) {
+            if ($o['id'] == $op->id) { $det = $o; break; }
+        }
+
+        return [
+            'existe'       => true,
+            'op_id'        => (int) $op->id,
+            'ot_id'        => (int) $op->ot_id,
+            'notaventa_id' => $op->notaventa_id ? (int) $op->notaventa_id : null,
+            'detalle'      => $det,
         ];
     }
 
