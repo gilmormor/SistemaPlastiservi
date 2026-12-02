@@ -23,6 +23,14 @@ class OtAprobarController extends Controller
         $request->request->set('aux_estado', 2);
         $request->request->set('noanul', 1);
         $request->request->set('modulo_id', 33);
+        /* merge() ADEMAS del set(): esta ruta es GET, y en una peticion GET
+           Laravel lee la entrada de $request->query, no de $request->request,
+           asi que el set() de arriba no llegaba y reportot() recibia el modulo
+           en 0. El join del desbloqueo nunca casaba y el candado salia siempre,
+           aunque la nota de venta estuviera habilitada. merge() escribe en el
+           bag que corresponde al metodo de la peticion. Se deja el set() para
+           no cambiar nada de lo que ya funciona. */
+        $request->merge(['modulo_id' => 33]);
         //dd($request);
         $datas = Ot::reportot($request);
         return datatables($datas)->toJson();
@@ -122,6 +130,15 @@ class OtAprobarController extends Controller
             $request1->request->set('modulo_id', 33);
             $request1->merge(['deldesbloqueo' => 0]);
             $request1->request->set('deldesbloqueo', 0);
+            /* La nota de venta es imprescindible: el modulo 33 tiene
+               stamodapl = 1, asi que clienteBloqueado() busca el desbloqueo
+               amarrado a UNA nota de venta -where notaventa_id-. Sin este dato
+               la consulta salia vacia y el cliente aparecia bloqueado aunque
+               estuviera habilitado. aprobar() ya lo hacia; rechazar() no. */
+            if(isset($ot->otnotaventa)){
+                $request1->merge(['notaventa_id' => $ot->otnotaventa->notaventa_id]);
+                $request1->request->set('notaventa_id', $ot->otnotaventa->notaventa_id);
+            }
             $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
             if(!is_null($clibloq["bloqueo"])){
                 /* Se responde JSON y NO redirect: este bloque esta dentro de

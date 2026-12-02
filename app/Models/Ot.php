@@ -272,7 +272,12 @@ class Ot extends Model
         IFNULL(vista_datacobranza.tdeuda,0) AS datacobranza_tdeuda,
         IFNULL(vista_datacobranza.tdeudafec,0) AS datacobranza_tdeudafec,
         IFNULL(vista_datacobranza.nrofacdeu,'') AS datacobranza_nrofacdeu,
-        modulo.stamodapl as modulo_stamodapl,clientedesbloqueadomodulo.modulo_id,
+        -- MAX y no el campo suelto: la consulta agrupa por ot.id y, si el
+        -- cliente tiene varios desbloqueos, el grupo trae filas con el modulo
+        -- y filas en NULL. Sin agregar, MySQL devuelve una cualquiera: podia
+        -- entregar NULL aunque el desbloqueo existiera, y la pantalla pintaba
+        -- el candado. MAX toma el valor cuando lo hay.
+        MAX(modulo.stamodapl) as modulo_stamodapl,MAX(clientedesbloqueadomodulo.modulo_id) as modulo_id,
         IFNULL(clientedesbloqueadopro.obs,'') AS clientedesbloqueadopro_obs,
         -- DISTINCT en el SUM y en el GROUP_CONCAT: los LEFT JOIN de esta consulta
         -- (clientedesbloqueado, acuerdotecnico, otoc, otanul...) pueden devolver
@@ -306,7 +311,17 @@ class Ot extends Model
         LEFT JOIN vista_datacobranza
         ON vista_datacobranza.cliente_id = ot.cliente_id
         LEFT JOIN clientedesbloqueado
+        -- Amarrado a la nota de venta de ESTA ot, igual que en nota de venta
+        -- (NotaVentaController). El modulo 33 tiene stamodapl = 1, asi que el
+        -- desbloqueo vale para una nota de venta y no para el cliente entero:
+        -- sin esta condicion se mezclaban los desbloqueos de otras notas de
+        -- venta del mismo cliente y el GROUP BY podia quedarse con el que no
+        -- correspondia. Va como subconsulta y no por el join a otnotaventa,
+        -- que en este SQL se une mas abajo.
         ON clientedesbloqueado.cliente_id = ot.cliente_id and isnull(clientedesbloqueado.deleted_at)
+        and not isnull(clientedesbloqueado.notaventa_id)
+        and clientedesbloqueado.notaventa_id = (SELECT otnv_desbloq.notaventa_id FROM otnotaventa otnv_desbloq
+                                                 WHERE otnv_desbloq.ot_id = ot.id AND ISNULL(otnv_desbloq.deleted_at) LIMIT 1)
         LEFT JOIN clientedesbloqueadomodulo
         ON clientedesbloqueadomodulo.clientedesbloqueado_id = clientedesbloqueado.id and clientedesbloqueadomodulo.modulo_id = $aux_modulo_id
         LEFT JOIN modulo
