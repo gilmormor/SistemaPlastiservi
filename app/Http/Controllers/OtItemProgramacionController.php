@@ -66,6 +66,21 @@ class OtItemProgramacionController extends Controller
         //$request->merge(['sta_envprog' => 1]);
         $request->request->set('sta_envprog', '1,2');
 
+        /* merge() ADEMAS del set(): esta ruta es GET (otitemprogramacionpage) y
+           en una peticion GET Laravel lee la entrada de $request->query, no de
+           $request->request, asi que ninguno de los cuatro parametros llegaba a
+           reportOtItem(). Consecuencias medidas sobre la base local: el listado
+           mostraba 16 filas en vez de 6 -incluidos items que nunca se enviaron a
+           programacion (kgenvprog = 0)-, y como tampoco llegaba sta_envprog no
+           se aplicaba el filtro de cerrados, de modo que un item cerrado con el
+           boton de "Cerrar programacion" seguia apareciendo. */
+        $request->merge([
+            'aux_estado'  => 3,
+            'noanul'      => 1,
+            'modulo_id'   => 35,
+            'sta_envprog' => '1,2',
+        ]);
+
         /* $users = Usuario::findOrFail(auth()->id());
         $sucurArray = $users->sucursales->pluck('id')->toArray();
         $tablas['maquinas'] = Maquina::whereIn('maquina.sucursal_id', $sucurArray)

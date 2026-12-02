@@ -384,31 +384,44 @@ function datosot(){
 }
 
 function encabezadoTabla(){
+    /* El orden lo manda el trabajo, no el dato: esta pantalla se usa fila a fila
+       -se mira el espesor, la cantidad y los kilos ya programados, se escriben
+       los kg a programar, la observacion y la prioridad, y se pulsa guardar-, y
+       todo eso estaba al final de 27 columnas y unos 1.570 px: habia que
+       desplazarse hasta el final para cada fila. Ahora va primero, detras de la
+       OT. Lo informativo queda detras.
+
+       "Kg prod/prog/disp" va pegado a "Kg a prog" porque lo que se programa son
+       KILOS, no unidades: el acumulado es el numero contra el que se decide
+       cuanto escribir, y tenerlo a diez columnas de distancia obligaba a mirar
+       a dos sitios.
+
+       Y las columnas de solo lectura que se leen juntas se juntan de verdad:
+       codigo y nombre del producto, OC y NV, cantidad pedida y enviada, y los
+       tres kilos. El detalle que ya no tiene columna propia va en el title.
+       Al juntarlas hay que mantener el ORDEN de los <th> igual que el de
+       'columns' y el de los eq() de createdRow: los tres se corresponden uno a
+       uno y basta con que uno se desfase para que la tabla salga corrida. */
     let html = `
             <thead>
                 <tr>
                     <th></th>
                     <th title='ID OT'>OT</th>
+                    <th>Acción</th>
+                    <th title='Espesor acuerdo tecnico / Espesor produccion'>Espesor/<br>EspProd</th>
+                    <th title='Cantidad pedida / ya enviada a programar' style="text-align:right;">Cant<br>ped/env</th>
+                    <th title='Kg pedidos / enviados a programar / ya programados / falta por programar' style="text-align:right;">Kg<br>ped/env/prog/falta</th>
+                    <th title='Kilos a programar'>Kg a prog</th>
+                    <th title='Observacion'>Obs</th>
+                    <th title='Prioridad'>Prioridad</th>
                     <th title='Fecha'>Fecha</th>
                     <th class="ocultar">RUT</th>
                     <th>Razón Social</th>
-                    <th title='Orden de Compra'>OC</th>
-                    <th title='Nota Venta'>NV</th>
-                    <th title='ID Producto'>ID Prod</th>
-                    <th title='Nombre Producto'>Nombre Prod</th>
+                    <th title='Orden de Compra / Nota de Venta'>OC / NV</th>
+                    <th title='Codigo y nombre del producto'>Producto</th>
                     <th title='Unidad de Medida'>Uni Med</th>
-                    <th title='Espesor acuerdo tecnico'>Espesor/<br>EspProd</th>
                     <th class="ocultar" title='Espesor Produccion'>Espesor Prod</th>
-                    <th title='Cantidad' style="text-align:right;">Cant</th>
-                    <th title='Cantidad ya enviada a programar' style="text-align:right;">CantEnvProg</th>
-                    <th title='Kg Produccion' style="text-align:right;">KgProd</th>
-                    <th title='Total Kg Programados' style="text-align:right;">KgProg</th>
-                    <th title='Kg enviados a programación (disponible para programar)' style="text-align:right;">KgEnvProg</th>
-                    <th title='Kilos' style="text-align:right;">Kg</th>
                     <th title='Observacion General'>ObsGen</th>
-                    <th title='Observacion'>Obs</th>
-                    <th title='Prioridad'>Prioridad</th>
-                    <th>Acción</th>
                     <th class="ocultar">Obs Bloqueo</th>
                     <th class="ocultar">oc_folder</th>
                     <th class="ocultar">oc_file</th>
@@ -462,24 +475,19 @@ function configurarTabla(nombreTabla,url,serverSide) {
         'columnDefs'  : [
             { targets: 0 , width: '25px' },
             { targets: 1 , width: '50px' },
-            { targets: 2 , width: '75px' },
-            { targets: 4 , width: '140px' },
-            { targets: 5 , width: '65px' },
-            { targets: 6 , width: '55px' },
-            { targets: 7 , width: '50px' },
-            { targets: 8 , width: '130px' },
-            { targets: 9 , width: '50px' },
-            { targets: 10, width: '68px' },
-            { targets: 12, width: '70px' },
-            { targets: 13, width: '75px' },
-            { targets: 14, width: '75px' },
-            { targets: 15, width: '75px' },
-            { targets: 16, width: '78px' },
-            { targets: 17, width: '90px' },
-            { targets: 18, width: '85px' },
-            { targets: 19, width: '125px' },
-            { targets: 20, width: '100px' },
-            { targets: 21, width: '90px' },
+            { targets: 2 , width: '90px' },
+            { targets: 3 , width: '68px' },
+            { targets: 4 , width: '85px' },
+            { targets: 5 , width: '160px' },
+            { targets: 6 , width: '90px' },
+            { targets: 7 , width: '125px' },
+            { targets: 8 , width: '100px' },
+            { targets: 9 , width: '70px' },
+            { targets: 11, width: '140px' },
+            { targets: 12, width: '85px' },
+            { targets: 13, width: '150px' },
+            { targets: 14, width: '50px' },
+            { targets: 16, width: '85px' },
         ],
         'processing'  : true,
         'serverSide'  : serverSide, // Se define dinámicamente
@@ -493,31 +501,53 @@ function configurarTabla(nombreTabla,url,serverSide) {
                 defaultContent: '<i class="btn-accion-tabla btn-sm glyphicon glyphicon-triangle-right text-aqua" title="Mostrar Detalle"></i>'
             },
             {data: 'ot_id'}, // 1
-            {data: 'fechahora'}, // 2
-            {data: 'rut',className:"ocultar"}, // 3
-            {data: 'razonsocial'}, // 4
-            {data: 'oc_id'}, // 5
-            {data: 'notaventa_id'}, // 6
-            {data: 'producto_id'}, // 7
-            {data: 'producto_nombre'}, // 8
-            {data: 'unidadmedida_nombre'}, // 9
-            {data: 'at_espesor'}, // 10
-            {data: 'espesorprod',className:"ocultar"}, // 11
-            {data: 'cant'}, // 12
-            {data: 'cantenvprog'}, // 13 — ya enviado a programar
-            {data: 'kgprod'}, // 13
-            {data: 'kgprog'}, // 14
-            {data: 'kgenvprog'}, // 15 — kg enviados a programación
-            {data: 'kgprod'}, // 16
-            {data: 'otdet_obs'}, // 17
-            {data: 'otdet_obs'}, // 18
-            {data: 'otdet_obs'}, // 19
-            {data: 'otdet_obs'}, // 20
-            {data: 'clientebloqueado_descripcion',className:"ocultar"}, //21
-            {data: 'oc_file',className:"ocultar"}, //22 — oc_folder
-            {data: 'oc_file',className:"ocultar"}, //23 — oc_file
-            {data: null, defaultContent:'', className:"ocultar"}, //24 — nombrepdf (sin dato en servidor)
-            {data: 'updated_at',className:"ocultar"}, //25
+            {data: 'otdet_obs'}, // 2  Accion        -> lo pinta createdRow
+            {data: 'at_espesor'}, // 3  Espesor/EspProd
+            /* Las columnas juntadas llevan render: el 'data' es uno solo, asi que
+               sin esto buscar por el otro valor -la NV, el nombre del producto, los
+               kg programados- deja de encontrar, y el orden se haria por texto. El
+               display lo sobreescribe createdRow; aqui solo importan filter y sort. */
+            {data: 'cant', render: function (d, type, row) { // 4  Cant ped/env
+                if (type === 'sort') { return parseFloat(row.cant) || 0; }
+                if (type === 'filter') { return (row.cant || '') + ' ' + (row.cantenvprog || ''); }
+                return d;
+            }},
+            {data: 'kg', render: function (d, type, row) { // 5  Kg ped/env/prog/falta
+                /* Ordena por lo PEDIDO, que es la primera cifra de la celda.
+                   El filtro incluye las cuatro, el saldo calculado incluido:
+                   el 'data' es uno solo y sin esto buscar por cualquiera de
+                   las otras dejaria de encontrar. */
+                if (type === 'sort') { return parseFloat(row.kg) || 0; }
+                if (type === 'filter') {
+                    var aux_falta = (parseFloat(row.kgenvprog) || 0) - (parseFloat(row.kgprog) || 0);
+                    if (aux_falta < 0) { aux_falta = 0; }
+                    return (row.kg || '') + ' ' + (row.kgenvprog || '') + ' '
+                         + (row.kgprog || '') + ' ' + aux_falta + ' ' + (row.kgprod || '');
+                }
+                return d;
+            }},
+            {data: 'otdet_obs'}, // 6  Kg a programar-> input, lo pinta createdRow
+            {data: 'otdet_obs'}, // 7  Obs           -> textarea, lo pinta createdRow
+            {data: 'otdet_obs'}, // 8  Prioridad     -> select, lo pinta createdRow
+            {data: 'fechahora'}, // 9
+            {data: 'rut',className:"ocultar"}, // 10
+            {data: 'razonsocial'}, // 11
+            {data: 'oc_id', render: function (d, type, row) { // 12  OC / NV
+                if (type === 'filter') { return (row.oc_id || '') + ' ' + (row.notaventa_id || ''); }
+                return d;
+            }},
+            {data: 'producto_id', render: function (d, type, row) { // 13  Producto
+                if (type === 'filter') { return (row.producto_id || '') + ' ' + (row.producto_nombre || ''); }
+                return d;
+            }},
+            {data: 'unidadmedida_nombre'}, // 14
+            {data: 'espesorprod',className:"ocultar"}, // 15
+            {data: 'otdet_obs'}, // 16  ObsGen
+            {data: 'clientebloqueado_descripcion',className:"ocultar"}, // 17
+            {data: 'oc_file',className:"ocultar"}, // 18 — oc_folder
+            {data: 'oc_file',className:"ocultar"}, // 19 — oc_file
+            {data: null, defaultContent:'', className:"ocultar"}, // 20 — nombrepdf
+            {data: 'updated_at',className:"ocultar"}, // 21
 /*             {defaultContent : 
                 "<a href='/ot/enviaraprobarinventsal' class='btn-accion-tabla btn-sm btnaprobar' title='Aprobar'>" +
                     "<span class='glyphicon glyphicon-floppy-save' style='bottom: 0px;top: 2px;'></span>"+
@@ -535,138 +565,33 @@ function configurarTabla(nombreTabla,url,serverSide) {
             "url": "https://cdn.datatables.net/plug-ins/1.10.20/i18n/Spanish.json"
         },
         "createdRow": function ( row, data, index ) {
+            /* Los eq() siguen el ORDEN de la tabla:
+               0 detalle | 1 OT | 2 Accion | 3 Espesor/EspProd | 4 Cant ped/env |
+               5 Kg prod/prog/disp | 6 Kg a programar | 7 Obs | 8 Prioridad |
+               9 Fecha | 10 RUT(ocu) | 11 Razon Social | 12 OC/NV | 13 Producto |
+               14 UniMed | 15 EspProd(ocu) | 16 ObsGen | 17-21 ocultas
+               Los <th> de encabezadoTabla(), el array 'columns' y estos eq() se
+               corresponden uno a uno: si uno se desfasa, la tabla sale corrida. */
             $(row).attr('id','fila' + data.id);
             $(row).attr('name','fila' + data.id);
             $(row).attr('updated_at', data.updated_at);
             $('td', row).eq(0).attr("id","aux_detalle" + data.id);
             $('td', row).eq(0).attr("name","aux_detalle" + data.id);
             $('td', row).eq(0).attr("etapaprod",data.detetapaprod_array);
-            //console.log(data.detetapaprod_array);
-            //"<a href='#' onclick='verpdf2(\"" + data.oc_file + "\",2)'>" + data.oc_id + "</a>";
 
-            aux_text = 
+            // 1 - OT
+            aux_text =
                 `<a id="otdet_id${data.id}" name="otdet_id${data.id}" class="btn-accion-tabla btn-sm" title="Ver OT: ${data.ot_id}" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")'>
                     ${data.ot_id}-${data.id}
                 </a>`;
             $('td', row).eq(1).html(aux_text);
 
-            //$('td', row).eq(2).attr('style','font-size: 12px;');
-            $('td', row).eq(2).attr('data-order',data.fechahora);
-            aux_fecha = new Date(data.fechahora);
-            $('td', row).eq(2).html(fechaddmmaaaa(aux_fecha));
-
-
-            aux_text = "";
-            if(data.oc_file != "" && data.oc_file != null){
-                if(data.notaventa_id != "" && data.notaventa_id != null){
-                    aux_text = 
-                    `<a class="btn-accion-tabla btn-sm" title="Ver NV: ${data.notaventa_id}" onclick='genpdfNV(${data.notaventa_id},1)'>
-                        ${data.notaventa_id}
-                    </a>`;
-                    $('td', row).eq(6).html(aux_text);
-                    aux_text = 
-                    `<a style='padding-left: 0px;' class='btn-accion-tabla btn-sm' title='Orden de Compra' onclick='verpdf2("${data.notaventa_id}.pdf",2)'>
-                        ${data.oc_id} 
-                    </a>`;    
-                }else{
-                    aux_text = 
-                    `<a style='padding-left: 0px;' class='btn-accion-tabla btn-sm' title='Orden de Compra' onclick='verpdf3("${data.oc_file}",2,"oc")'>
-                        ${data.oc_id} 
-                    </a>`;
-                }
-                $('td', row).eq(5).html(aux_text);
-            }
-
-            aux_text = data.producto_id;
-            if(data.acuerdotecnico_id != 0){
-                aux_text = 
-                `<a style="padding-left: 0px; display: inline-block;" class="btn-accion-tabla btn-sm tooltipsC" title="Acuerdo Técnico" onclick='genpdfAcuTec(${data.acuerdotecnico_id},${data.cliente_id},"")'>
-                    ${data.producto_id}
-                </a>`;    
-            }
-            if(data.at_impresofoto != "" && data.at_impresofoto != null){
-                aux_text += 
-                    `<a style="display: inline-block;" class="btn-accion-tabla btn-sm tooltipsC" title="Ver Imagen" onclick='verpdf2(\"at/${data.at_impresofoto}\",2,"","ver-arte-acuerdo-tecnico")'>
-                        <i class="fa fa-fw fa-photo"></i>
-                    </a>`;
-            }
-            aux_obsext = "";
-            if(data.at_materiaprimaobs){
-                aux_obsext = data.at_materiaprimaobs;
-            }
-            aux_obssell = "";
-            if(data.at_tiposelloobs){
-                aux_obssell = data.at_tiposelloobs;
-            }
-            aux_obsimp = "";
-            if(data.at_impresoobs){
-                aux_obsimp = data.at_impresoobs;
-            }
-        
-            $('td', row).eq(7).attr('style','font-size: 12px; white-space: nowrap;');
-            $('td', row).eq(7).attr('name',"producto_id"+data.id);
-            $('td', row).eq(7).attr('id',"producto_id"+data.id);
-            $('td', row).eq(7).attr('file'+data.id,data.id);
-            $('td', row).eq(7).attr('aux_obsext',aux_obsext);
-            $('td', row).eq(7).attr('aux_obsimp',aux_obsimp);
-            $('td', row).eq(7).attr('aux_obssell',aux_obssell);
-            $('td', row).eq(7).html(aux_text);
-
-            $('td', row).eq(9).attr('style','text-align:center');
-
-            aux_text = MASKLA(data.at_espesor,3);
-            aux_textespprod = MASKLA(data.espesorprod,3);
-            $('td', row).eq(10).attr('style','text-align:right');
-            $('td', row).eq(10).html(aux_text + '/<br>' + aux_textespprod);
-
-            aux_text = MASKLA(data.espesorprod,3);
-            $('td', row).eq(11).attr('style','text-align:right');
-            $('td', row).eq(11).html(aux_text);
-
-
-            aux_text = MASKLA(data.cant,0);
-            $('td', row).eq(12).attr('style','text-align:right');
-            $('td', row).eq(12).attr('title','Cantidad Produccion');
-            $('td', row).eq(12).html(aux_text);
-
-            // Col 13 — Cantidad ya enviada a programar (otdet.cantenvprog). Puede
-            // venir nula en items que todavia no se enviaron; se muestra 0.
-            aux_text = MASKLA(parseFloat(data.cantenvprog) || 0, 0);
-            $('td', row).eq(13).attr('style','text-align:right');
-            $('td', row).eq(13).attr('title','Cantidad ya enviada a programar');
-            $('td', row).eq(13).html(aux_text);
-
-            aux_text = MASKLA(data.kgprod,2);
-            $('td', row).eq(14).attr('id','kgprodOrig' + data.id);
-            $('td', row).eq(14).attr('name','kgprodOrig' + data.id);
-            $('td', row).eq(14).attr('style','text-align:right');
-            $('td', row).eq(14).attr('title','Kilos Produccion.');
-            $('td', row).eq(14).attr('valor',data.kgprod);
-            $('td', row).eq(14).html(aux_text);
-
-            aux_text = MASKLA(data.kgprog,2);
-            $('td', row).eq(15).attr('id','kgprog' + data.id);
-            $('td', row).eq(15).attr('name','kgprog' + data.id);
-            $('td', row).eq(15).attr('style','text-align:right');
-            $('td', row).eq(15).attr('title','Kilos Programados.');
-            $('td', row).eq(15).attr('valor',data.kgprog);
-            $('td', row).eq(15).html(aux_text);
-
-            // Col 15 — KgEnvProg (kg enviados a programación, disponible para programar)
+            /* Los kilos se calculan ANTES de pintar: la celda de la columna 5 y
+               el input de la 6 los necesitan, y el candado de la 2 necesita
+               saber si el cliente esta bloqueado. */
             var aux_kgenvprog = parseFloat(data.kgenvprog) || 0;
             var aux_kgdisponible = aux_kgenvprog - parseFloat(data.kgprog || 0);
             aux_kgdisponible = (aux_kgdisponible < 0) ? 0 : aux_kgdisponible;
-            $('td', row).eq(16).attr('style','text-align:right; font-weight:bold; color:#1a6b1a;');
-            $('td', row).eq(16).attr('id','kgenvprog' + data.id);
-            $('td', row).eq(16).attr('valor', aux_kgenvprog);
-            $('td', row).eq(16).html(MASKLA(aux_kgenvprog, 2));
-
-            // Col 16 — Input kg a programar (limitado a kgenvprog - kgprog)
-            aux_kgprod = aux_kgdisponible;
-            aux_text =
-                `<input type="text" name="kgprod[]" id="kgprod${data.id}" class="form-control numerico requerido${data.id}" value="${MASKLA(aux_kgprod,2)}" valor="${aux_kgprod}" valorOriginal="${data.kgprod}" kgenvprog="${aux_kgenvprog}" item="${data.id}" style="width:100%;text-align:right;" maxlength="15"/>`;
-            $('td', row).eq(17).html(aux_text);
-
 
             aux_clienteBloqueado = validarClienteBloqueadoxModulo(data);
             aux_displaybtnac = ``;
@@ -679,21 +604,7 @@ function configurarTabla(nombreTabla,url,serverSide) {
                 aux_displaybtnbl = ``;
             }
 
-            // Col 19 — Select Prioridad
-            var aux_text = `<select class="form-control requerido${data.id}" name="prioridad${data.id}" id="prioridad${data.id}" data-width="100%" data-size="5">`;
-            aux_text += `<option value="">...</option>`;
-            for (let i = 1; i < 4; i++) {
-                aux_text += `<option value="${i}">${i}</option>`;
-            }
-            aux_text += `</select>`;
-            $('td', row).eq(20).html(aux_text);
-
-            // Col 18 — Textarea Observación
-            aux_text =
-                `<textarea name="obs[]" id="obs${data.id}" class="form-control" value="" item="${data.id}" style="width:100%;" placeholder="Observación" maxlength="100"></textarea>`;
-            $('td', row).eq(19).html(aux_text);
-
-            // Col 20 — Botones acción
+            // 2 - Accion
             aux_text =
                 `<div class="tools11">
                     <a ${aux_displaybtnbl} class="btn-accion-tabla botonbloq${data.id}" title="Condición financiera en revisión: ${aux_clienteBloqueado}" onclick="llenartablaDataCobranza(${data.id},${data.cliente_id},0,0)">
@@ -706,11 +617,176 @@ function configurarTabla(nombreTabla,url,serverSide) {
                         <i class="fa fa-fw fa-close text-danger fa-lg"></i>
                     </a>
                 </div>`;
-            $('td', row).eq(21).html(aux_text);
+            $('td', row).eq(2).html(aux_text);
 
-            $('td', row).eq(25).addClass('updated_at');
-            $('td', row).eq(25).attr('id','updated_at' + data.id);
-            $('td', row).eq(25).attr('name','updated_at' + data.id);
+            /* 3 y 4 - Espesor y cantidad van aqui, entre Accion y los kilos:
+               son los datos que se miran para decidir cuanto se programa. */
+            aux_text = MASKLA(data.at_espesor,3);
+            aux_textespprod = MASKLA(data.espesorprod,3);
+            $('td', row).eq(3).attr('style','text-align:right');
+            $('td', row).eq(3).attr('title','Espesor acuerdo tecnico: ' + aux_text
+                + ' | Espesor produccion: ' + aux_textespprod);
+            $('td', row).eq(3).html(aux_text + '/<br>' + aux_textespprod);
+
+            // 4 - Cantidad pedida / ya enviada a programar, en una celda
+            aux_text = MASKLA(data.cant,0) + ' / ' + MASKLA(parseFloat(data.cantenvprog) || 0, 0);
+            $('td', row).eq(4).attr('style','text-align:right; white-space:nowrap;');
+            $('td', row).eq(4).attr('title','Cantidad pedida: ' + MASKLA(data.cant,0)
+                + ' | Ya enviada a programar: ' + MASKLA(parseFloat(data.cantenvprog) || 0, 0));
+            $('td', row).eq(4).html(aux_text);
+
+            /* 5 - Los kilos en una celda, pegados al campo de la 6: lo que se
+               programa son KILOS, y el saldo es el numero contra el que se
+               decide cuanto escribir.
+
+               Son CUATRO cifras y se leen como una cadena: de lo PEDIDO se
+               ENVIO tanto, de eso se PROGRAMO tanto, y FALTA tanto. Antes eran
+               tres (kgprod / kgprog / kgenvprog) y la tercera, que es lo
+               enviado, iba rotulada "disp": "837,00 / 781,20 / 781,20" se leia
+               como si quedaran 781,20 por programar cuando quedaban 0. El saldo
+               no aparecia en ninguna columna, aunque es justo lo que la pantalla
+               precarga en el campo "Kg a prog".
+
+               Cada cifra conserva su id y su atributo valor en un span, porque
+               el js los lee por id: $("#kgprog"+id).attr("valor") se usa para
+               validar cuanto se puede programar y para armar lo que se envia al
+               servidor. */
+            var aux_estilofalta = (aux_kgdisponible > 0)
+                ? 'font-weight:bold; color:#c0691a;'   // queda saldo: que salte
+                : 'color:#1a6b1a;';                    // sin saldo: todo programado
+            aux_text =
+                `<span id="kgped${data.id}" valor="${data.kg}">${MASKLA(data.kg,2)}</span>`
+                + ` / <span id="kgenvprog${data.id}" valor="${aux_kgenvprog}">${MASKLA(aux_kgenvprog, 2)}</span>`
+                + ` / <span id="kgprog${data.id}" name="kgprog${data.id}" valor="${data.kgprog}">${MASKLA(data.kgprog,2)}</span>`
+                + ` / <span id="kgfalta${data.id}" valor="${aux_kgdisponible}" style="${aux_estilofalta}">${MASKLA(aux_kgdisponible,2)}</span>`
+                /* kgprodOrig ya no se muestra, pero el span se conserva con su
+                   id y su valor: no lo lee nadie hoy, y quitarlo no ahorra nada
+                   mientras que reponerlo si haria falta costaria encontrarlo. */
+                + `<span id="kgprodOrig${data.id}" name="kgprodOrig${data.id}" valor="${data.kgprod}" style="display:none;">${MASKLA(data.kgprod,2)}</span>`;
+            $('td', row).eq(5).attr('style','text-align:right; white-space:nowrap;');
+            /* Lo que queda por enviar a programacion se mide en UNIDADES, no en
+               kilos, porque asi lo decide el servidor: OtItemEnvProgProdController
+               cierra el envio con "if (cantenvprog >= cant) sta_envprog = 2".
+
+               La diferencia entre los kg pedidos y los enviados NO es un
+               faltante: los pedidos se calculan con el espesor del acuerdo
+               tecnico y los enviados con el espesor de produccion, que suele ser
+               menor para ahorrar materia prima. En la OT 13, 837,00 contra
+               781,20 es exactamente 0,056/0,060. Poner esa resta como
+               "pendiente" hace creer que falta material por enviar cuando no
+               falta nada. */
+            var aux_unidpend = (parseFloat(data.cant) || 0) - (parseFloat(data.cantenvprog) || 0);
+            if (aux_unidpend < 0) { aux_unidpend = 0; }
+            $('td', row).eq(5).attr('title','Kg pedidos en la OT (espesor acuerdo tecnico '
+                    + MASKLA(data.at_espesor,3) + '): ' + MASKLA(data.kg,2)
+                + ' | Enviados a programar (espesor produccion '
+                    + MASKLA(data.espesorprod,3) + '): ' + MASKLA(aux_kgenvprog,2)
+                + ' | Ya programados: ' + MASKLA(data.kgprog,2)
+                + ' | FALTA por programar: ' + MASKLA(aux_kgdisponible,2)
+                + ' | Kg de produccion: ' + MASKLA(data.kgprod,2)
+                + ' | Pendiente de enviar a programacion: ' + MASKLA(aux_unidpend,0) + ' unid');
+            $('td', row).eq(5).html(aux_text);
+
+            // 6 - Input kg a programar (limitado a kgenvprog - kgprog)
+            aux_kgprod = aux_kgdisponible;
+            aux_text =
+                `<input type="text" name="kgprod[]" id="kgprod${data.id}" class="form-control numerico requerido${data.id}" value="${MASKLA(aux_kgprod,2)}" valor="${aux_kgprod}" valorOriginal="${data.kgprod}" kgenvprog="${aux_kgenvprog}" item="${data.id}" style="width:100%;text-align:right;" maxlength="15"/>`;
+            $('td', row).eq(6).html(aux_text);
+
+            // 7 - Textarea Observación
+            aux_text =
+                `<textarea name="obs[]" id="obs${data.id}" class="form-control" value="" item="${data.id}" style="width:100%;" placeholder="Observación" maxlength="100"></textarea>`;
+            $('td', row).eq(7).html(aux_text);
+
+            // 8 - Select Prioridad
+            aux_text = `<select class="form-control requerido${data.id}" name="prioridad${data.id}" id="prioridad${data.id}" data-width="100%" data-size="5">`;
+            aux_text += `<option value="">...</option>`;
+            for (let i = 1; i < 4; i++) {
+                aux_text += `<option value="${i}">${i}</option>`;
+            }
+            aux_text += `</select>`;
+            $('td', row).eq(8).html(aux_text);
+
+            // 9 - Fecha
+            $('td', row).eq(9).attr('data-order',data.fechahora);
+            aux_fecha = new Date(data.fechahora);
+            $('td', row).eq(9).html(fechaddmmaaaa(aux_fecha));
+
+            /* 12 - OC y NV en la misma celda. Antes eran dos columnas de 65 y 55
+               px; se leen siempre juntas y cada valor cabe en una linea. */
+            aux_text = "";
+            if(data.oc_file != "" && data.oc_file != null){
+                if(data.notaventa_id != "" && data.notaventa_id != null){
+                    aux_text =
+                    `<a style='padding-left: 0px;' class='btn-accion-tabla btn-sm' title='Orden de Compra' onclick='verpdf2("${data.notaventa_id}.pdf",2)'>${data.oc_id}</a>
+                     <br>
+                     <a class="btn-accion-tabla btn-sm" title="Ver NV: ${data.notaventa_id}" onclick='genpdfNV(${data.notaventa_id},1)'>${data.notaventa_id}</a>`;
+                }else{
+                    aux_text =
+                    `<a style='padding-left: 0px;' class='btn-accion-tabla btn-sm' title='Orden de Compra' onclick='verpdf3("${data.oc_file}",2,"oc")'>${data.oc_id}</a>`;
+                }
+            }else{
+                /* Sin archivo de OC antes no habia enlaces, pero la NV se seguia
+                   viendo en su propia columna: al juntarlas hay que pintarla
+                   igual, o desapareceria de la pantalla. */
+                aux_text = (data.oc_id ? data.oc_id : '');
+                if(data.notaventa_id != "" && data.notaventa_id != null){
+                    aux_text += `<br><a class="btn-accion-tabla btn-sm" title="Ver NV: ${data.notaventa_id}" onclick='genpdfNV(${data.notaventa_id},1)'>${data.notaventa_id}</a>`;
+                }
+            }
+            $('td', row).eq(12).html(aux_text);
+
+            // 13 - Codigo y nombre del producto en la misma celda
+            aux_text = data.producto_id;
+            if(data.acuerdotecnico_id != 0){
+                aux_text =
+                `<a style="padding-left: 0px; display: inline-block;" class="btn-accion-tabla btn-sm tooltipsC" title="Acuerdo Técnico" onclick='genpdfAcuTec(${data.acuerdotecnico_id},${data.cliente_id},"")'>${data.producto_id}</a>`;
+            }
+            if(data.at_impresofoto != "" && data.at_impresofoto != null){
+                aux_text +=
+                    `<a style="display: inline-block;" class="btn-accion-tabla btn-sm tooltipsC" title="Ver Imagen" onclick='verpdf2(\"at/${data.at_impresofoto}\",2,"","ver-arte-acuerdo-tecnico")'>
+                        <i class="fa fa-fw fa-photo"></i>
+                    </a>`;
+            }
+            aux_text += `<div style="white-space:normal; line-height:1.1;">${data.producto_nombre ? data.producto_nombre : ''}</div>`;
+            aux_obsext = "";
+            if(data.at_materiaprimaobs){
+                aux_obsext = data.at_materiaprimaobs;
+            }
+            aux_obssell = "";
+            if(data.at_tiposelloobs){
+                aux_obssell = data.at_tiposelloobs;
+            }
+            aux_obsimp = "";
+            if(data.at_impresoobs){
+                aux_obsimp = data.at_impresoobs;
+            }
+
+            /* El id producto_id{id} y los aux_obs* se conservan en la celda: los
+               lee el modal de etapas con $("#producto_id"+id).attr("aux_obsext").
+               Se quita el white-space:nowrap de antes, porque ahora la celda
+               lleva tambien el nombre del producto y necesita partirse. */
+            $('td', row).eq(13).attr('style','font-size: 12px;');
+            $('td', row).eq(13).attr('name',"producto_id"+data.id);
+            $('td', row).eq(13).attr('id',"producto_id"+data.id);
+            $('td', row).eq(13).attr('file'+data.id,data.id);
+            $('td', row).eq(13).attr('aux_obsext',aux_obsext);
+            $('td', row).eq(13).attr('aux_obsimp',aux_obsimp);
+            $('td', row).eq(13).attr('aux_obssell',aux_obssell);
+            $('td', row).eq(13).html(aux_text);
+
+            // 14 - Unidad de medida
+            $('td', row).eq(14).attr('style','text-align:center');
+
+            // 15 - Espesor produccion (oculta)
+            aux_text = MASKLA(data.espesorprod,3);
+            $('td', row).eq(15).attr('style','text-align:right');
+            $('td', row).eq(15).html(aux_text);
+
+            // 21 - updated_at (oculta)
+            $('td', row).eq(21).addClass('updated_at');
+            $('td', row).eq(21).attr('id','updated_at' + data.id);
+            $('td', row).eq(21).attr('name','updated_at' + data.id);
 
             activarLimpiezaCampoRequerido(data.id);
 
@@ -1112,20 +1188,20 @@ function procesarRegOt(id,updatednum_at,otupdatednum_at) {
             });
             return 0;
         }
-        // Validar que no supere los kg disponibles para programar (kgenvprog - kgprog)
+        /* Kilos por encima de lo enviado a programacion: AVISA, pero NO corta.
+           Produccion puede necesitar programar mas kilos de los que llegaron
+           desde "Enviar item OT a Programacion": los kg enviados se calculan
+           con el ESPESOR DE PRODUCCION, menor que el del acuerdo tecnico, asi
+           que el saldo en 0 no significa que ya no quede nada que programar
+           (otdet 16: pedidos 837,00 / enviados 781,20 / programados 781,20).
+           Antes esto cortaba con un error y el item se quedaba a la vista sin
+           poder programarse nunca mas. El item se cierra A MANO, con el boton
+           de cerrar programacion de su propia fila. El aviso se lanza mas
+           abajo, junto al resto de los modales. */
         var aux_kgenvprog  = parseFloat($("#kgprod" + id).attr("kgenvprog") || 0);
         var aux_kgprogAcum = parseFloat($("#kgprog" + id).attr("valor") || 0);
         var aux_kgDisponible = aux_kgenvprog - aux_kgprogAcum;
-        if(data.kgprod > aux_kgDisponible + 0.001){
-            divPadre.addClass("error");
-            swal({
-                title: `Cantidad supera lo disponible`,
-                text: `Kg a programar (${MASKLA(data.kgprod,2)}) supera el saldo disponible (${MASKLA(aux_kgDisponible,2)} kg).\nKg enviados a prog.: ${MASKLA(aux_kgenvprog,2)} — Kg ya programados: ${MASKLA(aux_kgprogAcum,2)}`,
-                buttons: { cancel: "Cancelar" },
-                icon: 'error',
-            });
-            return 0;
-        }
+        var aux_excedeEnviado = (data.kgprod > aux_kgDisponible + 0.001);
 
         /* if(validarDatos("extrusora" + id) == 0){
             return 0;
@@ -1172,31 +1248,36 @@ function procesarRegOt(id,updatednum_at,otupdatednum_at) {
                 ajaxRequestGeneral(data, ruta, 'procesarDTE');
             }
         }); */
-        let mostrarPrimerSwal = (data.kgprog + data.kgprod) >= data.kgprodOriginal;
-
+        /* Aviso de que se esta programando por encima de lo enviado. Sustituye
+           al modal "¿Cerrar OtDet?" que se disparaba aqui cuando
+           kgprog + kgprod >= kgprodOriginal y que, al Aceptar, mandaba
+           statusCerrar_otDet = 1 y CERRABA EL ITEM SOLO. El cierre es manual,
+           con el boton de cerrar programacion de la fila, asi que ese modal
+           invitaba a cerrar justo el caso que debe quedar abierto.
+           statusCerrar_otDet se queda en 0: el unico que lo manda en 1 es
+           cerrarOpDet(), que es el boton de cerrar. */
         let promesa;
 
-        if (mostrarPrimerSwal) {
+        if (aux_excedeEnviado) {
             promesa = swal({
-                title: `¿Cerrar OtDet ${id}?`,
-                text: `Valor de Kilos Programados + Kilos Producción es mayor o igual a Kilos Producción Original.`,
+                title: `Supera los kg enviados a programacion`,
+                text: `Va a programar ${MASKLA(data.kgprod,2)} kg y el saldo enviado es ${MASKLA(aux_kgDisponible,2)} kg.\nKg enviados a prog.: ${MASKLA(aux_kgenvprog,2)} — Kg ya programados: ${MASKLA(aux_kgprogAcum,2)}\n¿Continuar?`,
                 buttons: {
                     cancel: "Cancelar",
-                    confirm: "Aceptar"
+                    confirm: "Continuar"
                 },
                 icon: 'warning',
-            }).then((value) => {
-                if (value) {
-                    data.statusCerrar_otDet = 1;
-                }
-        });
+            });
         } else {
-            // Si no se muestra el primer swal, crea una promesa resuelta inmediatamente
-            promesa = Promise.resolve();
+            // Sin exceso no hay nada que avisar: promesa ya resuelta en "si".
+            promesa = Promise.resolve(true);
         }
 
-        promesa.then(() => {
-            // Este swal siempre se ejecuta
+        promesa.then((value) => {
+            /* Cancelar el aviso ABORTA: antes el primer modal se cancelaba y
+               el flujo seguia igual al "¿Aprobar?", asi que cancelar no
+               servia de nada. */
+            if (!value) { return; }
             return swal({
                 title: `¿${mensaje}?`,
                 text: "Esta acción no se puede deshacer!",
@@ -1205,11 +1286,11 @@ function procesarRegOt(id,updatednum_at,otupdatednum_at) {
                     confirm: "Aceptar"
                 },
                 icon: 'warning',
+            }).then((valueAprob) => {
+                if (valueAprob) {
+                    ajaxRequestGeneral(data, ruta, 'procesarDTE');
+                }
             });
-        }).then((value) => {
-            if (value) {
-                ajaxRequestGeneral(data, ruta, 'procesarDTE');
-            }
         });
     }else{
         swal({
@@ -1226,7 +1307,11 @@ function procesarRegOt(id,updatednum_at,otupdatednum_at) {
 
 }
 
-function cerrarOpDet(id,updatednum_at,otupdatednum_at) {
+/* mensajeError: solo lo usa la propia funcion al re-abrirse cuando el motivo
+   quedo en blanco, para pintar el aviso DENTRO del mismo modal en vez de abrir
+   un segundo swal encima (mismo patron que procesarReg en general.js). Las
+   llamadas de la tabla siguen pasando tres parametros, sin cambio. */
+function cerrarOpDet(id,updatednum_at,otupdatednum_at,mensajeError = '') {
 	let filaId = id; // O dinámico según el contexto
 	let row = tabla.row('#fila' + filaId);
 
@@ -1251,6 +1336,10 @@ function cerrarOpDet(id,updatednum_at,otupdatednum_at) {
     ruta = '/otitemprogramacion/cerraropdet';
     mensaje = 'Cerrar OtDet';
 
+    /* El motivo se guarda en otdetcerr.obs, que es varchar(100). El tope viaja
+       como parametro y NO escrito a mano dentro de general.js: ese archivo lo
+       comparten todas las pantallas y cada una guarda en una columna distinta. */
+    var aux_maxlen = 100;
 
     /* return swal({
         title: `¿${mensaje}?`,
@@ -1266,32 +1355,58 @@ function cerrarOpDet(id,updatednum_at,otupdatednum_at) {
         }
     }); */
 
-    return swal({
+    var aux_prom = swal({
         title: `¿${mensaje}?`,
         text: "Esta acción no se puede deshacer!",
         icon: 'warning',
-        content: {
-            element: "input",
-            attributes: {
-                placeholder: "Escribe un motivo...",
-                type: "text",
-            },
-        },
+        /* Caja de varias lineas con contador, en vez del input de una sola
+           linea de antes: no se alcanzaba a leer el motivo escrito y el tope
+           de la columna se descubria al chocar con el. Se reutiliza la funcion
+           que ya usa procesarReg; general.js NO se modifica. */
+        content: createCustomContent(mensajeError, 1, aux_maxlen),
         buttons: {
             cancel: "Cancelar",
             confirm: "Aceptar"
         },
     }).then((value) => {
-        if (value === null) return;
+        /* Con un elemento DOM como content, swal devuelve true/null y no el
+           texto: el motivo se lee del textarea, igual que en procesarReg. */
+        if (!value) return;
 
-        if (!value.trim()) {
-            swal("Error", "Debes ingresar un texto", "error");
+        /* Los saltos de linea pasan a espacio: en 100 caracteres no cabe un
+           parrafo y un salto dentro de la observacion descuadra los listados. */
+        var observacion = document.getElementById('observacion').value
+            .replace(/\s*[\r\n]+\s*/g, ' ').trim()
+            /* Cinturon: maxlength frena al teclear y al pegar, pero no a un
+               valor puesto por codigo. La columna es varchar(100) y con MySQL
+               en modo estricto un texto mas largo aborta el guardado. */
+            .substring(0, aux_maxlen);
+
+        if (!observacion) {
+            /* Se vuelve a abrir el mismo modal con el aviso dentro, en lugar de
+               un segundo swal encima. La validacion de obligatorio no se relaja:
+               sin motivo no se cierra. */
+            cerrarOpDet(id, updatednum_at, otupdatednum_at, "El campo no puede quedar en blanco");
             return;
         }
 
-        data.obs = value;
+        data.obs = observacion;
         ajaxRequestGeneral(data, ruta, 'procesarDTE');
     });
+
+    /* El foco va aqui y no en una opcion del swal: 'onOpen' pertenece a
+       sweetalert2 y esta pantalla carga sweetalert v2 (assets/js/sweetalert.min.js),
+       que lo ignora y deja el cursor en el boton Aceptar. Con el input de antes
+       la libreria enfocaba el campo sola; con un content propio ya no, asi que
+       se repone al siguiente ciclo, cuando el modal ya esta en el documento. */
+    setTimeout(function () {
+        var aux_campo = document.getElementById('observacion');
+        if (aux_campo) {
+            aux_campo.focus();
+        }
+    }, 0);
+
+    return aux_prom;
 }
 
 function recibirChange(aux_this) {
