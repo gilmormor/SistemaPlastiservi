@@ -26,14 +26,22 @@ Registrar Produccion
                 </div>
                 {{-- Atajo al registro por lote: el operario escribe el numero de la
                      etiqueta del rollo y el sistema deduce la etapa y el item de OP.
-                     Se deja aqui para poder encadenar un rollo tras otro sin volver
-                     al menu. No reemplaza a "Nuevo registro": ambos caminos siguen
-                     disponibles. --}}
+                     Estaba aqui para poder encadenar un rollo tras otro sin volver
+                     al menu, y no reemplazaba a "Nuevo registro".
+
+                     OCULTO POR AHORA (02/12/2026) a peticion del usuario. Solo se
+                     oculta en ESTA pantalla: el mismo boton sigue visible en
+                     opdetregprodtemp/listaropdet, y la ruta regprodlote y su menu
+                     (id 241) no se tocaron, asi que el atajo sigue funcionando.
+                     Para volver a mostrarlo basta con quitar las dos lineas de
+                     comentario que envuelven el div. --}}
+                {{--
                 <div class="box-tools pull-right" style="margin-right:6px;">
                     <a href="{{route('regprodlote')}}" class="btn btn-block btn-primary btn-sm">
                         <i class="fa fa-fw fa-tag"></i> Registrar por lote
                     </a>
                 </div>
+                --}}
             </div>
             <div class="box-body">
                 <div class="table-responsive">
@@ -41,8 +49,11 @@ Registrar Produccion
                         <thead>
                             <tr>
                                 <th class="width70">ID</th>
-                                <th class="width70">ot</th>
-                                <th class="width70">op/opdet</th>
+                                {{-- Trazabilidad en UNA columna: "NV35500 OT13 OP12".
+                                     Antes eran dos ("ot" y "op/opdet") con numeros
+                                     sueltos que no se distinguian entre si. El
+                                     numero de item (opdet) va en el title. --}}
+                                <th class="width70" title="Nota de Venta / Orden de Trabajo / Orden de Produccion">Traz</th>
                                 {{-- <th class="width70">opdet_id</th> --}}
                                 <th class="width70">Razon Social</th>
                                 <th class="width70" title="Kilos recibidos">KgRec</th>
@@ -65,4 +76,11 @@ Registrar Produccion
         </div>
     </div>
 </div>
+
+{{-- Modales que necesitan los enlaces de la columna de trazabilidad para
+     abrir el PDF de la NV, la OT y la OP. Son los mismos dos includes que ya
+     usa opdetregprodtemp/listaropdet; sin ellos genpdf() y genpdfNV() no
+     tienen donde pintar el documento. --}}
+@include('generales.modalpdf')
+@include('generales.verpdf')
 @endsection

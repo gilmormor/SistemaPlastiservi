@@ -76,25 +76,34 @@ $(document).ready(function () {
             $('td', row).eq(1).html(fechaddmmaaaa(aux_fecha) + " " + data.created_at.substr(11, 8));
             $('td', row).eq(1).attr("style","font-size:12px");
 
+            /* Trazabilidad: NV, OT y OP, cada una rotulada y con su PDF.
+               Antes eran CINCO numeros pelados y seguidos (NV, OT, item de OT,
+               OP e id del registro temp) sin ninguna etiqueta que dijera cual
+               era cual, y los de detalle abrian EL MISMO PDF que el de al lado,
+               asi que no llevaban a ninguna parte distinta. Los dos numeros de
+               item no se pierden: van en el title de su enlace. El quinto era
+               data.id, que ya se ve en la primera columna ("OpDet ID").
+               Nota: el enlace de la OP tenia una comilla de mas en el title
+               -- cerraba en "Orden Produccion" y dejaba el numero de OP FUERA
+               del atributo, generando un atributo basura. Corregido. */
             aux_textNV = "";
             if(data.notaventa_id){
-                aux_textNV = `<a class="btn-accion-tabla btn-sm tooltipsC" title="Nota Venta" onclick="genpdfNV(${data.notaventa_id},1)" style="padding-left: 0px;">
-                    ${data.notaventa_id}
+                aux_textNV = `<a class="btn-accion-tabla btn-sm tooltipsC" title="Nota de Venta ${data.notaventa_id}" onclick="genpdfNV(${data.notaventa_id},1)" style="padding-left:0px; display:block;">
+                    NV${data.notaventa_id}
                 </a>`;
             }
             aux_text = aux_textNV + `
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
-                    ${data.ot_id}
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden de Trabajo ${data.ot_id} - item ${data.otdet_id}" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left:0px; display:block;">
+                    OT${data.ot_id}
                 </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Trabajo Detalle" onclick='genpdf(${data.ot_id},"","ver-pdf-ot","/ot/exportPdf/${data.ot_id}")' style="padding-left: 0px;">
-                    ${data.otdet_id}
-                </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion" ${data.op_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
-                    ${data.op_id}
-                </a>
-                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden Produccion Detalle ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left: 0px;">
-                    ${data.id}
+                <a class="btn-accion-tabla btn-sm tooltipsC" title="Orden de Produccion ${data.op_id} - item ${data.opdet_id}" onclick='genpdf(${data.op_id},"","ver-pdf-op","/op/exportPdf/${data.op_id}")' style="padding-left:0px; display:block;">
+                    OP${data.op_id}
                 </a>`
+            /* Cada documento en SU linea (display:block en cada enlace): con los
+               tres seguidos la columna quedaba muy ancha. Asi ocupa lo que mide
+               "NV35500". line-height ajustado para que las tres lineas no
+               estiren la fila mas de lo necesario. */
+            $('td', row).eq(2).attr('style','text-align:left; white-space:nowrap; line-height:1.2;');
             $('td', row).eq(2).html(aux_text);
 
 

@@ -134,6 +134,14 @@ public function etapaprod()
         
         $sql = "SELECT opdetregprodtemp.id,opdetregprodtemp.es_muestra,ot.id as ot_id,opdetregprodtemp.etapaprod_id,
                 opdet.op_id,opdetregprodtemp.opdet_id,
+                /* Nota(s) de venta del item de OT, para la columna de
+                   trazabilidad NV/OT/OP. Va como SUBCONSULTA con GROUP_CONCAT y
+                   no como join: un item de OT puede atender VARIAS notas de
+                   venta y un join multiplicaria las filas del listado. */
+                (SELECT GROUP_CONCAT(DISTINCT nvd.notaventa_id ORDER BY nvd.notaventa_id SEPARATOR ',')
+                   FROM otdetnvdet odnv
+                   INNER JOIN notaventadetalle nvd ON nvd.id = odnv.notaventadetalle_id
+                  WHERE odnv.otdet_id = otdet.id AND odnv.deleted_at IS NULL) AS notaventa_ids,
                 sucursal.nombre AS sucursal_nombre,
                 cliente.razonsocial,
                 opdet.kg as opdet_kg,opdet.cant as opdet_cant,opdet.cantrec as opdet_cantrec,
@@ -218,6 +226,16 @@ public function etapaprod()
                 ORDER BY opdetregprodtemp.id desc;";
         //dd($sql);
         $datas = DB::select($sql);
+
+        /* Texto de la columna de trazabilidad: "NV35500 OT13 OP12". Se compone
+           aqui y no en el SQL para no repetir la subconsulta de las NV. Es el
+           campo que lee la columna del DataTable, asi que es TAMBIEN por lo que
+           busca el servidor: escribiendo el numero de la nota de venta ahora se
+           encuentra la fila (antes esa columna solo exponia ot_id). */
+        foreach ($datas as $aux_fila) {
+            $aux_fila->traz = ($aux_fila->notaventa_ids ? 'NV' . $aux_fila->notaventa_ids . ' ' : '')
+                . 'OT' . $aux_fila->ot_id . ' OP' . $aux_fila->op_id;
+        }
         //dd($datas);
         return datatables($datas)->toJson();
     }
