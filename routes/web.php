@@ -2047,6 +2047,13 @@ Route::get('regprodlote/consultar/{id}', 'RegProdLoteController@consultar')->nam
 Route::post('regprodlote/buscar', 'RegProdLoteController@buscar')->name('regprodlote_buscar');
 // Corregir un registro rechazado por el supervisor (valida que sea del propio usuario)
 Route::get('regprodlote/corregir/{id}', 'RegProdLoteController@corregir')->name('regprodlote_corregir');
+/* Primera etapa de una OP: no hay lote de origen que escribir, asi que se entra
+   por el item de la OP. El metodo revalida etapa, acceso y saldo. */
+Route::get('regprodlote/iniciar/{opdet_id}', 'RegProdLoteController@iniciar')->name('regprodlote_iniciar');
+/* Pagina del DataTable de primeras etapas. Va con datatables()->query(), asi que
+   el LIMIT, el ORDER BY y la busqueda se resuelven DENTRO de MySQL: solo se
+   traen a PHP las filas de la pagina que se esta mostrando. */
+Route::get('regprodlote/opspagina', 'RegProdLoteController@opsPorIniciarPage')->name('regprodlote_opspagina');
 
 /* ---------------------------------------------------------------------------
    APROBAR REGISTRO DE PRODUCCION x LOTE — todas las etapas del usuario en una

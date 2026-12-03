@@ -34,7 +34,8 @@ if (!function_exists('getMenuActivo')) {
            antes, lo que importa porque corre para cada item del menu en todas
            las pantallas. */
         if (request()->is('opdetregprodtemp') || request()->is('opdetregprodtemp/*')) {
-            if (session('regprodlote_lote_id') || session('regprodlote_edit')) {
+            if (session('regprodlote_lote_id') || session('regprodlote_edit')
+                || session('regprodlote_op_id')) {
                 return $ruta === 'regprodlote' ? 'active menu-open' : '';
             }
         }

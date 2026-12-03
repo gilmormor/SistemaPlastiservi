@@ -105,6 +105,7 @@ public function etapaprod()
            un solo lote, el que venia de la etiqueta. */
         session()->forget('regprodlote_lote_id');
         session()->forget('regprodlote_edit');
+        session()->forget('regprodlote_op_id');
 
         $etapaprod_id = $this->resolverEtapaprodId();
         if (!$etapaprod_id) {
@@ -284,6 +285,7 @@ public function etapaprod()
            entrada por lote, para que aqui se vean todos los lotes disponibles
            como siempre. */
         session()->forget('regprodlote_lote_id');
+        session()->forget('regprodlote_op_id');
         session()->save();
         return redirect()->route('crear_opdetregprodtemp');
         //dd($updated_at);
@@ -746,7 +748,10 @@ public function etapaprod()
                intermedio, no aprueba nada.
                Solo aplica a ese camino: entrando por selecetapaprod -> index01 ->
                listaropdet no cambia absolutamente nada. */
-            $aux_porlote   = session('regprodlote_lote_id');
+            /* Las DOS puertas de la pantalla rapida: con lote (etapa con
+               anterior) y sin lote (primera etapa de la OP, que no tiene de
+               donde venir). Las dos se comportan igual a partir de aqui. */
+            $aux_porlote   = session('regprodlote_lote_id') ?: session('regprodlote_op_id');
             $aux_avisolote = '';
             if ($aux_porlote) {
                 /* Misma regla de orden que enviaraprob(): no se envia si quedo un

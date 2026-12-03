@@ -3,11 +3,30 @@
 Registrar Producción por Lote
 @endsection
 
+<?php
+    /* Lo lee producto/buscar.js: permite elegir varios productos en el modal de
+       busqueda, igual que en opdetregprodtemp/listaropdet. */
+    $selecmultprod = true;
+?>
+
 @section("scripts")
     <script>
         const RPL_RUTA_CONSULTA = "{{ url('regprodlote/consultar') }}";
+        /* Pagina del DataTable de primeras etapas. El javascript le pega los
+           filtros como query string, igual que en todas las consultas. */
+        const RPL_RUTA_OPS = "{{ url('regprodlote/opspagina') }}";
+        /* Base del enlace del boton Iniciar/Continuar de cada fila. El id del
+           item se pega en el javascript; iniciar() lo revalida igual. */
+        const RPL_RUTA_INICIAR = "{{ url('regprodlote/iniciar') }}";
     </script>
+    <script src="{{autoVer("assets/pages/scripts/general.js")}}" type="text/javascript"></script>
     <script src="{{autoVer("assets/pages/scripts/regprodlote/index.js")}}" type="text/javascript"></script>
+    @if($tablas['opsiniciar'])
+        {{-- Solo si se dibuja la caja de consulta: sin ella estos tres sobran. --}}
+        <script src="{{autoVer("assets/pages/scripts/regprodlote/consultaopini.js")}}" type="text/javascript"></script>
+        <script src="{{autoVer("assets/pages/scripts/producto/buscar.js")}}" type="text/javascript"></script>
+        <script src="{{autoVer("assets/pages/scripts/cliente/buscar.js")}}" type="text/javascript"></script>
+    @endif
 @endsection
 
 @section('contenido')
@@ -20,6 +39,12 @@ Registrar Producción por Lote
                 <h3 class="box-title">Registrar Producción</h3>
             </div>
             <div class="box-body">
+                {{-- El buscador solo se pinta si alguna de las etapas del usuario
+                     PUEDE recibir material de una anterior. Quien solo tiene etapas
+                     iniciales no va a tener nunca un lote que escribir: el campo le
+                     haria buscar un numero que no existe. Lo decide el controlador
+                     en puedeEntrarPorLote(). --}}
+                @if($tablas['usalote'])
                 {{-- Campo grande y con foco: esta pantalla se usa de pie, junto a la
                      maquina, y a veces desde una tablet. El operario solo tiene que
                      leer el numero de la etiqueta del rollo. --}}
@@ -65,8 +90,208 @@ Registrar Producción por Lote
                         <div id="rpl-error" class="alert alert-danger" style="display:none;"></div>
                     </div>
                 </div>
+                @else
+                    {{-- Sin buscador queda el bloque de abajo. Si tampoco hay OP, este
+                         texto es lo unico que explica por que la pantalla esta vacia. --}}
+                    {{-- El texto no depende de cuantas ordenes haya: la consulta de
+                         abajo no se lanza al entrar, asi que aqui no se sabe -ni se
+                         consulta a proposito, que es justo lo que se queria evitar. --}}
+                    <p class="text-muted" style="margin:0;">
+                        @if($tablas['opsiniciar'])
+                            Sus etapas son el <strong>inicio</strong> de la orden de produccion, asi que
+                            no se registra contra ningun lote: busque la orden en la consulta de abajo.
+                        @else
+                            No tiene etapas de produccion desde las que registrar.
+                            Consulte con el administrador.
+                        @endif
+                    </p>
+                @endif
             </div>
         </div>
+
+        {{-- PRIMERA ETAPA DE LA OP: no hay lote de origen que escribir, asi que
+             por el buscador de arriba no se puede entrar nunca. Caja de consulta
+             con los MISMOS filtros que opdetregprodtemp/listaropdet, menos el de
+             Lote: en la primera etapa no hay lote de origen que escribir.
+
+             La tabla nace VACIA: la consulta la lanza el boton Consultar. Y va
+             contra regprodlote/opspagina, que pagina de verdad dentro de MySQL
+             (datatables()->query()), no trayendose todas las filas a PHP. --}}
+        @if($tablas['opsiniciar'])
+        <div class="box box-success collapsed-box">
+            <div class="box-header with-border">
+                <h3 class="box-title">
+                    <i class="fa fa-play-circle text-green"></i>
+                    Primera etapa: ordenes de produccion sin lote de origen
+                </h3>
+                <div class="box-tools pull-right">
+                    <button type="button" class="btn btn-box-tool" data-widget="collapse"><i class="fa fa-plus"></i></button>
+                </div>
+            </div>
+            <div class="box-body">
+                <div class="row">
+                    <form action="#" class="d-inline" method="get" onsubmit="return false;">
+                        @csrf
+                        <input type="hidden" name="selecmultprod" id="selecmultprod" value="{{ $selecmultprod }}">
+                        <div class="col-xs-12 col-md-9 col-sm-12">
+                            <div class="col-xs-12 col-md-12 col-sm-12">
+                                <div class="col-xs-12 col-md-6 col-sm-6" data-toggle='tooltip' title="Fecha Inicial">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="fechad">Fecha Ini:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <input type="text" bsDaterangepicker class="form-control datepicker" name="fechad" id="fechad" placeholder="DD/MM/AAAA" readonly>
+                                    </div>
+                                </div>
+                                <div class="col-xs-12 col-md-6 col-sm-6" data-toggle='tooltip' title="Fecha Final">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="fechah">Fecha Fin:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <input type="text" class="form-control datepicker" name="fechah" id="fechah" value="{{ $tablas['fechaAct'] }}" placeholder="DD/MM/AAAA" readonly>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-xs-12 col-md-12 col-sm-12">
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="RUT">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="rut">RUT:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <div class="input-group">
+                                            <input type="text" name="rut" id="rut" class="form-control" placeholder="F2 Buscar" onkeyup="llevarMayus(this);" maxlength="12" data-toggle='tooltip'/>
+                                            <span class="input-group-btn">
+                                                <button class="btn btn-default" type="button" id="btnbuscarcliente" name="btnbuscarcliente" data-toggle='tooltip' title="Buscar">Buscar</button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Sucursal">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="sucursal_id" class="control-label">Sucursal:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <select name="sucursal_id[]" id="sucursal_id" multiple class='selectpicker form-control' data-live-search='true' data-actions-box='true'>
+                                            @foreach($tablas['sucursales'] as $sucursal)
+                                                <option value="{{$sucursal->id}}">{{$sucursal->nombre}}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-xs-12 col-md-12 col-sm-12">
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Número Nota de Venta">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="notaventa_id">NotaVenta:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <input type="text" name="notaventa_id" id="notaventa_id" class="form-control" maxlength="12"/>
+                                    </div>
+                                </div>
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Número OT">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="ot_id">OT:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <input type="text" name="ot_id" id="ot_id" class="form-control" maxlength="8"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-xs-12 col-md-12 col-sm-12">
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Orden Produccion">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="op_id">OP:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <input type="text" name="op_id" id="op_id" class="form-control" maxlength="6"/>
+                                    </div>
+                                </div>
+                                {{-- Aqui NO va el filtro de Lote: esta consulta lista
+                                     justo las etapas que no tienen lote de origen. --}}
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Código Producto">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="producto_idPxP" class="control-label">Producto:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        <div class="input-group">
+                                            <input type="text" name="producto_idPxP" id="producto_idPxP" class="form-control" tipoval="numericootro"/>
+                                            <span class="input-group-btn">
+                                                <button class="btn btn-default" type="button" id="btnbuscarproductogen" name="btnbuscarproductogen">Buscar</button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-xs-12 col-md-12 col-sm-12">
+                                {{-- Maquina asignada al item en la programacion. listaropdet
+                                     ofrece las de LA etapa en que esta parado el usuario; aqui
+                                     no hay una sola, asi que van las de todas sus etapas. Si no
+                                     hay ninguna, el select queda deshabilitado y lo dice, en
+                                     vez de aparecer vacio sin explicacion. --}}
+                                <div class="col-xs-12 col-sm-6" data-toggle='tooltip' title="Máquina asignada al ítem">
+                                    <div class="col-xs-12 col-md-4 col-sm-4 text-left">
+                                        <label for="maquina_id" class="control-label">Máquina:</label>
+                                    </div>
+                                    <div class="col-xs-12 col-md-8 col-sm-8">
+                                        @if(count($tablas['maquinas']) > 0)
+                                            <select name="maquina_id[]" id="maquina_id" multiple
+                                                    class='selectpicker form-control'
+                                                    data-live-search='true' data-actions-box='true'
+                                                    title="Todas">
+                                                @foreach($tablas['maquinas'] as $maquina)
+                                                    <option value="{{$maquina->id}}">{{$maquina->nombre}}</option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <select id="maquina_id" class="form-control" disabled>
+                                                <option>Sin máquinas en sus etapas</option>
+                                            </select>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-xs-12 col-md-3 col-sm-12 text-center">
+                            <button type="button" id="btnconsultar" name="btnconsultar" class="btn btn-success tooltipsC" title="Consultar">Consultar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div class="row">
+                <div><legend></legend></div>
+            </div>
+            <div class="table-responsive">
+                <table class="table display AllDataTables table-hover table-condensed" id="tabla-data-consulta" data-page-length="25">
+                    <thead>
+                        <tr>
+                            {{-- La Accion va PRIMERA: en esta pantalla el boton es a lo que
+                                 se viene, no el ultimo dato que se mira. --}}
+                            <th title="Entrar a registrar">Acción</th>
+                            <th title="Orden de Produccion">OP</th>
+                            {{-- La prioridad se muestra porque es el orden inicial de la
+                                 tabla: sin verla, no se entiende por que una OP esta
+                                 arriba de otra. --}}
+                            <th title="Prioridad de la orden de produccion">Prior.</th>
+                            <th title="Etapa de Produccion">Etapa</th>
+                            <th title="Nota de Venta / Orden de Trabajo">NV / OT</th>
+                            <th title="Producto y cliente">Producto</th>
+                            <th title="Kg programados que recibe la etapa">Kg Program.</th>
+                            <th title="Kg ya producidos y aprobados">Kg Produc.</th>
+                            <th title="Kg que quedan por producir">Kg Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="box-footer">
+                <small class="text-muted">
+                    Estas etapas son el inicio de su orden de produccion: no vienen de
+                    ningun lote, asi que los kilos se escriben directamente. Al guardar,
+                    el registro queda enviado a aprobacion del supervisor.
+                </small>
+            </div>
+        </div>
+        @endif
 
         {{-- Lo que el supervisor le rechazo a ESTE operario. El controlador ya
              filtro por usuario, etapas y sucursales: aqui no se vuelve a decidir
@@ -124,4 +349,10 @@ Registrar Producción por Lote
         @endif
     </div>
 </div>
+
+@if($tablas['opsiniciar'])
+    {{-- Modales de los dos botones Buscar de los filtros. --}}
+    @include('generales.buscarclientebd')
+    @include('generales.buscarproductobd')
+@endif
 @endsection

@@ -44,10 +44,25 @@ class RegProdLoteController extends Controller
            vuelve aqui, empieza de cero. */
         session()->forget('regprodlote_lote_id');
         session()->forget('regprodlote_edit');
+        session()->forget('regprodlote_op_id');
 
         /* Lo que el supervisor le rechazo se muestra aqui mismo, para que no
            tenga que ir a buscarlo a otra pantalla. Solo lo suyo. */
         $tablas['rechazados'] = $this->rechazadosPropios();
+
+        /* PRIMERA ETAPA: no hay lote que escribir porque no hay etapa anterior,
+           asi que por el buscador de arriba no se puede entrar. Se ofrece una
+           caja de consulta con los mismos filtros que listaropdet (sin el de
+           Lote, que aqui no tiene sentido). La consulta NO se lanza al entrar:
+           el DataTable nace vacio y lo llena el boton Consultar. */
+        $tablas['opsiniciar'] = $this->tieneEtapasIniciales();
+        $tablas['fechaAct']   = date('d/m/Y');
+        $tablas['sucursales'] = Usuario::findOrFail(auth()->id())->sucursales()->orderBy('sucursal.id')->get();
+        $tablas['maquinas']   = $this->maquinasEtapasIniciales();
+
+        /* Si todas sus etapas son iniciales no va a recibir nunca un lote, asi
+           que el buscador de arriba solo le estorba y se oculta. */
+        $tablas['usalote'] = $this->puedeEntrarPorLote();
 
         return view('regprodlote.index', compact('tablas'));
     }
@@ -114,6 +129,395 @@ class RegProdLoteController extends Controller
         /* Mismo formato de URL que el boton Editar del listado: id&timestamp,
            que es el control de edicion concurrente de esa pantalla. */
         return redirect('opdetregprodtemp/' . $temp->id . '&' . strtotime($temp->updated_at) . '/editar');
+    }
+
+    /**
+     * ¿Tiene sentido pedirle el numero de lote a este usuario?
+     *
+     * El buscador de lote resuelve "este material viene de la etapa anterior",
+     * asi que solo sirve si el usuario tiene alguna etapa que PUEDE recibir de
+     * otra. Quien solo tiene etapas iniciales -caso real: un operario con solo
+     * Materias primas- nunca va a tener un lote que escribir, y dejarle el campo
+     * a la vista le hace buscar un numero que no existe.
+     *
+     * Se decide por CONFIGURACION y no por los datos de hoy: existe alguna etapa
+     * con orden menor en su misma area de produccion. Mirar si hay lotes reales
+     * haria aparecer y desaparecer el campo segun el dia.
+     */
+    private function puedeEntrarPorLote()
+    {
+        $aux_aps = collect(EtapaProd::etapasProdxPersona())
+            ->pluck('areaproduccionsucetapaprod_id')->unique()->values()->toArray();
+        if (!count($aux_aps)) {
+            return false;
+        }
+
+        return DB::table('areaproduccionsucetapaprod as a')
+            ->whereIn('a.id', $aux_aps)
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                  ->from('areaproduccionsucetapaprod as a2')
+                  ->whereRaw('a2.areaproduccionsuc_id = a.areaproduccionsuc_id')
+                  ->whereRaw('a2.orden < a.orden');
+            })
+            ->exists();
+    }
+
+    /**
+     * Maquinas del filtro.
+     *
+     * listaropdet llena este combo con las maquinas de LA etapa en que esta
+     * parado el usuario. Aqui no hay una sola etapa: se toman las de todas sus
+     * etapas, que es el conjunto entre el que puede querer filtrar. Si no hay
+     * ninguna, la vista deshabilita el select para que se vea el motivo.
+     */
+    private function maquinasEtapasIniciales()
+    {
+        $aux_etapas = collect(EtapaProd::etapasProdxPersona())
+            ->pluck('etapaprod_id')->unique()->values()->toArray();
+        if (!count($aux_etapas)) {
+            return [];
+        }
+
+        return DB::table('maquina as m')
+            ->join('maquinaetapaprod as mep', 'mep.maquina_id', '=', 'm.id')
+            ->whereIn('mep.etapaprod_id', $aux_etapas)
+            ->whereNull('m.deleted_at')
+            ->orderBy('m.nombre')
+            ->select('m.id', 'm.nombre')
+            ->distinct()
+            ->get();
+    }
+
+    /**
+     * ¿Tiene el usuario alguna etapa que sea INICIO de su area?
+     *
+     * Es el complemento de puedeEntrarPorLote(): si ninguna de sus etapas es la
+     * primera de su area, el bloque de consulta de abajo no tiene nada que
+     * ofrecerle y no se dibuja. Se decide por configuracion, igual que el otro,
+     * para que la pantalla no cambie de forma segun los datos del dia.
+     */
+    private function tieneEtapasIniciales()
+    {
+        $aux_aps = collect(EtapaProd::etapasProdxPersona())
+            ->pluck('areaproduccionsucetapaprod_id')->unique()->values()->toArray();
+        if (!count($aux_aps)) {
+            return false;
+        }
+
+        return DB::table('areaproduccionsucetapaprod as a')
+            ->whereIn('a.id', $aux_aps)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                  ->from('areaproduccionsucetapaprod as a2')
+                  ->whereRaw('a2.areaproduccionsuc_id = a.areaproduccionsuc_id')
+                  ->whereRaw('a2.orden < a.orden');
+            })
+            ->exists();
+    }
+
+    /**
+     * ORDENES DE PRODUCCION QUE SE PUEDEN REGISTRAR SIN LOTE.
+     *
+     * La entrada de arriba pide el numero de lote de la etapa anterior y de ahi
+     * deduce la etapa siguiente. En la PRIMERA etapa de la OP no hay etapa
+     * anterior y por tanto no hay lote: por ese camino no se puede entrar nunca.
+     * Aqui se listan esas primeras etapas para que el operario haga clic.
+     *
+     * Que se incluye:
+     *  - solo el item de MENOR orden de cada OP, que es el unico sin etapa
+     *    anterior (mismo criterio que OpDetRegProdTempOrigen::opdetAnterior()).
+     *  - solo las etapas que el usuario tiene asignadas. Se filtra por
+     *    apsucetapaprod_id -no por etapaprod_id- porque esa fila ya incluye el
+     *    area y la sucursal, que es exactamente lo que se le asigno en
+     *    personaetapaprod.
+     *  - solo las que tienen saldo: lo recibido menos lo ya producido y menos lo
+     *    que esta en curso sin aprobar. Se incluyen las que ya tienen algun lote
+     *    porque la primera etapa tambien se trabaja en varias tandas.
+     *
+     * DEVUELVE UN QUERY BUILDER, no las filas: lo consume datatables()->query(),
+     * que es la unica forma de yajra que manda el LIMIT, el ORDER BY y el WHERE
+     * de la busqueda DENTRO de MySQL. Con datatables($array) -lo que hacen las
+     * demas pantallas- se trae la consulta entera a PHP en cada pagina.
+     *
+     * Por el mismo motivo la condicion de saldo va como WHERE con subconsulta
+     * correlacionada y no como HAVING: con HAVING, MySQL tiene que resolver
+     * todas las filas antes de poder aplicar el LIMIT.
+     *
+     * Devuelve null cuando el usuario no tiene ninguna etapa asignada.
+     */
+    private function opsPorIniciarQuery(Request $request = null)
+    {
+        $aux_aps = collect(EtapaProd::etapasProdxPersona())
+            ->pluck('areaproduccionsucetapaprod_id')->unique()->values()->toArray();
+        if (!count($aux_aps)) {
+            return null;
+        }
+
+        /* Lo registrado y todavia sin aprobar. Se usa dos veces -como columna,
+           para avisarlo en pantalla, y dentro del saldo-, asi que se escribe una
+           vez aqui: MySQL no deja reutilizar un alias del SELECT en el WHERE. */
+        $aux_encurso = "(SELECT IFNULL(SUM(t.kgprod + t.kgscrap), 0)
+                           FROM opdetregprodtemp t
+                          WHERE t.opdet_id = opdet.id
+                            AND t.deleted_at IS NULL
+                            AND IFNULL(t.aprobstatus, 0) <> 2)";
+
+        /* La nota de venta va como SUBCONSULTA con GROUP_CONCAT y no como join:
+           un item de OT puede atender varias NV y un join multiplicaria las
+           filas (misma trampa que en opdetregprodtemppage y aprobregprodlote). */
+        $aux_nv = "(SELECT GROUP_CONCAT(DISTINCT nvd.notaventa_id ORDER BY nvd.notaventa_id SEPARATOR ', ')
+                      FROM otdetnvdet odnv
+                      INNER JOIN notaventadetalle nvd ON nvd.id = odnv.notaventadetalle_id
+                     WHERE odnv.otdet_id = otdet.id AND odnv.deleted_at IS NULL)";
+
+        $query = DB::table('opdet')
+            ->join('areaproduccionsucetapaprod', 'areaproduccionsucetapaprod.id', '=', 'opdet.apsucetapaprod_id')
+            ->join('areaproduccionsuc', 'areaproduccionsuc.id', '=', 'areaproduccionsucetapaprod.areaproduccionsuc_id')
+            ->join('sucursal', 'sucursal.id', '=', 'areaproduccionsuc.sucursal_id')
+            ->join('etapaprod', 'etapaprod.id', '=', 'areaproduccionsucetapaprod.etapaprod_id')
+            ->join('op', function ($j) { $j->on('op.id', '=', 'opdet.op_id')->whereNull('op.deleted_at'); })
+            ->join('otdet', 'otdet.id', '=', 'op.otdet_id')
+            ->join('ot', 'ot.id', '=', 'otdet.ot_id')
+            ->join('cliente', 'cliente.id', '=', 'ot.cliente_id')
+            ->join('producto', 'producto.id', '=', 'otdet.producto_id')
+            ->whereNull('opdet.deleted_at')
+            ->whereIn('opdet.apsucetapaprod_id', $aux_aps)
+            /* Primera etapa de SU orden de produccion. */
+            ->whereRaw("areaproduccionsucetapaprod.orden = (
+                          SELECT MIN(a2.orden)
+                            FROM opdet d2
+                            INNER JOIN areaproduccionsucetapaprod a2 ON a2.id = d2.apsucetapaprod_id
+                           WHERE d2.op_id = opdet.op_id AND d2.deleted_at IS NULL)")
+            /* Que quede saldo por producir. */
+            ->whereRaw("(IFNULL(opdet.kgrec, 0) - opdet.kgprod - $aux_encurso) > 0")
+            ->selectRaw("opdet.id AS opdet_id, opdet.op_id, opdet.kg, opdet.kgrec, opdet.kgprod,
+                         opdet.created_at,
+                         UNIX_TIMESTAMP(opdet.updated_at) AS updatednum_at,
+                         etapaprod.nombre AS etapa_nombre,
+                         sucursal.nombre AS sucursal_nombre,
+                         op.prioridad,
+                         ot.id AS ot_id,
+                         cliente.rut, cliente.razonsocial,
+                         producto.id AS producto_id, producto.nombre AS producto_nombre,
+                         $aux_nv AS notaventa_ids,
+                         $aux_encurso AS kgencurso,
+                         (IFNULL(opdet.kgrec, 0) - opdet.kgprod - $aux_encurso) AS saldo,
+                         (SELECT COUNT(*) FROM opdetregprod r WHERE r.opdet_id = opdet.id) AS lotes");
+
+        /* AQUI NO SE ORDENA. El orden lo manda DataTables en cada peticion y
+           yajra lo AÑADE detras del que traiga el builder: dejar un ORDER BY
+           fijo aqui haria que ordenar por una columna no cambiara nada, porque
+           la prioridad seguiria mandando. El orden inicial -prioridad y despues
+           OP, el de siempre- se declara en el javascript. */
+
+        if ($request) {
+            $this->aplicarFiltros($query, $request);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Filtros de la caja de consulta. Son los mismos de
+     * opdetregprodtemp/listaropdet salvo el de Lote, que aqui no existe: la
+     * primera etapa no viene de ningun lote.
+     *
+     * Van como bindings (?) y no concatenados: la consulta se arma con el
+     * Query Builder y asi no hay forma de inyectar SQL por el formulario.
+     */
+    private function aplicarFiltros($query, Request $request)
+    {
+        /* Rango de fechas sobre la fecha del item de la OP. Se usa created_at,
+           que es la que listaropdet muestra en su columna FechaOp.
+
+           OJO: consultaopdet() filtra por opdet.fechahora, y esa columna NO
+           EXISTE en opdet (comprobado con DESCRIBE): poner las dos fechas en
+           aquella pantalla revienta la consulta. No se toca aqui -es codigo
+           compartido-, pero conviene saberlo. */
+        if (!empty($request->fechad) && !empty($request->fechah)) {
+            $aux_d = date_create_from_format('d/m/Y', $request->fechad);
+            $aux_h = date_create_from_format('d/m/Y', $request->fechah);
+            if ($aux_d && $aux_h) {
+                $query->where('opdet.created_at', '>=', date_format($aux_d, 'Y-m-d') . ' 00:00:00')
+                      ->where('opdet.created_at', '<=', date_format($aux_h, 'Y-m-d') . ' 23:59:59');
+            }
+        }
+
+        if (!empty($request->rut)) {
+            $query->where('cliente.rut', $request->rut);
+        }
+
+        /* Sucursal: ademas de la elegida se exigen las del usuario. El combo ya
+           se llena solo con las suyas, pero el filtro viaja en la peticion y un
+           filtro no es un permiso. */
+        if (!empty($request->sucursal_id)) {
+            $aux_suc = is_array($request->sucursal_id)
+                ? $request->sucursal_id : explode(',', $request->sucursal_id);
+            $aux_suc = array_filter(array_map('intval', $aux_suc));
+            if (count($aux_suc)) {
+                $aux_mias = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+                $query->whereIn('ot.sucursal_id', array_intersect($aux_suc, $aux_mias) ?: [0]);
+            }
+        }
+
+        /* Nota de venta: EXISTS y no join, por lo mismo que el GROUP_CONCAT. */
+        if (!empty($request->notaventa_id)) {
+            $query->whereRaw("EXISTS (SELECT 1 FROM otdetnvdet odnv2
+                                        INNER JOIN notaventadetalle nvd2 ON nvd2.id = odnv2.notaventadetalle_id
+                                       WHERE odnv2.otdet_id = otdet.id
+                                         AND odnv2.deleted_at IS NULL
+                                         AND nvd2.notaventa_id = ?)", [intval($request->notaventa_id)]);
+        }
+
+        if (!empty($request->ot_id)) {
+            $query->where('ot.id', intval($request->ot_id));
+        }
+
+        /* Coincidencia exacta -no LIKE-: pedir la OP 6 no debe traer la 16. */
+        if (!empty($request->op_id)) {
+            $query->where('opdet.op_id', intval($request->op_id));
+        }
+
+        /* El buscador de productos admite varios codigos separados por coma. */
+        if (!empty($request->producto_id)) {
+            $aux_prod = array_filter(array_map('intval', explode(',', $request->producto_id)));
+            if (count($aux_prod)) {
+                $query->whereIn('otdet.producto_id', $aux_prod);
+            }
+        }
+
+        /* Maquina asignada al item en la programacion (opdetmaquina), que es la
+           misma que filtra listaropdet. Va como EXISTS porque un item puede
+           tener mas de una y un join duplicaria la fila. */
+        if (!empty($request->maquina_id)) {
+            $aux_maq = is_array($request->maquina_id)
+                ? $request->maquina_id : explode(',', $request->maquina_id);
+            $aux_maq = array_filter(array_map('intval', $aux_maq));
+            if (count($aux_maq)) {
+                $query->whereRaw("EXISTS (SELECT 1 FROM opdetmaquina om
+                                           WHERE om.opdet_id = opdet.id
+                                             AND om.maquina_id IN (" . implode(',', $aux_maq) . "))");
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Pagina de la consulta de primeras etapas (AJAX del DataTable).
+     *
+     * Se usa datatables()->query(), no datatables($array): asi el LIMIT llega a
+     * MySQL y PHP recibe solo las filas de la pagina que se esta mostrando.
+     *
+     * Las columnas que son subconsultas o expresiones (notaventa_ids,
+     * producto_nombre junto al cliente, etc.) llevan filterColumn: en el WHERE
+     * no se puede usar el alias del SELECT, hay que repetir la expresion. Las
+     * que no lo llevan van marcadas searchable:false en el javascript.
+     */
+    public function opsPorIniciarPage(Request $request)
+    {
+        can('crear-registro-produccion');
+
+        $query = $this->opsPorIniciarQuery($request);
+        if (!$query) {
+            /* Sin etapas asignadas no hay nada que listar. Se devuelve la
+               respuesta vacia que DataTables espera, no un error. */
+            return response()->json([
+                'draw' => (int) $request->input('draw', 0),
+                'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [],
+            ]);
+        }
+
+        return datatables()->query($query)
+            ->filterColumn('notaventa_ids', function ($q, $keyword) {
+                $q->whereRaw("EXISTS (SELECT 1 FROM otdetnvdet odnv3
+                                        INNER JOIN notaventadetalle nvd3 ON nvd3.id = odnv3.notaventadetalle_id
+                                       WHERE odnv3.otdet_id = otdet.id
+                                         AND odnv3.deleted_at IS NULL
+                                         AND nvd3.notaventa_id LIKE ?)", ["%{$keyword}%"]);
+            })
+            ->filterColumn('producto_nombre', function ($q, $keyword) {
+                /* La celda muestra codigo, nombre y razon social juntos, asi que
+                   buscar por cualquiera de los tres tiene que encontrarla. */
+                $q->whereRaw("(producto.nombre LIKE ? OR producto.id LIKE ? OR cliente.razonsocial LIKE ?)",
+                    ["%{$keyword}%", "%{$keyword}%", "%{$keyword}%"]);
+            })
+            ->filterColumn('etapa_nombre', function ($q, $keyword) {
+                $q->whereRaw("etapaprod.nombre LIKE ?", ["%{$keyword}%"]);
+            })
+            ->filterColumn('op_id', function ($q, $keyword) {
+                $q->whereRaw("opdet.op_id LIKE ?", ["%{$keyword}%"]);
+            })
+            ->filterColumn('ot_id', function ($q, $keyword) {
+                $q->whereRaw("ot.id LIKE ?", ["%{$keyword}%"]);
+            })
+            ->toJson();
+    }
+
+    /**
+     * Abre la PRIMERA etapa de una OP para registrar sin lote de origen.
+     *
+     * Se entra por el id del item de la OP y no por el de la OP para no tener
+     * que resolverlo dos veces, pero aqui se revalida todo igual que en
+     * corregir(): que exista, que sea de verdad la primera etapa, que el usuario
+     * tenga esa etapa asignada y que quede saldo. Un enlace no es un permiso.
+     */
+    public function iniciar($opdet_id)
+    {
+        can('crear-registro-produccion');
+
+        $opdet = OpDet::find((int) $opdet_id);
+        if (!$opdet || !$opdet->areaproduccionsucetapaprod || !$opdet->op) {
+            return $this->volver('El item de orden de produccion ' . $opdet_id . ' no existe.');
+        }
+
+        /* Tiene que ser la primera etapa: si tiene anterior, el material viene de
+           un lote y corresponde entrar por el buscador de arriba, que es el que
+           amarra la trazabilidad. */
+        if (OpDetRegProdTempOrigen::opdetAnterior($opdet) !== null) {
+            return $this->volver('El item ' . $opdet->id . ' no es la primera etapa de la OP '
+                . $opdet->op_id . ': debe entrar con el numero de lote de la etapa anterior.');
+        }
+
+        $aux_etapa_id  = $opdet->areaproduccionsucetapaprod->etapaprod_id;
+        $aux_etapa_nom = $opdet->areaproduccionsucetapaprod->etapaprod->nombre ?? '-';
+
+        /* Mismo filtro que opsPorIniciar(): por apsucetapaprod_id, que ya trae
+           el area y la sucursal asignadas al usuario. */
+        $aux_misAps = collect(EtapaProd::etapasProdxPersona())
+            ->pluck('areaproduccionsucetapaprod_id')->unique()->values()->toArray();
+        if (!in_array($opdet->apsucetapaprod_id, $aux_misAps)) {
+            return $this->volver('No tiene acceso a la etapa ' . $aux_etapa_nom
+                . ' de la OP ' . $opdet->op_id . '. Consulte con el administrador.');
+        }
+
+        $aux_encurso = (float) DB::table('opdetregprodtemp')
+            ->where('opdet_id', $opdet->id)
+            ->whereNull('deleted_at')
+            ->where(function ($q) { $q->whereNull('aprobstatus')->orWhere('aprobstatus', '<>', 2); })
+            ->sum(DB::raw('kgprod + kgscrap'));
+        $aux_saldo = (float) $opdet->kgrec - (float) $opdet->kgprod - $aux_encurso;
+        if ($aux_saldo <= 0) {
+            return $this->volver('La etapa ' . $aux_etapa_nom . ' de la OP ' . $opdet->op_id
+                . ' ya no tiene saldo por producir.');
+        }
+
+        /* Mismas claves que crearini() en el flujo normal. NO se fija ningun
+           lote -no hay etapa anterior de la que venga-, y en su lugar va la marca
+           regprodlote_op_id, que es la que le dice al registro que el operario
+           entro por esta pantalla: enciende el menu correcto, envia a aprobacion
+           al guardar y lo devuelve aqui. */
+        session([
+            'etapaprod_id'        => $aux_etapa_id,
+            'opdet_id'            => $opdet->id,
+            'opdet_updatednum_at' => strtotime($opdet->updated_at),
+            'regprodlote_op_id'   => $opdet->op_id,
+        ]);
+        session()->forget('regprodlote_lote_id');
+        session()->save();
+
+        return redirect()->route('crear_opdetregprodtemp');
     }
 
     /**
@@ -190,6 +594,9 @@ class RegProdLoteController extends Controller
             'opdet_updatednum_at'    => strtotime($aux_siguiente->updated_at),
             'regprodlote_lote_id'    => $lote->id,
         ]);
+        /* Se suelta la marca de la entrada sin lote: si el operario inicio una
+           primera etapa y despues vino por aqui, la que vale es esta. */
+        session()->forget('regprodlote_op_id');
         session()->save();
 
         return redirect()->route('crear_opdetregprodtemp');
