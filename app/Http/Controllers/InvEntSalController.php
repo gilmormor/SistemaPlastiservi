@@ -506,8 +506,9 @@ function consultaindex(){
     }
     $sucurArray = $user->sucursales->pluck('id')->toArray();
     $sucurArray = implode(",", $sucurArray);
-    $arraySucPerUsu = implode(",", sucFisXUsu($user->persona));
-    //dd($arraySucPerUsu);
+    //Se quito $arraySucPerUsu = implode(",", sucFisXUsu($user->persona)); porque la
+    //variable no se usaba en el SQL de abajo y, si el usuario no tiene persona
+    //asociada, sucFisXUsu() recibia null y la pantalla moria con error 500.
     $sql = "SELECT *
         FROM inventsal
         WHERE (staaprob IS NULL OR staaprob = 3)

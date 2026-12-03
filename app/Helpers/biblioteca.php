@@ -280,13 +280,52 @@ if (!function_exists('formatearRUT')) {
         return $rutFormateado;
     }
 }
+//Deja a la vista, en ESTA peticion, el aviso de que al usuario le falta la Persona
+//o sus jefaturas de sucursal/area. Lo pinta resources/views/includes/mensaje, que
+//incluyen 441 vistas. Se usa session()->now() y no flash() para que el mensaje
+//salga en la pantalla que el usuario esta abriendo y no en la siguiente. En consola
+//(comandos por cron) no hay sesion de navegador y se omite.
+if (!function_exists('avisoSucFisFaltante')) {
+    function avisoSucFisFaltante($mensaje){
+        if (app()->runningInConsole()) {
+            return;
+        }
+        session()->now('mensaje', $mensaje);
+        session()->now('tipo_alert', 'alert-warning');
+    }
+}
+
 //Sucursales fisicas por Usuario. Sucursales a las que pertenese el Usuario a traves de tabla persona
 if (!function_exists('sucFisXUsu')) {
     function sucFisXUsu($persona){
         $arraySuc = [];
+        //Si el usuario no tiene Persona asignada, $persona llega en null y el foreach
+        //de abajo moria con "Trying to get property 'jefaturasucursalareas' of
+        //non-object" (log del 01/12/2026). Se avisa en pantalla y se devuelve [0], una
+        //sucursal que no existe: 12 de las llamadas interpolan el resultado dentro de
+        //un IN ($var) y con un array vacio el SQL quedaria "IN ()", error de sintaxis.
+        if (!is_object($persona)) {
+            $aux_usuario = isset(auth()->user()->usuario) ? auth()->user()->usuario : '';
+            avisoSucFisFaltante('El Usuario ' . $aux_usuario . ' no tiene una Persona asignada, '
+                . 'por eso esta pantalla no muestra datos. Se debe asignar en Menu: '
+                . 'Archivos Maestros->Personas.');
+            return [0];
+        }
         foreach ($persona->jefaturasucursalareas as $jefaturasucursalarea) {
             $arraySuc[] = $jefaturasucursalarea->sucursal_area->sucursal_id;
         }            
+        //La Persona existe pero no tiene jefaturas de sucursal/area: antes la pantalla
+        //salia vacia sin explicar por que. Solo se agrega el aviso y se devuelve el
+        //mismo array vacio de siempre, porque dos llamadores recorren el resultado y
+        //hacen Sucursal::findOrFail() -el comando de correos de cobranza y
+        //ReportDeudaClienteSisCob@enviarcorreo-: devolver [0] alli reventaria con
+        //ModelNotFound.
+        if (!count($arraySuc)) {
+            avisoSucFisFaltante('La Persona ' . $persona->nombre . ' ' . $persona->apellido
+                . ' no tiene asignada la Tabla jefaturaSucursalAreas (sucursal y area '
+                . 'fisica), por eso esta pantalla no muestra datos. Se debe asignar en '
+                . 'Menu: Archivos Maestros->Personas.');
+        }
         return $arraySuc;
     }
 }

@@ -60,11 +60,31 @@ class Persona extends Model
     public static function sucursalFisica($usuario_id){
         $user = Usuario::findOrFail($usuario_id);
         $sucurJefAreaFis = [];
-        if(!isset($user->persona->jefaturasucursalareas)){
-            return redirect()->route('inicio')->with('mensaje', 'Se bede asignar en Menu: Archivos Maestros->Personas, la Tabla jefaturaSucursalAreas a Usuario ' . $user->usuario)->send();
+        //Antes, cuando faltaba el dato, se devolvia redirect()->...->send(). ->send() NO
+        //detiene la ejecucion: manda la redireccion al navegador y el codigo sigue, asi
+        //que el llamador recibia un RedirectResponse donde esperaba un array y whereIn()
+        //moria con "cleanBindings() must be of the type array, object given" -19 de las
+        //22 entradas del log del 01/12/2026-. Ahora se avisa en pantalla y se devuelve
+        //[0], una sucursal que no existe: los dos llamadores llevan el resultado a SQL
+        //(whereIn() en AreaProduccion e IN ($var) en Dte), asi que la consulta no trae
+        //filas pero el SQL sigue siendo valido.
+        if(!isset($user->persona)){
+            avisoSucFisFaltante('El Usuario ' . $user->usuario . ' no tiene una Persona '
+                . 'asignada, por eso esta pantalla no muestra datos. Se debe asignar en '
+                . 'Menu: Archivos Maestros->Personas.');
+            return [0];
         }
         foreach ($user->persona->jefaturasucursalareas as $jefaturasucursalarea) {
             $sucurJefAreaFis[] = $jefaturasucursalarea->sucursal_area->sucursal_id;
+        }
+        //La Persona existe pero no tiene jefaturas: este caso NO se detectaba, porque
+        //isset() sobre una relacion vacia devuelve true (una Collection vacia no es
+        //null), asi que la pantalla salia vacia sin ninguna explicacion.
+        if(!count($sucurJefAreaFis)){
+            avisoSucFisFaltante('Se debe asignar en Menu: Archivos Maestros->Personas, la '
+                . 'Tabla jefaturaSucursalAreas (sucursal y area fisica) a Usuario '
+                . $user->usuario . ', por eso esta pantalla no muestra datos.');
+            return [0];
         }
         return $sucurJefAreaFis;
     }
