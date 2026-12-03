@@ -19,7 +19,7 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
      *
      * @var string
      */
-    protected $description = 'Pobla peso y totalkilos en notaventadetalle donde estan vacios, usando acuerdotecnico.at_peso. Idempotente: se puede ejecutar las veces que sea necesario.';
+    protected $description = 'Pobla peso y totalkilos en notaventadetalle donde estan vacios, con el at_peso del acuerdo tecnico del producto y, si el producto es nuevo (codigo generico tipoprod=1), con el del acuerdo tecnico temporal. Idempotente: se puede ejecutar las veces que sea necesario.';
 
     /**
      * Create a new command instance.
@@ -94,7 +94,59 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
              WHERE d.deleted_at IS NULL
                AND (d.peso = 0 OR d.peso IS NULL)");
 
-        /* 3) Recortar a 10 decimales los pesos que ya esten guardados con mas.
+        /* 3) PRODUCTO NUEVO: los kilos desde el acuerdo tecnico TEMPORAL.
+              Mientras el producto no esta aprobado, notaventadetalle apunta a un
+              codigo GENERICO -producto.tipoprod = 1- que se sustituye por el
+              producto definitivo al firmar el acuerdo tecnico. Ese generico
+              nunca tiene fila en acuerdotecnico (comprobado: de los 11 productos
+              con tipoprod = 1, ninguno la tiene), asi que los pasos 1 y 2 no lo
+              alcanzan y peso y totalkilos se quedan en 0.
+
+              El peso de esos items vive en acuerdotecnicotemp y el camino es
+              notaventadetalle.cotizaciondetalle_id -> at_cotizaciondetalle_id.
+              Si cotizaciondetalle_id es NULL -nota de venta hecha sin cotizacion-
+              el JOIN no casa y la linea se queda como esta, que es lo correcto.
+
+              VA DESPUES de los pasos 1 y 2 a proposito: el acuerdo tecnico
+              definitivo manda siempre, y estos UPDATE solo escriben donde el
+              campo sigue en 0.
+
+              El JOIN no puede multiplicar filas: ningun cotizaciondetalle tiene
+              mas de un acuerdotecnicotemp activo (2.498 comprobados, todos con
+              exactamente uno), igual que el JOIN a acuerdotecnico de arriba. */
+        $aux_kilosTemp = DB::update("
+            UPDATE notaventadetalle d
+              INNER JOIN producto p
+                 ON p.id = d.producto_id
+                AND p.tipoprod = 1
+              INNER JOIN acuerdotecnicotemp t
+                 ON t.at_cotizaciondetalle_id = d.cotizaciondetalle_id
+                AND t.deleted_at IS NULL
+                AND t.at_peso > 0
+               SET d.totalkilos = d.cant * IF(d.peso > 0, d.peso, t.at_peso)
+             WHERE d.deleted_at IS NULL
+               AND (d.totalkilos = 0 OR d.totalkilos IS NULL)");
+
+        /* 4) PRODUCTO NUEVO: el peso unitario, con el mismo criterio del paso 2
+              -si la linea ya tiene kilos su peso es kilos / cantidad, y el
+              at_peso solo manda cuando no hay de donde deducirlo-. Esto incluye
+              las lineas que el paso 3 acaba de poblar: para ellas kilos / cantidad
+              devuelve justo el at_peso del temporal, asi que peso y totalkilos
+              nunca se contradicen. */
+        $aux_pesosTemp = DB::update("
+            UPDATE notaventadetalle d
+              INNER JOIN producto p
+                 ON p.id = d.producto_id
+                AND p.tipoprod = 1
+              INNER JOIN acuerdotecnicotemp t
+                 ON t.at_cotizaciondetalle_id = d.cotizaciondetalle_id
+                AND t.deleted_at IS NULL
+                AND t.at_peso > 0
+               SET d.peso = ROUND(IF(d.totalkilos > 0 AND d.cant > 0, d.totalkilos / d.cant, t.at_peso), 10)
+             WHERE d.deleted_at IS NULL
+               AND (d.peso = 0 OR d.peso IS NULL)");
+
+        /* 5) Recortar a 10 decimales los pesos que ya esten guardados con mas.
               notaventadetalle.peso es un double SIN escala, asi que se traga
               todos los decimales que salgan de dividir kilos entre cantidad
               -se vieron valores de 16-, mientras que acuerdotecnico.at_peso es
@@ -113,8 +165,9 @@ class RecalcularTotalKilosNotaVentaDetalle extends Command
               AND deleted_at IS NULL")->n;
 
         $this->info("Antes: $aux_sinKilos sin totalkilos, $aux_sinPeso sin peso");
-        $this->info("Poblados: $aux_kilos totalkilos, $aux_pesos peso");
+        $this->info("Acuerdo tecnico del producto: $aux_kilos totalkilos, $aux_pesos peso");
+        $this->info("Acuerdo tecnico temporal (producto nuevo): $aux_kilosTemp totalkilos, $aux_pesosTemp peso");
         $this->info("Pesos recortados a 10 decimales: $aux_redondeados");
-        $this->info("Quedan sin poblar: $aux_quedan (sin acuerdo tecnico o con at_peso en 0)");
+        $this->info("Quedan sin poblar: $aux_quedan (sin acuerdo tecnico ni temporal, o con at_peso en 0)");
     }
 }
