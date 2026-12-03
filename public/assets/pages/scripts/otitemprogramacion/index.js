@@ -408,17 +408,17 @@ function encabezadoTabla(){
                     <th></th>
                     <th title='ID OT'>OT</th>
                     <th>Acción</th>
-                    <th title='Espesor acuerdo tecnico / Espesor produccion'>Espesor/<br>EspProd</th>
-                    <th title='Cantidad pedida / ya enviada a programar' style="text-align:right;">Cant<br>ped/env</th>
-                    <th title='Kg pedidos / enviados a programar / ya programados / falta por programar' style="text-align:right;">Kg<br>ped/env/prog/falta</th>
+                    <th title='Espesor acuerdo tecnico / Espesor produccion' style="text-align:right;">Esp<br>AT<br>prod</th>
+                    <th title='Cantidad pedida / ya enviada a programar' style="text-align:right;">Cant<br>ped<br>env</th>
+                    <th title='Kg pedidos / enviados a programar / ya programados / falta por programar' style="text-align:right;">Kg<br>ped/env<br>prog/falta</th>
                     <th title='Kilos a programar'>Kg a prog</th>
                     <th title='Observacion'>Obs</th>
                     <th title='Prioridad'>Prioridad</th>
+                    <th title='Codigo y nombre del producto'>Producto</th>
                     <th title='Fecha'>Fecha</th>
                     <th class="ocultar">RUT</th>
                     <th>Razón Social</th>
                     <th title='Orden de Compra / Nota de Venta'>OC / NV</th>
-                    <th title='Codigo y nombre del producto'>Producto</th>
                     <th title='Unidad de Medida'>Uni Med</th>
                     <th class="ocultar" title='Espesor Produccion'>Espesor Prod</th>
                     <th title='Observacion General'>ObsGen</th>
@@ -471,21 +471,21 @@ function configurarTabla(nombreTabla,url,serverSide) {
         'autoWidth'   : false,
         // Ancho de cada columna, la unica fuente: DataTables lo replica en la tabla
         // del encabezado y en la del cuerpo, que es lo que las mantiene cuadradas.
-        // Las columnas ocultas (3, 11 y 21 a 25) no llevan ancho: .ocultar las colapsa.
+        // Las ocultas (11 RUT, 15 EspProd y 17 a 21) no llevan ancho: .ocultar las colapsa.
         'columnDefs'  : [
             { targets: 0 , width: '25px' },
             { targets: 1 , width: '50px' },
             { targets: 2 , width: '90px' },
-            { targets: 3 , width: '68px' },
+            { targets: 3 , width: '52px' },   // medido: el contenido pide 52
             { targets: 4 , width: '85px' },
-            { targets: 5 , width: '160px' },
+            { targets: 5 , width: '153px' },  // medido: la cifra mas larga pide 153
             { targets: 6 , width: '90px' },
             { targets: 7 , width: '125px' },
             { targets: 8 , width: '100px' },
-            { targets: 9 , width: '70px' },
-            { targets: 11, width: '140px' },
-            { targets: 12, width: '85px' },
-            { targets: 13, width: '150px' },
+            { targets: 9 , width: '150px' },  // Producto
+            { targets: 10, width: '70px' },   // Fecha
+            { targets: 12, width: '140px' },  // Razon Social
+            { targets: 13, width: '85px' },   // OC / NV
             { targets: 14, width: '50px' },
             { targets: 16, width: '85px' },
         ],
@@ -529,15 +529,15 @@ function configurarTabla(nombreTabla,url,serverSide) {
             {data: 'otdet_obs'}, // 6  Kg a programar-> input, lo pinta createdRow
             {data: 'otdet_obs'}, // 7  Obs           -> textarea, lo pinta createdRow
             {data: 'otdet_obs'}, // 8  Prioridad     -> select, lo pinta createdRow
-            {data: 'fechahora'}, // 9
-            {data: 'rut',className:"ocultar"}, // 10
-            {data: 'razonsocial'}, // 11
-            {data: 'oc_id', render: function (d, type, row) { // 12  OC / NV
-                if (type === 'filter') { return (row.oc_id || '') + ' ' + (row.notaventa_id || ''); }
+            {data: 'producto_id', render: function (d, type, row) { // 9  Producto
+                if (type === 'filter') { return (row.producto_id || '') + ' ' + (row.producto_nombre || ''); }
                 return d;
             }},
-            {data: 'producto_id', render: function (d, type, row) { // 13  Producto
-                if (type === 'filter') { return (row.producto_id || '') + ' ' + (row.producto_nombre || ''); }
+            {data: 'fechahora'}, // 10
+            {data: 'rut',className:"ocultar"}, // 11
+            {data: 'razonsocial'}, // 12
+            {data: 'oc_id', render: function (d, type, row) { // 13  OC / NV
+                if (type === 'filter') { return (row.oc_id || '') + ' ' + (row.notaventa_id || ''); }
                 return d;
             }},
             {data: 'unidadmedida_nombre'}, // 14
@@ -567,8 +567,8 @@ function configurarTabla(nombreTabla,url,serverSide) {
         "createdRow": function ( row, data, index ) {
             /* Los eq() siguen el ORDEN de la tabla:
                0 detalle | 1 OT | 2 Accion | 3 Espesor/EspProd | 4 Cant ped/env |
-               5 Kg prod/prog/disp | 6 Kg a programar | 7 Obs | 8 Prioridad |
-               9 Fecha | 10 RUT(ocu) | 11 Razon Social | 12 OC/NV | 13 Producto |
+               5 Kg ped/env/prog/falta | 6 Kg a programar | 7 Obs | 8 Prioridad |
+               9 Producto | 10 Fecha | 11 RUT(ocu) | 12 Razon Social | 13 OC/NV |
                14 UniMed | 15 EspProd(ocu) | 16 ObsGen | 17-21 ocultas
                Los <th> de encabezadoTabla(), el array 'columns' y estos eq() se
                corresponden uno a uno: si uno se desfasa, la tabla sale corrida. */
@@ -623,14 +623,25 @@ function configurarTabla(nombreTabla,url,serverSide) {
                son los datos que se miran para decidir cuanto se programa. */
             aux_text = MASKLA(data.at_espesor,3);
             aux_textespprod = MASKLA(data.espesorprod,3);
-            $('td', row).eq(3).attr('style','text-align:right');
+            /* Las dos cifras van una por linea y SIN la barra: separadas en
+               dos lineas la barra ya no separa nada, y se llevaba 3 px. Medido
+               con los CSS del proyecto: el titulo "Espesor/EspProd" pedia 67 px
+               y el contenido solo 52, asi que mandaba el titulo; abreviado a
+               "Esp/AT/prod" en tres lineas baja a 43 y manda el contenido. La
+               columna pasa de 68 px a 52. El title del <th> conserva el nombre
+               completo de cada cifra. */
+            $('td', row).eq(3).attr('style','text-align:right; white-space:nowrap; line-height:1.2;');
             $('td', row).eq(3).attr('title','Espesor acuerdo tecnico: ' + aux_text
                 + ' | Espesor produccion: ' + aux_textespprod);
-            $('td', row).eq(3).html(aux_text + '/<br>' + aux_textespprod);
+            $('td', row).eq(3).html(aux_text + '<br>' + aux_textespprod);
 
-            // 4 - Cantidad pedida / ya enviada a programar, en una celda
-            aux_text = MASKLA(data.cant,0) + ' / ' + MASKLA(parseFloat(data.cantenvprog) || 0, 0);
-            $('td', row).eq(4).attr('style','text-align:right; white-space:nowrap;');
+            /* 4 - Cantidad pedida / ya enviada a programar, en una celda.
+               Van UNA POR LINEA: juntas con " / " la celda medía 17 caracteres
+               (100.000 / 100.000) y no cabia; apiladas ocupa lo que mide una
+               sola cifra. El encabezado tambien va apilado (ped encima de env)
+               para que se vea que cifra es cada una. */
+            aux_text = MASKLA(data.cant,0) + '<br>' + MASKLA(parseFloat(data.cantenvprog) || 0, 0);
+            $('td', row).eq(4).attr('style','text-align:right; white-space:nowrap; line-height:1.2;');
             $('td', row).eq(4).attr('title','Cantidad pedida: ' + MASKLA(data.cant,0)
                 + ' | Ya enviada a programar: ' + MASKLA(parseFloat(data.cantenvprog) || 0, 0));
             $('td', row).eq(4).html(aux_text);
@@ -657,13 +668,18 @@ function configurarTabla(nombreTabla,url,serverSide) {
             aux_text =
                 `<span id="kgped${data.id}" valor="${data.kg}">${MASKLA(data.kg,2)}</span>`
                 + ` / <span id="kgenvprog${data.id}" valor="${aux_kgenvprog}">${MASKLA(aux_kgenvprog, 2)}</span>`
-                + ` / <span id="kgprog${data.id}" name="kgprog${data.id}" valor="${data.kgprog}">${MASKLA(data.kgprog,2)}</span>`
+                /* Salto de linea: las cuatro cifras seguidas median 39
+                   caracteres (586.872,00 / 5.643,00 / 0,00 / 5.643,00) y no
+                   cabian. Arriba quedan las dos que vienen de la OT -pedido y
+                   enviado- y abajo las dos que se deciden en esta pantalla
+                   -programado y lo que falta-. */
+                + `<br><span id="kgprog${data.id}" name="kgprog${data.id}" valor="${data.kgprog}">${MASKLA(data.kgprog,2)}</span>`
                 + ` / <span id="kgfalta${data.id}" valor="${aux_kgdisponible}" style="${aux_estilofalta}">${MASKLA(aux_kgdisponible,2)}</span>`
                 /* kgprodOrig ya no se muestra, pero el span se conserva con su
                    id y su valor: no lo lee nadie hoy, y quitarlo no ahorra nada
                    mientras que reponerlo si haria falta costaria encontrarlo. */
                 + `<span id="kgprodOrig${data.id}" name="kgprodOrig${data.id}" valor="${data.kgprod}" style="display:none;">${MASKLA(data.kgprod,2)}</span>`;
-            $('td', row).eq(5).attr('style','text-align:right; white-space:nowrap;');
+            $('td', row).eq(5).attr('style','text-align:right; white-space:nowrap; line-height:1.2;');
             /* Lo que queda por enviar a programacion se mide en UNIDADES, no en
                kilos, porque asi lo decide el servidor: OtItemEnvProgProdController
                cierra el envio con "if (cantenvprog >= cant) sta_envprog = 2".
@@ -707,12 +723,12 @@ function configurarTabla(nombreTabla,url,serverSide) {
             aux_text += `</select>`;
             $('td', row).eq(8).html(aux_text);
 
-            // 9 - Fecha
-            $('td', row).eq(9).attr('data-order',data.fechahora);
+            // 10 - Fecha
+            $('td', row).eq(10).attr('data-order',data.fechahora);
             aux_fecha = new Date(data.fechahora);
-            $('td', row).eq(9).html(fechaddmmaaaa(aux_fecha));
+            $('td', row).eq(10).html(fechaddmmaaaa(aux_fecha));
 
-            /* 12 - OC y NV en la misma celda. Antes eran dos columnas de 65 y 55
+            /* 13 - OC y NV en la misma celda. Antes eran dos columnas de 65 y 55
                px; se leen siempre juntas y cada valor cabe en una linea. */
             aux_text = "";
             if(data.oc_file != "" && data.oc_file != null){
@@ -734,9 +750,9 @@ function configurarTabla(nombreTabla,url,serverSide) {
                     aux_text += `<br><a class="btn-accion-tabla btn-sm" title="Ver NV: ${data.notaventa_id}" onclick='genpdfNV(${data.notaventa_id},1)'>${data.notaventa_id}</a>`;
                 }
             }
-            $('td', row).eq(12).html(aux_text);
+            $('td', row).eq(13).html(aux_text);
 
-            // 13 - Codigo y nombre del producto en la misma celda
+            // 9 - Codigo y nombre del producto en la misma celda
             aux_text = data.producto_id;
             if(data.acuerdotecnico_id != 0){
                 aux_text =
@@ -766,14 +782,14 @@ function configurarTabla(nombreTabla,url,serverSide) {
                lee el modal de etapas con $("#producto_id"+id).attr("aux_obsext").
                Se quita el white-space:nowrap de antes, porque ahora la celda
                lleva tambien el nombre del producto y necesita partirse. */
-            $('td', row).eq(13).attr('style','font-size: 12px;');
-            $('td', row).eq(13).attr('name',"producto_id"+data.id);
-            $('td', row).eq(13).attr('id',"producto_id"+data.id);
-            $('td', row).eq(13).attr('file'+data.id,data.id);
-            $('td', row).eq(13).attr('aux_obsext',aux_obsext);
-            $('td', row).eq(13).attr('aux_obsimp',aux_obsimp);
-            $('td', row).eq(13).attr('aux_obssell',aux_obssell);
-            $('td', row).eq(13).html(aux_text);
+            $('td', row).eq(9).attr('style','font-size: 12px;');
+            $('td', row).eq(9).attr('name',"producto_id"+data.id);
+            $('td', row).eq(9).attr('id',"producto_id"+data.id);
+            $('td', row).eq(9).attr('file'+data.id,data.id);
+            $('td', row).eq(9).attr('aux_obsext',aux_obsext);
+            $('td', row).eq(9).attr('aux_obsimp',aux_obsimp);
+            $('td', row).eq(9).attr('aux_obssell',aux_obssell);
+            $('td', row).eq(9).html(aux_text);
 
             // 14 - Unidad de medida
             $('td', row).eq(14).attr('style','text-align:center');
