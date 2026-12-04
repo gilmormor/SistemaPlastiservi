@@ -150,15 +150,21 @@ Etapa Externa
             <div class="modal-body">
                 <div class="form-group">
                     <label for="pl_maquina_id">Máquina <span class="text-danger">*</span></label>
-                    <select id="pl_maquina_id" class="form-control">
-                        <option value="">Seleccione...</option>
+                    {{-- Buscable: la etapa puede tener 12 maquinas y la lista de operarios es
+                         larga, asi que se escribe para filtrar en vez de bajar con la rueda.
+                         data-size limita a 8 opciones a la vista para que el desplegable no
+                         se salga del modal. El refresh lo hace cargarSelect() en el js.
+                         No lleva title: el rotulo "Seleccione..." ya lo pone el
+                         noneSelectedText que el layout fija para todo el sistema. --}}
+                    <select id="pl_maquina_id" class="selectpicker form-control"
+                            data-live-search="true" data-size="8">
                     </select>
                     <small class="text-muted">Máquina de la etapa en la que se va a procesar.</small>
                 </div>
                 <div class="form-group">
                     <label for="pl_operario_id">Responsable del equipo <span class="text-danger">*</span></label>
-                    <select id="pl_operario_id" class="form-control">
-                        <option value="">Seleccione...</option>
+                    <select id="pl_operario_id" class="selectpicker form-control"
+                            data-live-search="true" data-size="8">
                     </select>
                 </div>
                 <div class="form-group">
@@ -216,16 +222,16 @@ Etapa Externa
                     <div class="col-xs-6">
                         <div class="form-group">
                             <label for="et_maquina_id">Máquina <span class="text-danger">*</span></label>
-                            <select id="et_maquina_id" class="form-control">
-                                <option value="">Seleccione...</option>
+                            <select id="et_maquina_id" class="selectpicker form-control"
+                                    data-live-search="true" data-size="8">
                             </select>
                         </div>
                     </div>
                     <div class="col-xs-6">
                         <div class="form-group">
                             <label for="et_operario_id">Operario <span class="text-danger">*</span></label>
-                            <select id="et_operario_id" class="form-control">
-                                <option value="">Seleccione...</option>
+                            <select id="et_operario_id" class="selectpicker form-control"
+                                    data-live-search="true" data-size="8">
                             </select>
                         </div>
                     </div>

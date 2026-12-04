@@ -57,6 +57,18 @@ $(document).ready(function () {
         precargarDesdePlanilla($(this).val());
     });
 
+    /* El ancho del boton del desplegable se calcula al dibujarlo, y con el
+       modal todavia oculto el elemento no tiene medidas: nace angosto. Se
+       repinta cuando el modal ya esta a la vista. */
+    $('#modalplanilla').on('shown.bs.modal', function () {
+        refrescarBuscador('#pl_maquina_id');
+        refrescarBuscador('#pl_operario_id');
+    });
+    $('#modaletiqueta').on('shown.bs.modal', function () {
+        refrescarBuscador('#et_maquina_id');
+        refrescarBuscador('#et_operario_id');
+    });
+
     /* Reimpresion desde el historial. Se delega porque las filas se pintan
        despues de cargar la pagina. */
     $(document).on('click', '.btnverdoc', function () {
@@ -269,6 +281,26 @@ function cargarSelect(selector, items, valorSel) {
         html += '<option value="' + it.id + '"' + sel + '>' + it.nombre + '</option>';
     });
     $(selector).html(html);
+    refrescarBuscador(selector);
+}
+
+/**
+ * Vuelve a dibujar el desplegable con buscador despues de cambiarle los
+ * <option> por codigo.
+ *
+ * bootstrap-select pinta un boton propio con la lista ya construida, asi que
+ * un .html() o un .val() hechos sobre el <select> de abajo NO se ven: el
+ * boton sigue mostrando lo anterior hasta que se le pide refresh.
+ *
+ * Se comprueba que el select sea de los buscables y que el plugin este
+ * cargado: asi la funcion sirve igual para un select normal y no se rompe si
+ * algun dia se le quita la clase a uno de los cuatro.
+ */
+function refrescarBuscador(selector) {
+    var $sel = $(selector);
+    if ($sel.hasClass('selectpicker') && $.fn.selectpicker) {
+        $sel.selectpicker('refresh');
+    }
 }
 
 /* ====================================================================
@@ -403,6 +435,11 @@ function precargarDesdePlanilla(planilla_id) {
     $.each(EXT_LOTE.operarios, function (i, o) {
         if (o.nombre === aux_pla.operario) { $('#et_operario_id').val(o.id); }
     });
+
+    /* Sin esto el boton del desplegable seguiria diciendo "Seleccione..."
+       aunque el valor ya estuviera puesto en el <select>. */
+    refrescarBuscador('#et_maquina_id');
+    refrescarBuscador('#et_operario_id');
 }
 
 function fechaHoy() {
