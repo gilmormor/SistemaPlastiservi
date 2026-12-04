@@ -215,7 +215,12 @@ Etapa Externa
 
                 <div class="form-group" id="grupoplanilla" style="display:none;">
                     <label for="et_planilla_id">Planilla</label>
-                    <select id="et_planilla_id" class="form-control"></select>
+                    {{-- Buscable como los de maquina y operario: la opcion lleva el
+                         numero, la maquina y el responsable, asi que se puede escribir
+                         cualquiera de los tres. Las opciones las pinta el js, que se
+                         encarga del refresh. --}}
+                    <select id="et_planilla_id" class="selectpicker form-control"
+                            data-live-search="true" data-size="8"></select>
                     <small class="text-muted">Al elegir una planilla se precargan su máquina y responsable.</small>
                 </div>
                 <div class="row">

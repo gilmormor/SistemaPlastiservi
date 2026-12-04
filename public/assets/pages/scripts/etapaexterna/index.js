@@ -65,6 +65,7 @@ $(document).ready(function () {
         refrescarBuscador('#pl_operario_id');
     });
     $('#modaletiqueta').on('shown.bs.modal', function () {
+        refrescarBuscador('#et_planilla_id');
         refrescarBuscador('#et_maquina_id');
         refrescarBuscador('#et_operario_id');
     });
@@ -389,6 +390,8 @@ function abrirModalEtiqueta() {
                 (p.maquina || '—') + ' / ' + (p.operario || '—') + '</option>';
     });
     $('#et_planilla_id').html(html);
+    /* Este select no pasa por cargarSelect(), asi que el refresh va aqui. */
+    refrescarBuscador('#et_planilla_id');
 
     if (EXT_LOTE.planillas.length === 0) {
         $('#avisosinplanilla').show();
@@ -412,6 +415,7 @@ function abrirModalEtiqueta() {
        que se acaba de entregar) y se heredan sus datos. */
     if (EXT_LOTE.planillas.length > 0) {
         $('#et_planilla_id').val(EXT_LOTE.planillas[0].id);
+        refrescarBuscador('#et_planilla_id');
         precargarDesdePlanilla(EXT_LOTE.planillas[0].id);
     }
 
