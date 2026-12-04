@@ -33,11 +33,54 @@ $(document).ready(function () {
         columns: [
             { data: 'id' },
             { data: 'created_at', render: function (d) { return formatoFechaHora(d); } },
-            { data: 'opdetregprod_id', render: function (d) { return '#' + d; } },
+            /* El numero de lote abre su etiqueta en el modal estandar
+               (verEtiquetaEtapaConPermiso de general.js, permiso
+               ver-etiqueta-regprod), el mismo que usan las otras pantallas. */
+            {
+                data: 'opdetregprod_id',
+                render: function (d, type) {
+                    if (type === 'sort' || type === 'type') { return d; }
+                    if (type === 'filter') { return String(d); }
+                    return enlaceEtiquetaLote(d);
+                }
+            },
             /* Lotes que se produjeron con este material. Vacio = todavia no se
                registro produccion con el lote. */
-            { data: 'destinos', render: function (d) { return d ? d : '<span class="text-muted">—</span>'; } },
-            { data: 'etapaextplanilla_id', render: function (d) { return d ? '#' + d : '—'; } },
+            {
+                data: 'destinos',
+                render: function (d, type) {
+                    if (type === 'sort' || type === 'type' || type === 'filter') {
+                        return d ? String(d) : '';
+                    }
+                    if (!d) { return '<span class="text-muted">—</span>'; }
+                    /* Vienen concatenados por el GROUP_CONCAT del controlador:
+                       un lote puede alimentar a varios registros. Cada uno
+                       abre su propia etiqueta. */
+                    var aux_sal = [];
+                    $.each(String(d).split(','), function (i, v) {
+                        v = $.trim(v);
+                        if (v !== '') { aux_sal.push(enlaceEtiquetaLote(v)); }
+                    });
+                    return aux_sal.join(', ');
+                }
+            },
+            {
+                data: 'etapaextplanilla_id',
+                render: function (d, type) {
+                    if (type === 'sort' || type === 'type') { return d ? d : 0; }
+                    if (type === 'filter') { return d ? String(d) : ''; }
+                    /* Las etiquetas no exigen planilla (ver el amarre suave del
+                       modulo), asi que esta columna puede venir vacia. */
+                    if (!d) { return '<span class="text-muted">—</span>'; }
+                    return '<a href="javascript:;" class="btnverplanilla" data-id="' + d + '" '
+                         + 'title="Ver la planilla N° ' + d + '">#' + d + '</a>'
+                         + ' <button type="button" class="btn btn-xs btn-default btnverdoc" '
+                         + 'data-url="' + EXT_IMP_PLANILLA + '/' + d + '/imprimir" '
+                         + 'data-titulo="Planilla N° ' + d + '" '
+                         + 'title="Imprimir planilla Proceso externo">'
+                         + '<i class="fa fa-print"></i></button>';
+                }
+            },
             { data: 'etapa',    defaultContent: '—' },
             { data: 'maquina',  defaultContent: '—' },
             { data: 'operario', defaultContent: '—' },
@@ -50,10 +93,14 @@ $(document).ready(function () {
             {
                 data: 'id',
                 orderable: false,
+                searchable: false,
                 render: function (d) {
                     return '<button type="button" class="btn btn-xs btn-default btnverdoc" ' +
                            'data-url="' + EXT_IMP_ETIQUETA + '/' + d + '/imprimir" ' +
-                           'data-titulo="Etiquetas — Tirada N° ' + d + '">' +
+                           'data-titulo="Etiquetas — Tirada N° ' + d + '" ' +
+                           /* Rotulo pedido para que se distinga de los otros
+                              botones de impresion de la fila. */
+                           'title="Imprimir etiquetas Proceso externo">' +
                            '<i class="fa fa-print"></i></button>';
                 }
             }
@@ -74,7 +121,50 @@ $(document).ready(function () {
     $(document).on('click', '.btnverdoc', function () {
         imprimirDocumento($(this).attr('data-url'));
     });
+
+    /* Ver la planilla antes de imprimirla: se carga en el iframe del modal.
+       Delegado por lo mismo que el boton de arriba. */
+    $(document).on('click', '.btnverplanilla', function () {
+        verPlanilla($(this).attr('data-id'));
+    });
+
+    /* Al cerrar se suelta el documento: si no, el navegador conserva la
+       planilla anterior y la siguiente apertura la muestra un instante. */
+    $('#modalVerPlanilla').on('hidden.bs.modal', function () {
+        $('#ifrVerPlanilla').attr('src', 'about:blank');
+    });
 });
+
+/**
+ * Enlace al modal de la etiqueta de un lote. Se usa en dos columnas -el lote
+ * de la tirada y los registros que lo consumieron-, por eso va aparte.
+ */
+function enlaceEtiquetaLote(id) {
+    return '<a href="javascript:;" title="Ver la etiqueta del lote ' + id + '" '
+         /* Sin segundo parametro: general.js ya usa 'ver-etiqueta-regprod'
+            como permiso por defecto. */
+         + 'onclick="verEtiquetaEtapaConPermiso(' + id + ')">#'
+         + id + '</a>';
+}
+
+/**
+ * Muestra la planilla en el modal. El parametro modal=1 evita que el documento
+ * dibuje su propio boton Imprimir: aqui va en el pie del modal.
+ */
+function verPlanilla(id) {
+    $('#verPlanillaId').text(id);
+    $('#ifrVerPlanilla').attr('src', EXT_IMP_PLANILLA + '/' + id + '/imprimir?modal=1');
+    $('#modalVerPlanilla').modal('show');
+}
+
+/** Imprime lo que se esta viendo, sin volver a pedirlo al servidor. */
+function imprimirPlanillaVista() {
+    var aux_frame = document.getElementById('ifrVerPlanilla');
+    if (aux_frame && aux_frame.contentWindow) {
+        aux_frame.contentWindow.focus();
+        aux_frame.contentWindow.print();
+    }
+}
 
 /**
  * Carga el documento en el iframe oculto y abre el dialogo de impresion.

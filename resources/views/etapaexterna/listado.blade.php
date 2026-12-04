@@ -7,7 +7,11 @@ Trazabilidad Etapa Externa
     <script>
         const EXT_RUTA_LISTADO = "{{ route('etapaexterna_listadopage') }}";
         const EXT_IMP_ETIQUETA = "{{ url('etapaexterna/etiqueta') }}";
+        const EXT_IMP_PLANILLA = "{{ url('etapaexterna/planilla') }}";
     </script>
+    {{-- general.js trae verEtiquetaEtapaConPermiso(), que abre la etiqueta del
+         lote en el modal estandar. Va antes del js de la pantalla. --}}
+    <script src="{{autoVer("assets/pages/scripts/general.js")}}" type="text/javascript"></script>
     <script src="{{autoVer("assets/pages/scripts/etapaexterna/listado.js")}}" type="text/javascript"></script>
 @endsection
 
@@ -78,6 +82,41 @@ Trazabilidad Etapa Externa
         </div>
     </div>
 </div>
+
+{{-- Modal para VER la planilla antes de imprimirla. No se reutiliza el de
+     generales porque esa planilla es una hoja carta horizontal (letter
+     landscape) y necesita bastante mas ancho que los modales de PDF. --}}
+<div class="modal fade" id="modalVerPlanilla" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document" style="width:1020px; max-width:96%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title" style="font-size:14px;">
+                    <i class="fa fa-file-text-o"></i>&nbsp; Planilla Proceso Externo
+                    &mdash; N&deg; <span id="verPlanillaId"></span>
+                </h4>
+            </div>
+            <div class="modal-body" style="padding:0; height:520px;">
+                <iframe id="ifrVerPlanilla" src="about:blank"
+                        style="width:100%; height:520px; border:none;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
+                    <i class="fa fa-times"></i> Cerrar
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="imprimirPlanillaVista()">
+                    <i class="fa fa-print"></i> Imprimir planilla
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal estandar de la etiqueta del lote: el mismo que usan las otras 10
+     pantallas (lo abre verEtiquetaEtapaConPermiso() en general.js). --}}
+@include('generales.modaletiquetaetapa')
+{{-- Lo lee ese mismo modal al cerrarse para restaurar un modal padre. --}}
+<input type="hidden" name="venmodant" id="venmodant" value="">
 
 {{-- Impresion directa, igual que en la pantalla principal. Ver la nota del
      iframe en index.blade.php sobre por que no se oculta con display:none. --}}
