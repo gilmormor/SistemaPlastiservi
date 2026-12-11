@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Un lote fabricado para una nota de venta se entrega a otro cliente o a otra
@@ -70,8 +71,37 @@ class ProdReasignacion extends Model
      * Un lote puede repartirse entre VARIAS notas de venta: de 600 unidades, 400
      * a una y 200 a otra. Por eso devuelve una coleccion y no una sola fila.
      */
+
+    /* --------------------------------------------------------------------
+       UNA SOLA GUARDA PARA TODO EL MODELO
+
+       Este modelo es del Modulo Produccion. Cuando la rama se combine con
+       produccion los dos archivos de modelo SI viajan en el merge -son
+       nuevos-, asi que class_exists() pasara a ser true alla; lo unico que
+       puede faltar son LAS TABLAS, si el codigo sube antes de correr las
+       migraciones. Las vistas de solicitud de despacho y el reporte de stock
+       llaman a estos metodos sin guarda propia: poniendola aqui, una sola
+       vez, esas pantallas siguen funcionando con el comportamiento de
+       siempre en vez de caerse con "Base table or view not found".
+
+       hasTable() consulta el catalogo, asi que la respuesta se guarda: estos
+       metodos se llaman miles de veces en una sola pantalla. */
+    protected static $aux_tablasOk = null;
+
+    protected static function tablasListas()
+    {
+        if (self::$aux_tablasOk === null) {
+            self::$aux_tablasOk = Schema::hasTable('stockreserva')
+                               && Schema::hasTable('prodreasignacion');
+        }
+        return self::$aux_tablasOk;
+    }
+
     public static function vigentesDeLote($opdetregprod_id)
     {
+        /* Eloquent\Collection, no Support\Collection: es lo que devuelve el
+           camino normal y asi quien lo reciba no nota la diferencia. */
+        if (!self::tablasListas()) { return new \Illuminate\Database\Eloquent\Collection(); }
         return self::vigentes()
             ->where('opdetregprod_id', (int) $opdetregprod_id)
             ->orderBy('id', 'desc')
@@ -86,6 +116,7 @@ class ProdReasignacion extends Model
      */
     public static function cantReasignadaDeLote($opdetregprod_id)
     {
+        if (!self::tablasListas()) { return 0; }
         return (float) self::vigentes()
             ->where('opdetregprod_id', (int) $opdetregprod_id)
             ->sum('cant');
@@ -106,6 +137,7 @@ class ProdReasignacion extends Model
      */
     public static function pendienteDeRetirarDeLote($opdetregprod_id)
     {
+        if (!self::tablasListas()) { return 0; }
         $aux_filas = DB::select("
             SELECT SUM(r.cant) AS entregado,
                    IFNULL((SELECT SUM(dsop.cant)
@@ -135,6 +167,7 @@ class ProdReasignacion extends Model
     /** De lo entregado de este lote, cuanto se llevo ya el destinatario. */
     public static function yaRetiradoDeLote($opdetregprod_id)
     {
+        if (!self::tablasListas()) { return 0; }
         return round(
             self::cantReasignadaDeLote($opdetregprod_id)
             - self::pendienteDeRetirarDeLote($opdetregprod_id), 2
@@ -151,6 +184,7 @@ class ProdReasignacion extends Model
      */
     public static function cantQuitadaPorLote($notaventadetalle_id)
     {
+        if (!self::tablasListas()) { return []; }
         $aux_res = [];
         $aux_filas = self::vigentes()
             ->where('nvdet_origen_id', (int) $notaventadetalle_id)
@@ -172,6 +206,7 @@ class ProdReasignacion extends Model
      */
     public static function quitadasANvdet($notaventadetalle_id)
     {
+        if (!self::tablasListas()) { return collect(); }
         return DB::table('prodreasignacion as r')
             ->leftJoin('notaventadetalle as nvd', 'nvd.id', '=', 'r.nvdet_destino_id')
             ->leftJoin('cliente as cd', 'cd.id', '=', 'r.cliente_destino_id')
@@ -199,6 +234,8 @@ class ProdReasignacion extends Model
      */
     public static function recibidasPorNvdet($notaventadetalle_id)
     {
+        /* tambien pluck()->toArray() */
+        if (!self::tablasListas()) { return []; }
         return self::vigentes()
             ->where('nvdet_destino_id', (int) $notaventadetalle_id)
             ->pluck('opdetregprod_id')
@@ -214,6 +251,7 @@ class ProdReasignacion extends Model
      */
     public static function quitadasIdsDeNvdet($notaventadetalle_id)
     {
+        if (!self::tablasListas()) { return []; }
         return self::vigentes()
             ->where('nvdet_origen_id', (int) $notaventadetalle_id)
             ->pluck('opdetregprod_id')
@@ -229,6 +267,7 @@ class ProdReasignacion extends Model
      */
     public static function cantReasignadaEnBodegaProducto($invbodegaproducto_id, $aux_excluirNvdet = null)
     {
+        if (!self::tablasListas()) { return 0; }
         /* Pesa lo ENTREGADO menos lo que el circuito de despacho ya tomo. El
            estado se deriva y no se guarda, a proposito: la solicitud de despacho
            va y vuelve -se devuelve a edicion, se anula, se modifica- y un estado
@@ -293,6 +332,7 @@ class ProdReasignacion extends Model
      */
     public static function lotesRecibidosEnBodega($notaventadetalle_id, $invbodegaproducto_id, $aux_excluirDsd = null)
     {
+        if (!self::tablasListas()) { return []; }
         /* Igual que en dispGlobalDeLotePorNvdet: al editar una solicitud, lo que
            ella misma tiene tomado no cuenta como despachado. Se arma como trozo
            de texto porque la consulta es SQL plano; sin parametro queda vacio y
@@ -377,6 +417,7 @@ class ProdReasignacion extends Model
      */
     public static function cerrarSiDespachada($opdetregprod_id, $notaventadetalle_id)
     {
+        if (!self::tablasListas()) { return; }
         if (!$opdetregprod_id or !$notaventadetalle_id) {
             return;
         }
@@ -419,6 +460,10 @@ class ProdReasignacion extends Model
      */
     public static function ibpsConReasignacionVigente()
     {
+        /* pluck()->toArray(): el neutro tiene que ser un array, no una coleccion.
+           Con collect() aqui, ReportInvStockController::ibpsConFiltroBodega(array ...)
+           reventaba con TypeError. Lo cazo el simulacro de "tablas ausentes". */
+        if (!self::tablasListas()) { return []; }
         return DB::table('prodreasignacion as r')
             ->join('invmovdet_opdetregprod as l', 'l.opdetregprod_id', '=', 'r.opdetregprod_id')
             ->join('invmovdet as d', 'd.id', '=', 'l.invmovdet_id')
@@ -443,6 +488,8 @@ class ProdReasignacion extends Model
      */
     public static function dispGlobalDeLotePorNvdet($opdetregprod_id, $notaventadetalle_id, $aux_excluirDsd = null)
     {
+        /* null = "este lote no vino por reasignacion, manda su propio calculo" */
+        if (!self::tablasListas()) { return null; }
         $aux_entregado = (float) self::vigentes()
             ->where('opdetregprod_id', (int) $opdetregprod_id)
             ->where('nvdet_destino_id', (int) $notaventadetalle_id)

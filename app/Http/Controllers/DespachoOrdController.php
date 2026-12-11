@@ -711,9 +711,146 @@ class DespachoOrdController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
+    /* Que rastro dejo ya un item de la orden de despacho. Vacio: se puede quitar.
+
+       Gemela de DespachoSolController@rastroDeDespachoSolDet(); si se toca una, revisar la
+       otra. Aqui el rastro pesa mas, porque de despachoorddet cuelgan documentos tributarios.
+       Medido en esta base: las 13 filas de despachoorddet_invbodegaproducto que cuelgan de un
+       detalle borrado tienen TODAS movimiento de inventario, y hay 3 ordenes de despacho sin
+       un solo item vivo. */
+    protected static $aux_colBorrado = []; // cache de que tabla hija tiene deleted_at
+
+    private function rastroDeDespachoOrdDet($aux_dod)
+    {
+        $aux_rastro = [];
+
+        // El material ya se movio: estos invmovdet son el documento del movimiento
+        $aux_idsBp = DB::table('despachoorddet_invbodegaproducto')
+                        ->where('despachoorddet_id', $aux_dod->id)->pluck('id');
+        if (count($aux_idsBp) and DB::table('invmovdet_bodorddesp')
+                ->whereIn('despachoorddet_invbodegaproducto_id', $aux_idsBp)->exists()) {
+            // Mismo criterio que en la solicitud: el saldo dice si el material sigue afuera
+            $aux_neto = DB::table('invmovdet_bodorddesp as b')
+                        ->join('invmovdet as imd', 'imd.id', '=', 'b.invmovdet_id')
+                        ->whereIn('b.despachoorddet_invbodegaproducto_id', $aux_idsBp)
+                        ->whereNull('imd.deleted_at')->sum('imd.cant');
+            $aux_rastro[] = abs((float) $aux_neto) > 0.001
+                ? 'tiene material tomado'
+                : 'ya movio inventario (el material ya fue devuelto)';
+        }
+
+        // Documentos emitidos: guia, factura, DTE. Esto no se puede dejar sin su item
+        foreach ([
+            'guiadespdet'           => 'ya tiene Guia de Despacho',
+            'facturadet'            => 'ya tiene Factura',
+            'dtedet_despachoorddet' => 'ya tiene DTE emitido',
+            'despachoordrecdet'     => 'ya tiene Recepcion de Despacho',
+        ] as $aux_tabla => $aux_texto) {
+            /* El hasColumn se pregunta UNA vez por tabla y no por item: son consultas a
+               information_schema y este metodo corre por cada item que viene en cero. */
+            if (!isset(self::$aux_colBorrado[$aux_tabla])) {
+                self::$aux_colBorrado[$aux_tabla] =
+                    \Illuminate\Support\Facades\Schema::hasColumn($aux_tabla, 'deleted_at');
+            }
+            $aux_q = DB::table($aux_tabla)->where('despachoorddet_id', $aux_dod->id);
+            if (self::$aux_colBorrado[$aux_tabla]) {
+                $aux_q->whereNull('deleted_at');
+            }
+            if ($aux_q->exists()) {
+                $aux_rastro[] = $aux_texto;
+            }
+        }
+
+        // Modulo Produccion: esta tabla no existe en la rama de produccion
+        if (\Illuminate\Support\Facades\Schema::hasTable('despachoorddet_opdetregprod')
+            and DB::table('despachoorddet_opdetregprod')
+                    ->where('despachoorddet_id', $aux_dod->id)->exists()) {
+            $aux_rastro[] = 'tiene lotes de produccion asignados';
+        }
+
+        return $aux_rastro;
+    }
+
+    /* Rechaza el guardado ANTES de tocar nada si alguno de los items que vienen en cero
+       -y que por tanto se borrarian- ya dejo rastro. Va antes del bucle porque actualizar()
+       no abre transaccion: cortar a mitad dejaria guardados los items ya procesados. */
+    private function validarItemsQueSeQuitanOrd(Request $request, $id)
+    {
+        $aux_ids   = $request->NVdet_id;      // en actualizar() esto trae despachoorddet_id
+        $aux_cants = $request->cantord;
+        if (!is_array($aux_ids) or !is_array($aux_cants)) {
+            return null;
+        }
+        foreach ($aux_ids as $aux_k => $aux_idDet) {
+            if (!isset($aux_cants[$aux_k]) or floatval($aux_cants[$aux_k]) != 0) {
+                continue;
+            }
+            $aux_det = DespachoOrdDet::find($aux_idDet);
+            if (!$aux_det) {
+                continue;
+            }
+            $aux_rastro = $this->rastroDeDespachoOrdDet($aux_det);
+            if (count($aux_rastro)) {
+                $aux_prodR = optional(optional($aux_det->notaventadetalle)->producto)->glosa;
+                return 'No se guardaron los cambios. El item "' . $aux_prodR . '" no se puede'
+                    . ' quitar de la Orden de Despacho N° ' . $id . ' porque '
+                    . implode(' y ', $aux_rastro) . '.' . "\n\n"
+                    . (in_array('tiene material tomado', $aux_rastro)
+                        ? 'Para avanzar con esta Nota de Venta: libere primero el material de'
+                          . ' este item, luego anule la Orden de Despacho y genere una nueva'
+                          . ' con las cantidades que correspondan.'
+                        : 'Para avanzar con esta Nota de Venta anule la Orden de Despacho y'
+                          . ' genere una nueva con las cantidades que correspondan.');
+            }
+        }
+
+        /* Segundo caso: el item conserva su cantidad pero se deja en CERO una bodega
+           concreta. Ese camino -a diferencia del de arriba- no tiene ni la comprobacion de
+           hijos, y borra la fila de despachoorddet_invbodegaproducto dejando el movimiento
+           de inventario sin nada que lo explique.
+           Solo corta cuando hay movimiento: quitar una bodega del reparto antes de mover el
+           material sigue funcionando igual que siempre. */
+        $aux_bps   = $request->invbodegaproducto_id;
+        $aux_bpDet = $request->invbodegaproductoNVdet_id;
+        $aux_invc  = $request->invcant;
+        if (is_array($aux_bps) and is_array($aux_bpDet) and is_array($aux_invc)) {
+            foreach ($aux_bps as $aux_k => $aux_bpId) {
+                if (!isset($aux_invc[$aux_k]) or floatval($aux_invc[$aux_k]) > 0
+                    or !isset($aux_bpDet[$aux_k])) {
+                    continue;
+                }
+                $aux_filaBp = DB::table('despachoorddet_invbodegaproducto')
+                                ->where('despachoorddet_id', $aux_bpDet[$aux_k])
+                                ->where('invbodegaproducto_id', $aux_bpId)->pluck('id');
+                if (!count($aux_filaBp)) {
+                    continue;
+                }
+                if (DB::table('invmovdet_bodorddesp')
+                        ->whereIn('despachoorddet_invbodegaproducto_id', $aux_filaBp)->exists()) {
+                    $aux_bod = optional(DB::table('invbodegaproducto as ibp')
+                                ->join('invbodega as b', 'b.id', '=', 'ibp.invbodega_id')
+                                ->where('ibp.id', $aux_bpId)->first(['b.nomabre']))->nomabre;
+                    return 'No se guardaron los cambios. No se puede dejar en cero la bodega "'
+                        . $aux_bod . '" de la Orden de Despacho N° ' . $id . ' porque ese item'
+                        . ' ya movio inventario desde esa bodega.' . "\n\n"
+                        . 'Libere primero el material de esa bodega; despues podra repartir la'
+                        . ' cantidad en las bodegas que corresponda.';
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function actualizar(ValidarDespachoOrd $request, $id)
     {
         can('guardar-orden-despacho');
+        // Un item que ya dejo rastro no se puede quitar: se comprueba antes de escribir nada
+        if ($aux_errQuitar = $this->validarItemsQueSeQuitanOrd($request, $id)) {
+            return redirect('despachoord')->with([
+                'mensaje' => $aux_errQuitar, 'tipo_alert' => 'alert-error'
+            ]);
+        }
         $notaventacerrada = NotaVentaCerrada::where('notaventa_id',$request->notaventa_id)->get();
         //dd($request);
         if(count($notaventacerrada) == 0){
@@ -771,6 +908,18 @@ class DespachoOrdController extends Controller
                                 $despachoorddet->cantdesp = $request->cantord[$i];
                                 if($despachoorddet->save()){
                                     if($request->cantord[$i]==0){
+                                        /* Red de seguridad: validarItemsQueSeQuitanOrd() ya lo rechazo
+                                           arriba. Un item que ya dejo rastro no se borra; aqui no se puede
+                                           revertir nada porque actualizar() no abre transaccion. */
+                                        $aux_rastroOrd = $this->rastroDeDespachoOrdDet($despachoorddet);
+                                        if (count($aux_rastroOrd)) {
+                                            return redirect('despachoord')->with([
+                                                'mensaje' => 'No se guardaron los cambios. El item "'
+                                                    . optional(optional($despachoorddet->notaventadetalle)->producto)->glosa
+                                                    . '" no se puede quitar porque ' . implode(' y ', $aux_rastroOrd) . '.',
+                                                'tipo_alert' => 'alert-error'
+                                            ]);
+                                        }
                                         $despachoorddet->usuariodel_id = auth()->id();
                                         $despachoorddet->save();
                                         //PARA PROCESAR SOLO PRODUCTOS QUE MANEJAN INVENTARIO Y QUE MUEVEN LOS ARCHIVOS DE BODEGA
@@ -784,7 +933,10 @@ class DespachoOrdController extends Controller
                                             if(!$tieneHijos){
                                                 DB::table('despachoorddet_invbodegaproducto')->where('despachoorddet_id', $despachoorddet->id)->delete();
                                             }
-                                        }                                        
+                                        }
+                                        /* Llegar aqui significa que rastroDeDespachoOrdDet()
+                                           no encontro nada: el item se borra completo, el
+                                           nieto primero y el padre despues. */
                                         $despachoorddet->delete();
                                     }else{
                                         $cont_bodegas = count($request->invcant);

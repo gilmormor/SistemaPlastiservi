@@ -686,7 +686,54 @@ function clickstaex(id){
     if(estaSeleccionado){
         $("#staex" + id).val('1');
     }
+    /* Al DESMARCAR el check la cantidad vuelve a salir del stock, asi que lo
+       ya tecleado tiene que respetar el tope. Al marcarlo no se toca nada: la
+       solicitud no usa stock y puede pedir lo que sea. */
+    if(!estaSeleccionado){
+        /* Se busca el input de SU MISMA FILA, no por data-ibp: un producto puede
+           venir en dos items de la misma nota de venta y entonces el id de
+           invbodegaproducto se repite (medido: 326 notas de venta asi). Con el
+           selector por atributo se escribia en los dos inputs y se pisaba la
+           cantidad ya tecleada del item vecino. */
+        $("#aux_staex" + id).closest("tr").find(".invcant[data-max-stock]").each(function(){
+            aplicarTopeStockSD($(this));
+        });
+    }
 }
+
+/* Tope de lo que se puede pedir contra stock en la Solicitud de Despacho.
+   Solo actua sobre los inputs que traen data-max-stock (la pantalla de crear);
+   el resto de las pantallas que comparten este archivo no se ven afectadas.
+   El tope es el disponible para ESTE item de la nota de venta, no el stock
+   bruto de la bodega: lo reservado o ya fabricado para otro item esta en la
+   bodega pero no se puede tomar. Con el check "no usar Stock" marcado no se
+   aplica, porque entonces la solicitud no mueve inventario. */
+function aplicarTopeStockSD($input){
+	if(!$input || !$input.length){ return; }
+	var aux_max = parseFloat($input.attr("data-max-stock"));
+	if(isNaN(aux_max)){ return; }
+	var aux_ibp = $input.attr("data-ibp");
+	/* El hidden staex se busca dentro de la misma fila: su id se repite cuando el
+	   producto aparece en dos items de la nota de venta, y por id se tomaria el de
+	   la primera fila. */
+	var $staex  = $input.closest("tr").find("input[id^='staex']").first();
+	if(!$staex.length){ $staex = $("#staex" + aux_ibp); }
+	if($staex.val() == "1"){ return; } // sin stock de por medio: libre
+	var aux_val = parseFloat($input.val()) || 0;
+	if(aux_val > aux_max){
+		$input.val(aux_max > 0 ? aux_max : "");
+		// Recalcular los totales de la fila con el valor ya acotado
+		var aux_nfila = $input.attr("data-nfila");
+		if(typeof sumbod === "function"){
+			sumbod(aux_nfila, aux_nfila + "-" + aux_ibp, "SD");
+		}
+	}
+}
+
+// Se aplica mientras se teclea, despues del sumbod del propio onkeyup
+$(document).on("keyup input change", ".invcant[data-max-stock]", function(){
+	aplicarTopeStockSD($(this));
+});
 
 $(".editarcampoNum").click(function()
 {

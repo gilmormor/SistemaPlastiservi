@@ -174,7 +174,11 @@
                                     // aprobada la solicitud) o ya este en Picking (solicitud aprobada). Si no
                                     // hay ningun lote/picking vinculado todavia, no se muestra ninguna bodega.
                                     // Mismo criterio que en form.blade.php (crearord).
-                                    if ($detalle->notaventadetalle->requiere_fabricacion == 1) {
+                                    /* La columna requiere_fabricacion tampoco existe en produccion, asi
+                                       que hoy este bloque no se ejecutaria alla; se pide la tabla de todas
+                                       formas para no depender de ese detalle. */
+                                    if ($detalle->notaventadetalle->requiere_fabricacion == 1
+                                        and \Illuminate\Support\Facades\Schema::hasTable('despachosoldet_opdetregprod')) {
                                         // Se restringe a los lotes asignados A ESTE item: agrupar solo por bodega
                                         // (sin filtrar por lote) hacia aparecer bodegas que tienen stock de OTROS
                                         // lotes del mismo producto ajenos a este despacho.
@@ -272,17 +276,31 @@
                                        Hay que mostrarlo: sin esto la etiqueta del lote aparecia junto
                                        al total de la bodega y parecia que todo venia de ese lote,
                                        cuando puede ser solo una parte. */
-                                    $aux_sinLoteEdit = (float) DB::table('despachosoldet_opdetregprod')
-                                        ->where('despachosoldet_id', $detalle->despachosoldet_id)
-                                        ->whereNull('opdetregprod_id')
-                                        ->sum('cant');
+                                    /* Estas dos consultas corren para CADA item, sin depender de
+                                       requiere_fabricacion, y despachosoldet_opdetregprod es una tabla del
+                                       Modulo Produccion que NO existe en la rama de produccion: al combinar
+                                       las ramas, si el codigo sube antes de correr las migraciones, editar una
+                                       orden de despacho se cae con "Base table or view not found". Medido con
+                                       el simulacro de tablas ausentes: 22 consultas en 10 ordenes.
+                                       Sin la tabla no hay lotes asignados ni validacion CC que hacer, que es
+                                       exactamente como se comporta produccion hoy. */
+                                    $aux_modProdTablas = \Illuminate\Support\Facades\Schema::hasTable('despachosoldet_opdetregprod');
 
-                                    $lotesAsigDetEdit = DB::select(
-                                        'SELECT dop.opdetregprod_id, dop.cant FROM despachosoldet_opdetregprod dop'
-                                        . ' WHERE dop.despachosoldet_id = ?'
-                                        . ' AND dop.opdetregprod_id IS NOT NULL',   // sin lote no hay cadena CC que validar
-                                        [$detalle->despachosoldet_id]
-                                    );
+                                    $aux_sinLoteEdit  = 0;
+                                    $lotesAsigDetEdit = [];
+                                    if ($aux_modProdTablas) {
+                                        $aux_sinLoteEdit = (float) DB::table('despachosoldet_opdetregprod')
+                                            ->where('despachosoldet_id', $detalle->despachosoldet_id)
+                                            ->whereNull('opdetregprod_id')
+                                            ->sum('cant');
+
+                                        $lotesAsigDetEdit = DB::select(
+                                            'SELECT dop.opdetregprod_id, dop.cant FROM despachosoldet_opdetregprod dop'
+                                            . ' WHERE dop.despachosoldet_id = ?'
+                                            . ' AND dop.opdetregprod_id IS NOT NULL',   // sin lote no hay cadena CC que validar
+                                            [$detalle->despachosoldet_id]
+                                        );
+                                    }
                                     $ccLotesBloqueadosDetEdit  = [];
                                     $totalCantBloqueadaDetEdit = 0;
                                     foreach ($lotesAsigDetEdit as $la) {
@@ -379,6 +397,15 @@
                                                             $request["tipo"] = 2;
                                                             $existencia = InvBodegaProducto::existencia($request);
                                                             $aux_cant = 0;
+                                                            /* Lo que ESTA orden ya tiene asignado en esta bodega. Se calcula
+                                                               aqui arriba porque lo necesitan dos cosas: el techo de stock y
+                                                               la decision de dibujar o no la fila de Picking. */
+                                                            $aux_asignadoFila = 0;
+                                                            foreach ($detalle->despachoorddet_invbodegaproductos as $aux_odBPf) {
+                                                                if ($aux_odBPf->invbodegaproducto_id == $invbodegaproducto->id) {
+                                                                    $aux_asignadoFila = (float) $aux_odBPf->cant * -1;
+                                                                }
+                                                            }
                                                             //$existencia = $invbodegaproductoobj->consexistencia($request);
                                                             $aux_stock = $invbodegaproducto->invbodega->nomabre == "SolDe" ? $aux_cantBodSD  : $existencia["stock"]["cant"];
                                                             $aux_valueStock = ""; 
@@ -391,6 +418,41 @@
                                                                     $aux_stock = 0;
                                                                 }else{
                                                                     $aux_stock = $existencia["stock"]["cant"];
+
+                                                                    /* existencia() es el stock BRUTO y no sabe de duenos: ahi puede
+                                                                       haber material reservado, reasignado o fabricado para OTRO
+                                                                       item. Esta fila es la que ofrece tomar de bodega lo que no
+                                                                       esta apartado en picking, asi que se acota a lo que ESTE item
+                                                                       puede tomar (mismo criterio que la pantalla de crear).
+
+                                                                       Al EDITAR se suma lo que ESTA orden ya tiene asignado en esta
+                                                                       bodega: ese material esta fuera por su culpa y vuelve si se
+                                                                       baja la cantidad. Y el resultado nunca queda por debajo de lo
+                                                                       suyo, porque mas abajo el input solo se precarga
+                                                                       "@if ($aux_stock > 0 ...)": con un cero se perderia al guardar
+                                                                       la cantidad que la orden ya tenia.
+
+                                                                       La bandera se calcula una sola vez por pantalla; sin el Modulo
+                                                                       Produccion esta pantalla se comporta igual que siempre. */
+                                                                    $aux_tomadoEstaOrd = $aux_asignadoFila;
+                                                                    if (!isset($aux_srActivoEd)) {
+                                                                        /* && y no "and": en una asignacion "and" tiene menor
+                                                                           precedencia que "=" y solo se guardaria el primer termino. */
+                                                                        $aux_srActivoEd = class_exists('\App\Models\StockReserva')
+                                                                            && \Illuminate\Support\Facades\Schema::hasTable('stockreserva')
+                                                                            && \Illuminate\Support\Facades\Schema::hasTable('prodreasignacion');
+                                                                    }
+                                                                    if ($aux_srActivoEd and !empty($detalle->notaventadetalle_id)) {
+                                                                        $aux_dispItemEd = \App\Models\StockReserva::disponibleParaNvdet(
+                                                                            $invbodegaproducto->id, $detalle->notaventadetalle_id
+                                                                        ) + $aux_tomadoEstaOrd;
+                                                                        if ($aux_dispItemEd < $aux_stock) {
+                                                                            $aux_stock = $aux_dispItemEd;
+                                                                        }
+                                                                    }
+                                                                    if ($aux_stock < $aux_tomadoEstaOrd) {
+                                                                        $aux_stock = $aux_tomadoEstaOrd;
+                                                                    }
                                                                 }
                                                             }
                                                             if ($invbodegaproducto->invbodega->sucursal_id == 1) {
@@ -419,7 +481,13 @@
                                                             $aux_stockvalorig_e = ($aux_cc_bloq_cant_e > 0) ? $aux_maxDesp_e : $aux_stock;
                                                             $aux_cc_max_attr_e  = $aux_cc_bloq_cant_e > 0 ? 'data-cc-max="' . $aux_maxDesp_e . '"' : '';
                                                         ?>
-                                                        @if (in_array($invbodegaproducto->invbodega_id,$array_bodegasmodulo) AND ($invbodegaproducto->invbodega->activo == 1)) <!--SOLO MUESTRA LAS BODEGAS TIPO 1, LAS TIPO 2 NO LAS MUESTRA YA QYE SON DE DESPACHO -->
+                                                        {{-- La bodega de Picking (invbodega.tipo = 1, la que se ve como "SolDe")
+                                                             solo se dibuja si tiene algo para ESTE item. Al EDITAR, "algo" es
+                                                             stock en picking O una cantidad ya asignada por esta orden: una fila
+                                                             con cantidad asignada y stock 0 NO se puede ocultar, porque el input
+                                                             dejaria de enviarse y esa cantidad se perderia al guardar.
+                                                             Las bodegas normales (tipo 2) se muestran igual que siempre. --}}
+                                                        @if (in_array($invbodegaproducto->invbodega_id,$array_bodegasmodulo) AND ($invbodegaproducto->invbodega->activo == 1) AND ($invbodegaproducto->invbodega->tipo != 1 or $aux_asignadoFila > 0 or (array_key_exists($invbodegaproducto->id . "-" . $detalle->id, $arrayBodegasPicking) and $arrayBodegasPicking[$invbodegaproducto->id . "-" . $detalle->id]["stock"] > 0))) <!--SOLO MUESTRA LAS BODEGAS TIPO 1, LAS TIPO 2 NO LAS MUESTRA YA QYE SON DE DESPACHO -->
                                                             <tr name="fbod{{$invbodegaproducto->id}}" id="fbod{{$invbodegaproducto->id}}">
                                                                 <td name="invbodegaproducto_idTD{{$invbodegaproducto->id}}" id="invbodegaproducto_idTD{{$invbodegaproducto->id}}" style="text-align:left;display:none;">
                                                                     <input type="text" name="invbodegaproducto_producto_id[]" id="invbodegaproducto_producto_id{{$invbodegaproducto->id}}" class="form-control" value="{{$detalle->notaventadetalle->producto_id}}" style="display:none;"/>
@@ -438,7 +506,13 @@
                                                                     </div>
                                                                 </td>
                                                                 <td class="width90" name="cantorddespFInput{{$invbodegaproducto->id}}" id="cantorddespFInput{{$invbodegaproducto->id}}" style="text-align:right;padding-top: 4px;padding-bottom: 4px;">
-                                                                    @if ($aux_stock > 0 or $stadespsinstock == 1)
+                                                                    {{-- Tambien cuando esta orden YA TIENE una cantidad asignada en
+                                                                         esta bodega ($aux_asignadoFila), aunque el stock figure en 0.
+                                                                         Pasa en la bodega de Picking de una orden ya despachada: el
+                                                                         picking esta consumido, $aux_stock vale 0 y la cantidad no se
+                                                                         dibujaba, de modo que al abrir a editar y guardar se perdia lo
+                                                                         que la orden tenia. El input es el unico que la envia. --}}
+                                                                    @if ($aux_stock > 0 or $stadespsinstock == 1 or $aux_asignadoFila > 0)
                                                                         @foreach($detalle->despachoorddet_invbodegaproductos as $despachoorddet_invbodegaproducto)
                                                                             @if ($despachoorddet_invbodegaproducto->invbodegaproducto_id == $invbodegaproducto->id)
                                                                                 <?php 

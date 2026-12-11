@@ -89,6 +89,38 @@ class ReportInvStockController extends Controller
         return "invbodegaproducto_id";
     }
 
+    /**
+     * De una lista de bodegas-producto, cuales pasan los filtros del reporte.
+     *
+     * Los pasos 3 y 4 de comprometido() leen reservas y reasignaciones de toda la
+     * base; esto las acota a lo que el reporte esta mostrando, con las MISMAS
+     * condiciones de los pasos 1 y 2. Se consulta solo por los ids que vienen (son
+     * pocos: una reserva o una reasignacion por bodega-producto), no por las 40.000
+     * filas de invbodegaproducto.
+     *
+     * Devuelve un mapa id => true para poder preguntar con isset().
+     */
+    private function ibpsConFiltroBodega(array $aux_ids, $aux_condSuc, $aux_condTipo, $aux_condBodIbp)
+    {
+        if (!count($aux_ids)) {
+            return [];
+        }
+        /* intval en cada id: entran en el SQL como lista, no como parametro. */
+        $aux_lista = implode(',', array_map('intval', $aux_ids));
+        $sql = "SELECT ibp.id
+                FROM invbodegaproducto ibp
+                INNER JOIN invbodega ib ON ib.id = ibp.invbodega_id AND ISNULL(ib.deleted_at)
+                WHERE ibp.id IN ($aux_lista)
+                  AND ISNULL(ibp.deleted_at)
+                  AND $aux_condSuc AND $aux_condTipo AND $aux_condBodIbp;";
+
+        $aux_ok = [];
+        foreach (\DB::select($sql) as $f) {
+            $aux_ok[(int) $f->id] = true;
+        }
+        return $aux_ok;
+    }
+
     private function comprometido(Request $request)
     {
         $aux_annomes = \App\Models\CategoriaGrupoValMes::annomes($request->mesanno);
@@ -118,11 +150,17 @@ class ReportInvStockController extends Controller
         }
 
         $aux_condBod = "true";
+        /* La misma condicion con el alias de invbodegaproducto: los pasos 1 y 2
+           filtran sobre invmovdet (imd), pero los pasos 3 y 4 no pasan por los
+           movimientos -la reserva y la reasignacion cuelgan de la bodega-producto-
+           asi que necesitan la condicion escrita sobre ibp. */
+        $aux_condBodIbp = "true";
         if (isset($request->invbodega_id) and !empty($request->invbodega_id)) {
             $aux_bod = is_array($request->invbodega_id)
                 ? implode(',', $request->invbodega_id)
                 : $request->invbodega_id;
-            $aux_condBod = " imd.invbodega_id in ($aux_bod) ";
+            $aux_condBod    = " imd.invbodega_id in ($aux_bod) ";
+            $aux_condBodIbp = " ibp.invbodega_id in ($aux_bod) ";
         }
 
         /* Los invmovdet con dueno, reutilizados en los dos pasos. */
@@ -143,10 +181,14 @@ class ReportInvStockController extends Controller
                  WHERE $aux_condSuc AND $aux_condTipo AND $aux_condBod
                  GROUP BY imd.invbodegaproducto_id, imd.producto_id;";
 
+        /* Aqui habia un "if (!count($aux_filas)) return [];" que se saltaba los
+           pasos 3 y 4: una bodega-producto con reservas a mano -o con una
+           reasignacion- pero SIN produccion con dueno mostraba 0 comprometido,
+           justo el caso que el paso 3 dice cubrir. Medido: producto 737, bodega 3
+           (sucursal 2), 14.000 reservados que no aparecian al filtrar por esa
+           sucursal, porque las unicas entradas con dueno de la base estan en la
+           sucursal 1. El paso 2 si necesita la lista llena; va condicionado. */
         $aux_filas = \DB::select($sql1);
-        if (!count($aux_filas)) {
-            return [];
-        }
 
         $aux_res  = [];
         $aux_ibps = [];
@@ -160,29 +202,36 @@ class ReportInvStockController extends Controller
         }
 
         // ---- Paso 2: las salidas que el paso 1 no ve ----
-        $aux_lista = implode(',', $aux_ibps);
-        $sql2 = "SELECT imd.invbodegaproducto_id AS ibp,
-                        SUM(imd.cant) AS cant, SUM(imd.cantkg) AS cantkg
-                 FROM invmovdet imd
-                 INNER JOIN invmovdet_bodsoldesp b ON b.invmovdet_id = imd.id
-                 INNER JOIN despachosoldet_invbodegaproducto z
-                         ON z.id = b.despachosoldet_invbodegaproducto_id AND ISNULL(z.deleted_at)
-                 INNER JOIN despachosoldet dsd ON dsd.id = z.despachosoldet_id AND ISNULL(dsd.deleted_at)
-                 INNER JOIN despachosol ds    ON ds.id  = dsd.despachosol_id  AND ISNULL(ds.deleted_at)
-                 INNER JOIN invmov im ON im.id = imd.invmov_id
-                      AND ISNULL(im.deleted_at) AND ISNULL(im.staanul)
-                      AND im.annomes <= $aux_annomes
-                 INNER JOIN invbodega ib ON ib.id = imd.invbodega_id AND ISNULL(ib.deleted_at)
-                 WHERE ISNULL(imd.deleted_at)
-                   AND imd.invbodegaproducto_id IN ($aux_lista)
-                   AND $aux_condSuc AND $aux_condTipo AND $aux_condBod
-                   AND imd.id NOT IN ($aux_conDueno)
-                 GROUP BY imd.invbodegaproducto_id;";
+        /* El paso 2 corre SOLO si el paso 1 trajo bodegas: su consulta arma un
+           IN ($aux_lista) y con la lista vacia MySQL da error de sintaxis, lo que
+           tumbaria la grilla, los totales y el PDF a la vez -los tres llaman a
+           agregarComprometido()-. Sin claves no hay nada que corregir aqui, asi
+           que se pasa directo a los pasos 3 y 4. */
+        if (count($aux_ibps)) {
+            $aux_lista = implode(',', $aux_ibps);
+            $sql2 = "SELECT imd.invbodegaproducto_id AS ibp,
+                            SUM(imd.cant) AS cant, SUM(imd.cantkg) AS cantkg
+                     FROM invmovdet imd
+                     INNER JOIN invmovdet_bodsoldesp b ON b.invmovdet_id = imd.id
+                     INNER JOIN despachosoldet_invbodegaproducto z
+                             ON z.id = b.despachosoldet_invbodegaproducto_id AND ISNULL(z.deleted_at)
+                     INNER JOIN despachosoldet dsd ON dsd.id = z.despachosoldet_id AND ISNULL(dsd.deleted_at)
+                     INNER JOIN despachosol ds    ON ds.id  = dsd.despachosol_id  AND ISNULL(ds.deleted_at)
+                     INNER JOIN invmov im ON im.id = imd.invmov_id
+                          AND ISNULL(im.deleted_at) AND ISNULL(im.staanul)
+                          AND im.annomes <= $aux_annomes
+                     INNER JOIN invbodega ib ON ib.id = imd.invbodega_id AND ISNULL(ib.deleted_at)
+                     WHERE ISNULL(imd.deleted_at)
+                       AND imd.invbodegaproducto_id IN ($aux_lista)
+                       AND $aux_condSuc AND $aux_condTipo AND $aux_condBod
+                       AND imd.id NOT IN ($aux_conDueno)
+                     GROUP BY imd.invbodegaproducto_id;";
 
-        foreach (\DB::select($sql2) as $f) {
-            if (isset($aux_res[$f->ibp])) {
-                $aux_res[$f->ibp]['cant']   += (float) $f->cant;
-                $aux_res[$f->ibp]['cantkg'] += (float) $f->cantkg;
+            foreach (\DB::select($sql2) as $f) {
+                if (isset($aux_res[$f->ibp])) {
+                    $aux_res[$f->ibp]['cant']   += (float) $f->cant;
+                    $aux_res[$f->ibp]['cantkg'] += (float) $f->cantkg;
+                }
             }
         }
 
@@ -216,7 +265,18 @@ class ReportInvStockController extends Controller
            el modelo para que la pantalla de reservas y este reporte no puedan
            quedar en desacuerdo. */
         $aux_reservas = \App\Models\StockReserva::reservadoPorBodegaProducto();
+        /* Las reservas vienen de TODA la base: el modelo no sabe que filtros tiene
+           puesto el reporte. Se acotan aqui con las mismas tres condiciones que
+           usan los pasos 1 y 2 (sucursal, tipo de bodega y bodega), si no, al
+           agrupar por producto -que suma todas las bodegas de ese producto- se
+           contaria como comprometida una reserva de una bodega que el reporte no
+           esta mostrando. */
+        $aux_permitRes = $this->ibpsConFiltroBodega(
+            array_keys($aux_reservas), $aux_condSuc, $aux_condTipo, $aux_condBodIbp);
         foreach ($aux_reservas as $aux_ibp => $aux_r) {
+            if (!isset($aux_permitRes[(int) $aux_ibp])) {
+                continue;   // bodega fuera del filtro del reporte
+            }
             if (!isset($aux_res[$aux_ibp])) {
                 /* Una bodega-producto puede tener reservas sin haber pasado
                    nunca por produccion: el stock que entro por carga manual de
@@ -240,7 +300,16 @@ class ReportInvStockController extends Controller
         }
         /* Y las bodegas-producto que SOLO tienen reasignacion, sin produccion con
            dueno ni reservas: tambien hay que mostrarlas. */
-        foreach (\App\Models\ProdReasignacion::ibpsConReasignacionVigente() as $aux_ibp) {
+        /* Mismo acotado que en el paso 3: ibpsConReasignacionVigente() devuelve
+           las de toda la base. El bucle de arriba no lo necesita porque recorre
+           claves que ya estan filtradas. */
+        $aux_ibpsRea   = \App\Models\ProdReasignacion::ibpsConReasignacionVigente();
+        $aux_permitRea = $this->ibpsConFiltroBodega(
+            $aux_ibpsRea, $aux_condSuc, $aux_condTipo, $aux_condBodIbp);
+        foreach ($aux_ibpsRea as $aux_ibp) {
+            if (!isset($aux_permitRea[(int) $aux_ibp])) {
+                continue;   // bodega fuera del filtro del reporte
+            }
             if (!isset($aux_res[$aux_ibp])) {
                 $aux_rea = \App\Models\ProdReasignacion::cantReasignadaEnBodegaProducto($aux_ibp);
                 if ($aux_rea > 0) {

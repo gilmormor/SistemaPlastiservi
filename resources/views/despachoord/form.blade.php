@@ -412,6 +412,39 @@
                                                                     $aux_stock = 0;
                                                                 }else{
                                                                     $aux_stock = $existencia["stock"]["cant"];
+
+                                                                    /* existencia() devuelve el stock BRUTO de la bodega y no sabe
+                                                                       de duenos: ahi puede haber material reservado, reasignado o
+                                                                       fabricado para OTRO item de nota de venta. Esta fila es la
+                                                                       que ofrece tomar de bodega lo que la solicitud no aparto en
+                                                                       picking, asi que se acota a lo que ESTE item puede tomar.
+
+                                                                       Medido el 07/12/2026: la orden de la solicitud 49193 (item
+                                                                       80222) ofrecia 200 unidades del producto 4565 que estaban
+                                                                       fabricadas para el item 80908 con el lote 12.
+
+                                                                       Lo que ya esta en picking NO pasa por aqui: eso viene de
+                                                                       $arrayBodegasPicking, ya esta apartado para este item.
+
+                                                                       La bandera se calcula una sola vez por pantalla: el modelo y
+                                                                       sus tablas son del Modulo Produccion y no existen en la rama
+                                                                       de produccion. Sin ellas, esta pantalla se comporta igual que
+                                                                       siempre. */
+                                                                    if (!isset($aux_srActivo)) {
+                                                                        /* && y no "and": en una asignacion, "and" tiene menor
+                                                                           precedencia que "=" y solo se guardaria el primer termino. */
+                                                                        $aux_srActivo = class_exists('\App\Models\StockReserva')
+                                                                            && \Illuminate\Support\Facades\Schema::hasTable('stockreserva')
+                                                                            && \Illuminate\Support\Facades\Schema::hasTable('prodreasignacion');
+                                                                    }
+                                                                    if ($aux_srActivo and !empty($detalle->notaventadetalle_id)) {
+                                                                        $aux_dispItem = \App\Models\StockReserva::disponibleParaNvdet(
+                                                                            $invbodegaproducto->id, $detalle->notaventadetalle_id
+                                                                        );
+                                                                        if ($aux_dispItem < $aux_stock) {
+                                                                            $aux_stock = $aux_dispItem;
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                             if ($invbodegaproducto->invbodega->sucursal_id == 1) {
@@ -446,7 +479,18 @@
                                                             // data-cc-max CC: atributo HTML para cap JS adicional (solo cuando hay bloqueo)
                                                             $aux_cc_max_attr = $aux_cc_bloqueado_cant > 0 ? 'data-cc-max="'.(int)$aux_maxDespachar.'"' : '';
                                                         ?>
-                                                        @if (in_array($invbodegaproducto->invbodega_id,$array_bodegasmodulo) AND ($invbodegaproducto->invbodega->activo == 1)) <!--SOLO MUESTRA LAS BODEGAS TIPO 1, LAS TIPO 2 NO LAS MUESTRA YA QUE ES BODEGA DE DESPACHO -->
+                                                        {{-- La bodega de Picking (invbodega.tipo = 1, la que se muestra como
+                                                             "SolDe") solo tiene sentido cuando hay un picking HECHO para ESTE
+                                                             item: es la bodega donde queda lo que la solicitud ya aparto. Sin
+                                                             picking no hay nada ahi y la fila solo confundia, mostrando una
+                                                             bodega con 0 al lado de las bodegas reales.
+                                                             No basta con que exista la clave en $arrayBodegasPicking:
+                                                             llenarArrayBodegasPickingSolDesp() la crea para CADA bodega de la
+                                                             solicitud aunque el picking no se haya hecho, con stock 0. Lo que
+                                                             decide es que ese stock sea mayor que cero.
+                                                             Las demas bodegas (tipo 2) se siguen mostrando igual que siempre,
+                                                             tengan stock o no. --}}
+                                                        @if (in_array($invbodegaproducto->invbodega_id,$array_bodegasmodulo) AND ($invbodegaproducto->invbodega->activo == 1) AND ($invbodegaproducto->invbodega->tipo != 1 or (array_key_exists($invbodegaproducto->id . "-" . $detalle->id, $arrayBodegasPicking) and $arrayBodegasPicking[$invbodegaproducto->id . "-" . $detalle->id]["stock"] > 0))) <!--SOLO MUESTRA LAS BODEGAS TIPO 1, LAS TIPO 2 NO LAS MUESTRA YA QUE ES BODEGA DE DESPACHO -->
                                                             <tr name="fbod{{$invbodegaproducto->id}}" id="fbod{{$invbodegaproducto->id}}">
                                                                 <td name="invbodegaproducto_idTD{{$invbodegaproducto->id}}" id="invbodegaproducto_idTD{{$invbodegaproducto->id}}" style="text-align:left;display:none;">
                                                                     <input type="text" name="invbodegaproducto_producto_id[]" id="invbodegaproducto_producto_id{{$invbodegaproducto->id}}" class="form-control" value="{{$detalle->notaventadetalle->producto_id}}" style="display:none;"/>

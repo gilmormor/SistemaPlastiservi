@@ -600,6 +600,12 @@
                                         // de producción en lugar de "En proceso de fabricacion".
                                         // Cadena: invmovdet_opdetregprod.notaventadetalle_id → invmovdet.cant (SUM)
                                         $stockProdRows = collect();
+                                        /* Fuera del if: tambien hace falta en la rama de los
+                                           productos SIN fabricacion, mas abajo, para preguntar
+                                           cuanto puede tomar ESTE item. Declarada dentro del if
+                                           daba "Undefined variable: aux_nvdet_id" al editar una
+                                           solicitud cuyo producto no se fabrica. */
+                                        $aux_nvdet_id = intval(optional($detalle->notaventadetalle)->id);
                                         if ($detalle->notaventadetalle->requiere_fabricacion == 1) {
                                             /* $stockProdRows = DB::table('invmovdet_opdetregprod as iodr')
                                                 ->join('invmovdet as imd',   'imd.id',  '=', 'iodr.invmovdet_id')
@@ -633,7 +639,6 @@
                                                despachado. Esa salida si esta en invmovdet_bodsoldesp, via
                                                despachosoldet_invbodegaproducto: se suman las DOS vias con UNION para
                                                no contar dos veces el traspaso, que aparece en ambas. */
-                                            $aux_nvdet_id = intval(optional($detalle->notaventadetalle)->id);
                                             $stockProdRows = DB::table(DB::raw('('
                                                     . ' SELECT imd2.id FROM invmovdetnvdet imdnv'
                                                     . '   JOIN invmovdet imd2 ON imd2.id = imdnv.invmovdet_id'
@@ -874,6 +879,29 @@
                                                                                 SELECT despachosolanul.despachosol_id
                                                                                 FROM   despachosolanul
                                                                                 WHERE  despachosolanul.deleted_at IS NULL
+                                                                           )
+                                                       AND  NOT EXISTS (
+                                                                                /* Solo cuenta lo que SIGUE DENTRO de la bodega.
+
+                                                                                   cant_lote es el neto de los movimientos del lote
+                                                                                   en esta bodega, asi que lo que ya salio por el
+                                                                                   picking YA esta restado ahi. Restar ademas su
+                                                                                   asignacion era descontar dos veces el mismo
+                                                                                   material: medido el 07/12/2026, el lote 12 con
+                                                                                   200 unidades en bodega mostraba 100 y las otras
+                                                                                   100 aparecian como material sin lote.
+
+                                                                                   La salida de la bodega de origen no se registra
+                                                                                   en invmovdet_bodsoldesp -ahi solo quedan las
+                                                                                   patas de picking-, por eso el picking se detecta
+                                                                                   por la existencia de esas filas y no por la
+                                                                                   bodega del movimiento. */
+                                                                                SELECT 1
+                                                                                FROM   despachosoldet_invbodegaproducto z2
+                                                                                JOIN   invmovdet_bodsoldesp b2
+                                                                                       ON b2.despachosoldet_invbodegaproducto_id = z2.id
+                                                                                WHERE  z2.despachosoldet_id = dsop.despachosoldet_id
+                                                                                  AND  z2.deleted_at IS NULL
                                                                            )),
                                                                     0
                                                                 ) AS cant_despachada
@@ -993,6 +1021,106 @@
                                                                 <p style="font-size:11px;margin-bottom: 0px;">{{number_format($spRow->cant_prod, 0, ',', '.')}}</p>
                                                             </div>
                                                         </td> --}}
+                                                    <?php
+                                                        /* EL STOCK REAL DE LA BODEGA ES EL TECHO, TAMBIEN AL EDITAR.
+
+                                                           Igual que en la pantalla de crear: las consultas de arriba miden
+                                                           TRAZABILIDAD y no ven las salidas de otras notas de venta, asi que
+                                                           pueden ofrecer material que ya no esta en la bodega.
+
+                                                           La diferencia con crear es que aqui hay que SUMAR lo que ESTA
+                                                           solicitud ya tiene tomado en esta bodega: ese material salio del
+                                                           stock por su culpa y, si se baja la cantidad, vuelve. Sin sumarlo,
+                                                           abrir el editar haria desaparecer lo que la propia solicitud habia
+                                                           apartado.
+
+                                                           Y por eso tampoco se oculta ningun lote ni se baja de lo ya
+                                                           guardado: el piso de cada lote es lo que esta solicitud tiene
+                                                           asignado en el, o al guardar se perderia. */
+                                                        /* Solo la columna cant: es lo que SALIO del stock. cantex es lo
+                                                           pedido SIN existencia (el check "no usar Stock") y por definicion
+                                                           no salio de la bodega, asi que sumarlo al techo seria inventar
+                                                           material. El input de mas abajo si precarga cant+cantex, porque
+                                                           ahi lo que se muestra es el total pedido. */
+                                                        /* ...pero SOLO si de verdad salio. Una solicitud que todavia no
+                                                           se ha enviado a Orden de Despacho no ha movido nada: su material
+                                                           SIGUE contado dentro de invbodegaproducto.stock, y sumarlo
+                                                           entonces lo cuenta dos veces e infla el techo justo en lo que la
+                                                           solicitud tiene asignado. Medido en esta base: de las 106 filas
+                                                           de bodega de solicitudes editables, 49 no han movido nada y 57 si
+                                                           sacaron el material y no lo devolvieron. Por eso no sirve ni
+                                                           sumar siempre ni no sumar nunca: se mira el movimiento real.
+
+                                                           invmovdet_bodsoldesp liga cada movimiento a la fila exacta de
+                                                           despachosoldet_invbodegaproducto, asi que no hay que adivinar
+                                                           cuando un mismo producto aparece dos veces en la misma bodega.
+                                                           Se suman las salidas y sus devoluciones: si el material volvio,
+                                                           el neto es 0 y no se suma nada. Una sola consulta por solicitud. */
+                                                        if (!isset($aux_salidoPorFila)) {
+                                                            $aux_salidoPorFila = [];
+                                                            $aux_sqlSal = 'SELECT b.despachosoldet_invbodegaproducto_id AS fila,'
+                                                                        . '       SUM(imd.cant) AS neto'
+                                                                        . '  FROM invmovdet_bodsoldesp b'
+                                                                        . ' INNER JOIN invmovdet imd ON imd.id = b.invmovdet_id'
+                                                                        . '        AND ISNULL(imd.deleted_at)'
+                                                                        . ' INNER JOIN despachosoldet_invbodegaproducto z'
+                                                                        . '        ON z.id = b.despachosoldet_invbodegaproducto_id'
+                                                                        . ' INNER JOIN despachosoldet dsd ON dsd.id = z.despachosoldet_id'
+                                                                        . ' WHERE dsd.despachosol_id = ?'
+                                                                        . ' GROUP BY b.despachosoldet_invbodegaproducto_id';
+                                                            foreach (\DB::select($aux_sqlSal, [$data->id]) as $aux_fSal) {
+                                                                $aux_neto = (float) $aux_fSal->neto;
+                                                                /* negativo = salio de la bodega */
+                                                                $aux_salidoPorFila[(int) $aux_fSal->fila] =
+                                                                    $aux_neto < 0 ? ($aux_neto * -1) : 0;
+                                                            }
+                                                        }
+
+                                                        $aux_tomadoEstaSol = 0;
+                                                        $aux_salidoEstaSol = 0;
+                                                        foreach ($detalle->despachosoldet_invbodegaproductos as $aux_dsdBP) {
+                                                            if ($aux_dsdBP->invbodegaproducto_id == $invbodegaproducto->id) {
+                                                                $aux_tomadoEstaSol = (float) $aux_dsdBP->cant * -1;
+                                                                $aux_salidoEstaSol = isset($aux_salidoPorFila[(int) $aux_dsdBP->id])
+                                                                                   ? (float) $aux_salidoPorFila[(int) $aux_dsdBP->id]
+                                                                                   : 0;
+                                                            }
+                                                        }
+                                                        /* Nunca mas de lo que la fila tiene asignado: el movimiento manda,
+                                                           pero no puede devolver mas de lo que esta fila pidio. */
+                                                        $aux_sumarAlTecho = min($aux_tomadoEstaSol, $aux_salidoEstaSol);
+                                                        if ($aux_sumarAlTecho < 0) { $aux_sumarAlTecho = 0; }
+
+                                                        $aux_stockRealBod = (float) $invbodegaproducto->stock + $aux_sumarAlTecho;
+                                                        if ($aux_stockRealBod < 0) { $aux_stockRealBod = 0; }
+
+                                                        $aux_saldoReal = $aux_stockRealBod;
+                                                        foreach ($lotesRow as $aux_lrow) {
+                                                            /* Lo que esta solicitud ya tiene guardado de ESTE lote en ESTA
+                                                               bodega: es el piso, nunca se baja de ahi. */
+                                                            $aux_pisoLote = 0;
+                                                            $aux_fbPiso = $aux_lotesGuardados->first(function ($f) use ($aux_lrow, $invbodegaproducto) {
+                                                                return $f->opdetregprod_id == $aux_lrow->opdetregprod_id
+                                                                    and $f->invbodegaproducto_id == $invbodegaproducto->id;
+                                                            });
+                                                            if ($aux_fbPiso) { $aux_pisoLote = (float) $aux_fbPiso->cant; }
+
+                                                            $aux_tope = min((float) $aux_lrow->cant_disponible, $aux_saldoReal);
+                                                            if ($aux_tope < $aux_pisoLote) { $aux_tope = $aux_pisoLote; }
+                                                            if ($aux_tope < 0) { $aux_tope = 0; }
+                                                            if (!empty($aux_lrow->cant_lote) and $aux_lrow->cant_lote > 0) {
+                                                                $aux_lrow->cantkg_disponible =
+                                                                    ($aux_tope / $aux_lrow->cant_lote) * $aux_lrow->cantkg_lote;
+                                                            }
+                                                            $aux_lrow->cant_disponible = $aux_tope;
+                                                            if (isset($aux_lrow->cant_disponible_lote)) {
+                                                                $aux_lrow->cant_disponible_lote =
+                                                                    max(min((float) $aux_lrow->cant_disponible_lote, $aux_tope), $aux_pisoLote);
+                                                            }
+                                                            $aux_saldoReal -= $aux_tope;
+                                                            if ($aux_saldoReal < 0) { $aux_saldoReal = 0; }
+                                                        }
+                                                    ?>
                                                         <td style="text-align:right;width: 20% !important;padding-left: 0px;padding-right: 0px;" class='tooltipsC' title='Stock disponible'>
                                                             <div class="centrarhorizontal">
                                                                 {{-- El stock de la bodega NO es lo que esta nota de venta puede
@@ -1028,6 +1156,12 @@
                                                                     $aux_stockDisp = count($lotesRow)
                                                                         ? $lotesRow->sum('cant_disponible') + $aux_libreSinLote
                                                                         : $spRow->cant_prod;
+                                                                    /* Techo: lo que hay en la bodega mas lo que esta solicitud
+                                                                       ya tiene tomado ahi. Nunca por debajo de lo suyo. */
+                                                                    $aux_stockDisp = min(
+                                                                        $aux_stockDisp,
+                                                                        max($aux_stockRealBod, (float) $aux_tomadoEstaSol)
+                                                                    );
                                                                 ?>
                                                                 <p name="stockcantTD{{$aux_nfila}}-{{$invbodegaproducto->id}}" id="stockcantTD{{$aux_nfila}}-{{$invbodegaproducto->id}}" style="font-size: 11px;margin-bottom: 0px;">{{$aux_stockDisp}}</p>
                                                             </div>
@@ -1393,9 +1527,19 @@
                                                                                 }
                                                                             }
                                                                         }
+                                                                        /* Tope del input: EXACTAMENTE lo que muestra la columna de al lado.
+                                                                           No se le suma lo que esta solicitud ya tiene asignado aqui: la
+                                                                           solicitud no saca el material de la bodega -eso lo hace el
+                                                                           picking, que lo mueve a su propia bodega-, asi que lo asignado
+                                                                           SIGUE contado dentro de invbodegaproducto.stock y por tanto ya
+                                                                           esta dentro del disponible. Sumarlo lo contaria dos veces:
+                                                                           medido en la solicitud 49197, daba un tope de 2.600 donde la
+                                                                           pantalla mostraba 1.300.
+                                                                           Con el check "no usar Stock" marcado, el JS no aplica el tope. */
+                                                                        $aux_topeFila = $aux_stockDisp;
                                                                     ?>
                                                                     <td class="width90 tooltipsC" name="cantorddespFInput{{$invbodegaproducto->id}}" id="cantorddespFInput{{$invbodegaproducto->id}}" style="text-align:right;width: 40% !importan"  title="Cant a despachar">
-                                                                        <input type="text" name="invcant[]" id="invcant{{$aux_nfila}}-{{$invbodegaproducto->id}}" class="form-control numerico bod{{$aux_nfila}} dismpadding invcant" onkeyup="sumbod({{$aux_nfila}},'{{$aux_nfila}}-{{$invbodegaproducto->id}}','SD')" style="text-align:right;" value="{{$aux_invcant}}" sucursal_id="{{$invbodegaproducto->invbodega->sucursal_id}}"/>
+                                                                        <input type="text" name="invcant[]" id="invcant{{$aux_nfila}}-{{$invbodegaproducto->id}}" class="form-control numerico bod{{$aux_nfila}} dismpadding invcant" onkeyup="sumbod({{$aux_nfila}},'{{$aux_nfila}}-{{$invbodegaproducto->id}}','SD')" style="text-align:right;" value="{{$aux_invcant}}" sucursal_id="{{$invbodegaproducto->invbodega->sucursal_id}}" data-max-stock="{{$aux_topeFila}}" data-ibp="{{$invbodegaproducto->id}}" data-nfila="{{$aux_nfila}}"/>
                                                                     </td>
                                                                     <td class='tooltipsC' style='text-align:center;padding-left: 0px;padding-right: 0px;' class='tooltipsC' title='Marcar para no usar Stock'>
                                                                         <div class='checkbox'>

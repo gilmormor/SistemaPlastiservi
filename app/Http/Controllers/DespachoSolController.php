@@ -315,9 +315,454 @@ class DespachoSolController extends Controller
         return null;
     }
 
+    /**
+     * Recorta en el SERVIDOR lo que se pide contra stock a lo realmente
+     * disponible para ESE item de la nota de venta.
+     *
+     * El navegador ya lo impide (data-max-stock en la pantalla de crear), pero
+     * quien decide es el servidor: un formulario manipulado, una pantalla vieja
+     * abierta o dos personas solicitando el mismo material a la vez pasan por
+     * encima del tope del navegador.
+     *
+     * Recorta solo la fila afectada, no rechaza la solicitud completa: el resto
+     * de los items se guarda igual y se avisa de lo recortado.
+     *
+     * NO interviene:
+     *  - en las filas con el check "no usar Stock" marcado (staex=1): esas no
+     *    mueven inventario y pueden pedir lo que sea, como siempre;
+     *  - en las filas que vienen por lote de produccion: esas tienen su propio
+     *    control (validarLotesVsStockBodega y el tope por lote), que rechaza en
+     *    vez de recortar, y su cantidad es la suma de los lotes de abajo.
+     *
+     * El tope es el DISPONIBLE para el item, no el stock bruto: lo reservado o
+     * lo fabricado para otro item esta en la bodega pero no es de quien solicita.
+     *
+     * Retorna el listado de avisos (vacio si no hubo nada que recortar).
+     */
+    /**
+     * Al APROBAR la solicitud: lo que se va a sacar no puede pasar del disponible.
+     *
+     * Hasta aqui la solicitud no ha tocado el inventario -se puede editar-, y es
+     * este boton el que hace la salida de bodega. La validacion que ya habia,
+     * InvBodegaProducto::validarExistenciaStock(), mira el stock BRUTO: con 15.000
+     * en bodega dejaba procesar 1.300 aunque 14.000 estuvieran reservados para
+     * otros. Esa funcion NO se toca: la usan 12 sitios de 8 controladores, todos en
+     * produccion. Esta comprobacion se suma a la suya.
+     *
+     * Aqui no se recorta nada, se bloquea: recortar a espaldas del usuario lo que
+     * ya reviso y decidio enviar seria peor que decirselo.
+     *
+     * Devuelve el mensaje de error, o null si puede pasar.
+     */
+    private function validarDisponibleAlAprobar($despachosol)
+    {
+        /* El modelo y sus tablas son del Modulo Produccion y no existen en la rama
+           de produccion: sin la guarda, el boton se caeria alla. */
+        if (!class_exists('\App\Models\StockReserva')
+            or !\Illuminate\Support\Facades\Schema::hasTable('stockreserva')
+            or !\Illuminate\Support\Facades\Schema::hasTable('prodreasignacion')) {
+            return null;
+        }
+
+        $aux_usadoPorBp = [];   // lo que esta misma solicitud ya comprometio en cada bodega
+        foreach ($despachosol->despachosoldets as $aux_dsd) {
+            /* Solo productos que mueven inventario, igual que el bucle de al lado. */
+            if (!isset($aux_dsd->notaventadetalle->producto)
+                or $aux_dsd->notaventadetalle->producto->tipoprod != 0) {
+                continue;
+            }
+            foreach ($aux_dsd->despachosoldet_invbodegaproductos as $aux_z) {
+                if ($aux_z->staex == 1) {
+                    continue;   // pedido sin usar stock: no sale de la bodega
+                }
+                $aux_cant = (float) $aux_z->cant * -1;
+                if ($aux_cant <= 0) {
+                    continue;
+                }
+                $aux_bp = $aux_z->invbodegaproducto_id;
+                if (!isset($aux_usadoPorBp[$aux_bp])) {
+                    $aux_usadoPorBp[$aux_bp] = 0;
+                }
+
+                /* Lo que puede tomar ESTE item: lo suyo mas lo que no tiene dueno.
+                   Como la solicitud todavia no saco nada, lo que ella tiene
+                   asignado sigue contado dentro del stock y por tanto dentro de
+                   este disponible: se compara directo, sin sumarlo aparte. */
+                $aux_disp = \App\Models\StockReserva::disponibleParaNvdet(
+                    $aux_bp, $aux_dsd->notaventadetalle_id
+                );
+
+                /* Esta comprobacion SOLO habla de lo comprometido con otros. Si en
+                   esta bodega no hay nada apartado, el caso es "no alcanza el stock"
+                   y de eso ya decide validarExistenciaStock(), que tiene sus propias
+                   excepciones: categorias con stadespsinstock=1 -se despacha sin
+                   stock a proposito- y el check de no usar stock. Sin este corte se
+                   bloqueaban 24 solicitudes que hoy se procesan sin problema, todas
+                   por stock bruto 0 y sin una sola reserva de por medio. */
+                $aux_stockBruto   = (float) optional($aux_z->invbodegaproducto)->stock;
+                $aux_comprometido = $aux_stockBruto - $aux_disp;
+                if ($aux_comprometido <= 0.01) {
+                    $aux_usadoPorBp[$aux_bp] += $aux_cant;
+                    continue;
+                }
+
+                $aux_tope = $aux_disp - $aux_usadoPorBp[$aux_bp];
+                if ($aux_tope < 0) {
+                    $aux_tope = 0;
+                }
+
+                /* Margen de 0,01 para no pelear con los decimales */
+                if ($aux_cant - $aux_tope > 0.01) {
+                    $aux_prod = optional(optional($aux_dsd->notaventadetalle)->producto);
+                    $aux_bod  = optional(optional($aux_z->invbodegaproducto)->invbodega);
+
+                    return 'No se puede procesar la Solicitud de Despacho: no hay stock'
+                         . ' disponible suficiente.' . "\n\n"
+                         . 'Producto: ' . ($aux_prod->glosa ?: ('id ' . $aux_prod->id)) . "\n"
+                         . 'Bodega: ' . ($aux_bod->nombre ?: ('id ' . $aux_bp)) . "\n"
+                         . 'Se quiere sacar: ' . number_format($aux_cant, 2, ',', '.') . "\n"
+                         . 'Disponible: ' . number_format($aux_tope, 2, ',', '.') . "\n\n"
+                         . 'El resto del stock esta comprometido con otras notas de venta'
+                         . ' (reservas, reasignaciones o produccion fabricada para otro item).'
+                         . ' Edite la solicitud y ajuste la cantidad, o libere lo reservado.';
+                }
+                $aux_usadoPorBp[$aux_bp] += $aux_cant;
+            }
+        }
+        return null;
+    }
+
+    /* Rechaza el guardado ANTES de tocar nada si alguno de los items que vienen en cero
+       -y que por tanto se borrarian- ya dejo rastro.
+
+       Tiene que ir antes del bucle: actualizar() NO abre transaccion, cada save() va suelto,
+       asi que cortar a mitad del recorrido dejaria guardados los items ya procesados. */
+    private function validarItemsQueSeQuitan(Request $request, $id)
+    {
+        $aux_ids   = $request->NVdet_id;      // en actualizar() esto trae despachosoldet_id
+        $aux_cants = $request->cantsoldesp;
+        if (!is_array($aux_ids) or !is_array($aux_cants)) {
+            return null;
+        }
+        foreach ($aux_ids as $aux_k => $aux_idDet) {
+            if (!isset($aux_cants[$aux_k]) or floatval($aux_cants[$aux_k]) != 0) {
+                continue;
+            }
+            $aux_det = DespachoSolDet::find($aux_idDet);
+            if (!$aux_det) {
+                continue;
+            }
+            $aux_rastro = $this->rastroDeDespachoSolDet($aux_det);
+            if (count($aux_rastro)) {
+                $aux_prodR = optional(optional($aux_det->notaventadetalle)->producto)->glosa;
+                return 'No se guardaron los cambios. El item "' . $aux_prodR . '" no se puede'
+                    . ' quitar de la Solicitud de Despacho N° ' . $id . ' porque '
+                    . implode(' y ', $aux_rastro) . '.' . "\n\n"
+                    . (in_array('tiene material tomado en Picking', $aux_rastro)
+                        ? 'Para avanzar con esta Nota de Venta: libere primero el Picking de'
+                          . ' este item, luego anule la Solicitud de Despacho y genere una'
+                          . ' nueva con las cantidades que correspondan.'
+                        : 'Para avanzar con esta Nota de Venta anule la Solicitud de Despacho'
+                          . ' y genere una nueva con las cantidades que correspondan.');
+            }
+        }
+        /* Segundo caso, distinto del anterior: el item conserva su cantidad pero se deja en
+           CERO una bodega concreta (cambio de bodega). Ese camino borra el enlace de
+           invmovdet_bodsoldesp -y en duro, esa tabla no tiene deleted_at- y despues la fila
+           de despachosoldet_invbodegaproducto, con lo que el movimiento de inventario queda
+           sin nada que lo explique.
+           Solo se corta cuando hay movimiento: quitar una bodega del reparto ANTES del
+           picking es el uso normal y sigue igual. Medido: 158 de 59.967 movimientos de
+           picking perdieron su enlace por aqui (0,26%) y el ultimo fue en noviembre de 2024,
+           asi que esto no estorba la operacion de hoy. */
+        $aux_bps   = $request->invbodegaproducto_id;
+        $aux_bpDet = $request->invbodegaproductoNVdet_id;
+        $aux_invc  = $request->invcant;
+        if (is_array($aux_bps) and is_array($aux_bpDet) and is_array($aux_invc)) {
+            foreach ($aux_bps as $aux_k => $aux_bpId) {
+                if (!isset($aux_invc[$aux_k]) or floatval($aux_invc[$aux_k]) > 0
+                    or !isset($aux_bpDet[$aux_k])) {
+                    continue;
+                }
+                $aux_filaBp = DB::table('despachosoldet_invbodegaproducto')
+                                ->where('despachosoldet_id', $aux_bpDet[$aux_k])
+                                ->where('invbodegaproducto_id', $aux_bpId)->pluck('id');
+                if (!count($aux_filaBp)) {
+                    continue;
+                }
+                if (DB::table('invmovdet_bodsoldesp')
+                        ->whereIn('despachosoldet_invbodegaproducto_id', $aux_filaBp)->exists()) {
+                    $aux_bod = optional(DB::table('invbodegaproducto as ibp')
+                                ->join('invbodega as b', 'b.id', '=', 'ibp.invbodega_id')
+                                ->where('ibp.id', $aux_bpId)->first(['b.nomabre']))->nomabre;
+                    return 'No se guardaron los cambios. No se puede dejar en cero la bodega "'
+                        . $aux_bod . '" de la Solicitud de Despacho N° ' . $id . ' porque ese'
+                        . ' item ya movio inventario desde esa bodega.' . "\n\n"
+                        . 'Libere primero el Picking de esa bodega; despues podra repartir la'
+                        . ' cantidad en las bodegas que corresponda.';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /* Que rastro dejo ya un item de la solicitud. Devuelve la lista de lo que lo ata:
+       vacia, el item se puede quitar sin dejar nada colgando.
+
+       Esto existe porque poner la cantidad en cero BORRA el item (ver actualizar()), y ese
+       borrado corria aunque el item ya hubiera movido inventario. Medido en esta base: las 8
+       filas de despachosoldet_invbodegaproducto que cuelgan de un detalle borrado tienen
+       TODAS movimiento de inventario, y ninguna de las limpias dejo basura. El dano salio
+       entero de borrar items que ya habian movido algo.
+
+       La misma comprobacion, con sus propias tablas, esta en
+       DespachoOrdController@rastroDeDespachoOrdDet(). Si se toca una, revisar la otra. */
+    private function rastroDeDespachoSolDet($aux_dsd)
+    {
+        $aux_rastro = [];
+
+        /* Picking: el material ya salio de su bodega y esta en la bodega de solicitud.
+           Es el rastro que manda: estos invmovdet son el documento del movimiento. */
+        $aux_idsBp = DB::table('despachosoldet_invbodegaproducto')
+                        ->where('despachosoldet_id', $aux_dsd->id)->pluck('id');
+        if (count($aux_idsBp) and DB::table('invmovdet_bodsoldesp')
+                ->whereIn('despachosoldet_invbodegaproducto_id', $aux_idsBp)->exists()) {
+            /* Liberar el Picking NO borra el rastro: agrega el movimiento inverso, asi que
+               las dos filas siguen ahi. Por eso se distingue por el SALDO: si el neto no es
+               cero el material esta todavia fuera de su bodega y hay que liberarlo antes de
+               nada; si es cero ya volvio, pero el rastro sigue y el item tampoco se puede
+               borrar. Medido: las 8 filas huerfanas de esta base son todas de saldo cero, o
+               sea de gente que libero el Picking y despues quito el item. */
+            $aux_neto = DB::table('invmovdet_bodsoldesp as b')
+                        ->join('invmovdet as imd', 'imd.id', '=', 'b.invmovdet_id')
+                        ->whereIn('b.despachosoldet_invbodegaproducto_id', $aux_idsBp)
+                        ->whereNull('imd.deleted_at')->sum('imd.cant');
+            $aux_rastro[] = abs((float) $aux_neto) > 0.001
+                ? 'tiene material tomado en Picking'
+                : 'ya movio inventario en Picking (el material ya fue devuelto)';
+        }
+
+        /* La orden de despacho es hija del detalle de la solicitud: si el item ya paso al
+           siguiente modulo, borrarlo deja la orden apuntando a un item que no existe.
+           Medido: 18 detalles borrados tenian hijos aqui. */
+        if (DB::table('despachoorddet')->where('despachosoldet_id', $aux_dsd->id)
+                ->whereNull('deleted_at')->exists()) {
+            $aux_rastro[] = 'ya tiene Orden de Despacho';
+        }
+
+        /* Modulo Produccion: esta tabla no existe en la rama de produccion. */
+        if (\Illuminate\Support\Facades\Schema::hasTable('despachosoldet_opdetregprod')
+            and DB::table('despachosoldet_opdetregprod')
+                    ->where('despachosoldet_id', $aux_dsd->id)->exists()) {
+            $aux_rastro[] = 'tiene lotes de produccion asignados';
+        }
+
+        return $aux_rastro;
+    }
+
+    private function recortarCantPorDisponible(Request $request, $aux_idEsDespachoSolDet = false,
+                                               &$aux_errBloqueo = null)
+    {
+        $aux_avisos  = [];
+        $aux_invcant = $request->invcant;
+        if (empty($aux_invcant) or !is_array($aux_invcant)) {
+            return $aux_avisos;
+        }
+        /* El modelo y sus tablas son del Modulo Produccion y no existen en la
+           rama de produccion: sin esta guarda, el controlador en un entorno sin
+           migrar deja de poder crear solicitudes ("Class not found"). Misma
+           proteccion que PickingController. */
+        if (!class_exists('\App\Models\StockReserva')
+            or !\Illuminate\Support\Facades\Schema::hasTable('stockreserva')
+            or !\Illuminate\Support\Facades\Schema::hasTable('prodreasignacion')) {
+            return $aux_avisos;
+        }
+        $aux_staex    = $request->staex;
+        $aux_bps      = $request->invbodegaproducto_id;
+        $aux_nvdets   = $request->invbodegaproductoNVdet_id;
+        if (!is_array($aux_bps) or !is_array($aux_nvdets)) {
+            return $aux_avisos;
+        }
+
+        /* OJO con lo que trae ese campo. En crear, $detalle es el item de la nota
+           de venta y su id es un notaventadetalle_id. En EDITAR, $detalle es el
+           despachosoldet, asi que el mismo campo trae otro id. A las dos pantallas
+           les da igual -solo lo usan para casar fila con fila-, pero aqui si
+           importa: disponibleParaNvdet() necesita el item de la NV para saber que
+           reservas son de este dueno. Sin traducirlo, a una solicitud dueña de una
+           reserva se le recortaria su propio material. */
+        $aux_mapaDsd = [];   // despachosoldet_id => notaventadetalle_id
+        if ($aux_idEsDespachoSolDet) {
+            $aux_ids = array_filter(array_map('intval', $aux_nvdets));
+            if (count($aux_ids)) {
+                foreach (\DB::table('despachosoldet')
+                            ->whereIn('id', array_unique($aux_ids))
+                            ->get(['id', 'notaventadetalle_id']) as $aux_f) {
+                    $aux_mapaDsd[(int) $aux_f->id] = (int) $aux_f->notaventadetalle_id;
+                }
+                foreach ($aux_nvdets as $aux_k => $aux_v) {
+                    $aux_nvdets[$aux_k] = $aux_mapaDsd[(int) $aux_v] ?? null;
+                }
+            }
+        }
+
+        /* Bodegas que llegan con filas de lote: se dejan en manos de su control */
+        $aux_conLote = [];
+        if (!empty($request->opdetregprod_invbp) and is_array($request->opdetregprod_invbp)) {
+            foreach ($request->opdetregprod_invbp as $aux_ibpLote) {
+                if (!empty($aux_ibpLote)) {
+                    $aux_conLote[$aux_ibpLote] = true;
+                }
+            }
+        }
+
+        $aux_usadoPorBp      = []; // lo ya comprometido por esta misma peticion
+        $aux_recortePorNvdet = [];
+        $aux_itemsEnCero     = []; // items que el recorte dejaria sin cantidad
+        foreach ($aux_invcant as $b => $aux_cantFila) {
+            $aux_cant = floatval($aux_cantFila);
+            if ($aux_cant <= 0) {
+                continue;
+            }
+            if (isset($aux_staex[$b]) and $aux_staex[$b] == 1) {
+                continue;
+            }
+            $aux_bp    = $aux_bps[$b] ?? null;
+            $aux_nvdet = $aux_nvdets[$b] ?? null;
+            if (empty($aux_bp) or empty($aux_nvdet) or isset($aux_conLote[$aux_bp])) {
+                continue;
+            }
+            if (!isset($aux_usadoPorBp[$aux_bp])) {
+                $aux_usadoPorBp[$aux_bp] = 0;
+            }
+            $aux_disp = \App\Models\StockReserva::disponibleParaNvdet($aux_bp, $aux_nvdet);
+            $aux_tope = $aux_disp - $aux_usadoPorBp[$aux_bp];
+            if ($aux_tope < 0) {
+                $aux_tope = 0;
+            }
+            /* Margen de 0,01 para no pelear con los decimales */
+            if ($aux_cant - $aux_tope > 0.01) {
+                $aux_invcant[$b] = $aux_tope;
+                $aux_recortePorNvdet[$aux_nvdet] =
+                    ($aux_recortePorNvdet[$aux_nvdet] ?? 0) + ($aux_cant - $aux_tope);
+                $aux_bpObj    = InvBodegaProducto::find($aux_bp);
+                $aux_nomBod   = $aux_bpObj->invbodega->nomabre ?? $aux_bp;
+                $aux_avisos[] = 'Bodega ' . $aux_nomBod . ': se pidieron '
+                              . number_format($aux_cant, 0, ',', '.') . ' y solo hay '
+                              . number_format($aux_tope, 0, ',', '.')
+                              . ' disponibles para ese item.';
+                $aux_cant = $aux_tope;
+            }
+            $aux_usadoPorBp[$aux_bp] += $aux_cant;
+        }
+
+        if (empty($aux_avisos)) {
+            return $aux_avisos;
+        }
+
+        /* cantsol es, por definicion, la suma de las bodegas del item (lo calcula
+           sumbod en el navegador y llega readonly): si se recorto una bodega hay
+           que bajarlo, o el registro queda diciendo que se solicito mas de lo que
+           se tomo. Si queda en 0 el item no se guarda, que es lo que se busca:
+           ese item no avanza. */
+        $aux_cantsol = $request->cantsol;
+        $aux_nvdetsI = $request->NVdet_id;
+        /* OJO: este campo tambien cambia de significado. $aux_recortePorNvdet
+           esta indexado por notaventadetalle_id -arriba se tradujo-, pero
+           NVdet_id en actualizar() trae despachosoldet_id, asi que sin esta
+           traduccion el isset() de abajo NO acertaba nunca y cantsol /
+           cantsoldesp se guardaban SIN recortar: el detalle decia 9.000
+           mientras sus bodegas sumaban 0, y la NV perdia ese saldo. Medido en
+           la solicitud 49197. Peor aun, si un despachosoldet_id coincidiera
+           por casualidad con un notaventadetalle_id recortado, se le bajaba la
+           cantidad al item equivocado. */
+        if ($aux_idEsDespachoSolDet and is_array($aux_nvdetsI) and count($aux_mapaDsd)) {
+            foreach ($aux_nvdetsI as $aux_k => $aux_v) {
+                $aux_nvdetsI[$aux_k] = $aux_mapaDsd[(int) $aux_v] ?? null;
+            }
+        }
+        if (is_array($aux_cantsol) and is_array($aux_nvdetsI)) {
+            foreach ($aux_nvdetsI as $i => $aux_nvdetI) {
+                if (!isset($aux_recortePorNvdet[$aux_nvdetI])) {
+                    continue;
+                }
+                $aux_nuevo = floatval($aux_cantsol[$i] ?? 0) - $aux_recortePorNvdet[$aux_nvdetI];
+                /* Un recorte que deja el item en CERO no es un ajuste: es un borrado.
+                   Mas abajo, actualizar() entiende cantsoldesp = 0 como "este item ya
+                   no va" y elimina el despachosoldet -y con el, el unico rastro del
+                   item, dejando sus hijos de despachosoldet_invbodegaproducto e
+                   invmovdet_bodsoldesp colgando-. Si era el unico item, la solicitud
+                   se queda sin detalle y desaparece del listado.
+                   Eso no puede pasar por una correccion automatica que el usuario no
+                   pidio: se anota para rechazar el guardado completo y no se toca
+                   NADA del request. El cero puesto a mano sigue funcionando como
+                   siempre, porque esas filas no llegan a este recorte. */
+                if ($aux_nuevo <= 0) {
+                    $aux_itemsEnCero[] = $aux_nvdetI;
+                    continue;
+                }
+                $aux_cantsol[$i] = $aux_nuevo;
+            }
+
+            if (!empty($aux_itemsEnCero)) {
+                $aux_nombres = [];
+                foreach (\DB::table('notaventadetalle as nvd')
+                            ->join('producto as p', 'p.id', '=', 'nvd.producto_id')
+                            ->whereIn('nvd.id', array_unique($aux_itemsEnCero))
+                            ->get(['nvd.id', 'p.glosa']) as $aux_fn) {
+                    $aux_nombres[] = $aux_fn->glosa;
+                }
+                $aux_errBloqueo = 'No se guardaron los cambios: no hay stock disponible para '
+                    . (count($aux_nombres) > 1 ? 'estos items' : 'este item') . ' y la cantidad'
+                    . ' quedaria en cero, lo que eliminaria el item de la solicitud.' . "\n\n"
+                    . implode("\n", $aux_nombres) . "\n\n"
+                    . 'Lo que queda en esas bodegas esta comprometido con otras notas de venta.'
+                    . ' Libere lo reservado, elija otra bodega, o anule la solicitud si ya no se'
+                    . ' va a despachar.';
+                return [];
+            }
+
+            $request->merge(['cantsol' => $aux_cantsol]);
+
+            /* cantsoldesp es el campo que SE GUARDA en despachosoldet y el que suma
+               vista_sumsoldespdet para descontar el saldo de la nota de venta. El
+               navegador lo mantiene igual a cantsol (crear.js), pero es editable:
+               se acota, no se iguala, para no subirlo si el vendedor pidio menos.
+               Sin esto el detalle decia que se solicitaron N unidades mientras sus
+               bodegas sumaban menos, y la NV perdia saldo que nunca se solicito. */
+            $aux_cantsoldesp = $request->cantsoldesp;
+            if (is_array($aux_cantsoldesp)) {
+                foreach ($aux_nvdetsI as $i => $aux_nvdetI) {
+                    if (!isset($aux_recortePorNvdet[$aux_nvdetI])) {
+                        continue;
+                    }
+                    $aux_topeItem = floatval($aux_cantsol[$i] ?? 0);
+                    if (floatval($aux_cantsoldesp[$i] ?? 0) > $aux_topeItem) {
+                        $aux_cantsoldesp[$i] = $aux_topeItem;
+                    }
+                }
+                $request->merge(['cantsoldesp' => $aux_cantsoldesp]);
+            }
+        }
+        $request->merge(['invcant' => $aux_invcant]);
+
+        return $aux_avisos;
+    }
+
     public function guardar(ValidarDespachoSol $request)
     {
         can('guardar-solicitud-despacho');
+        /* Tope de servidor: lo que se pide contra stock no puede pasar del
+           disponible para ese item. Recorta la fila afectada y sigue. */
+        $aux_errBloqueoStock = null;
+        $aux_avisosStock = $this->recortarCantPorDisponible($request, false, $aux_errBloqueoStock);
+        if (!is_null($aux_errBloqueoStock)) {
+            return redirect('despachosol/listarnv')->with([
+                'mensaje'    => $aux_errBloqueoStock,
+                'tipo_alert' => 'alert-error'
+            ]);
+        }
         // Trazabilidad de lote: la suma por bodega no puede superar su stock real
         if ($aux_errLote = $this->validarLotesVsStockBodega($request)) {
             return redirect('despachosol/listarnv')->with([
@@ -597,8 +1042,15 @@ class DespachoSolController extends Controller
                     $despachosoldte->dte_id = $request->dte_id;
                     $despachosoldte->save();
                 }
+                /* Si se recorto alguna bodega por falta de disponible, se dice:
+                   la solicitud quedo creada, pero no por lo que se pidio. */
+                $aux_msgOk = 'Registro creado con exito.';
+                if (!empty($aux_avisosStock)) {
+                    $aux_msgOk .= ' ATENCION, se ajusto por falta de stock disponible: '
+                                . implode(' ', $aux_avisosStock);
+                }
                 return redirect('despachosol')->with([
-                    'mensaje'=>'Registro creado con exito.',
+                    'mensaje'=>$aux_msgOk,
                     'tipo_alert' => 'alert-success'
                 ]);
             }else{
@@ -638,6 +1090,26 @@ class DespachoSolController extends Controller
     {
         can('editar-solicitud-despacho');
         $data = DespachoSol::findOrFail($id);
+
+        /* Una solicitud ya enviada a Orden de Despacho no se edita: en ese momento
+           salio el stock de la bodega y el documento siguiente ya existe, asi que
+           cambiarle las cantidades aqui descuadraria el inventario. El listado no
+           muestra el boton en ese caso, pero un enlace no es un permiso: quien
+           escriba la URL -o la tenga guardada- entraba igual y solo se enteraba al
+           guardar. Se avisa al abrir.
+
+           La condicion es is_null, no empty: el campo solo toma dos valores, 1 cuando
+           se envia y null cuando vuelve a pendiente -se le asigna null, nunca 0, en
+           DespachoSolController:1820, y las 4 consultas del sistema comparan = 1-.
+           Medido: 43.448 filas con 1, 5.750 con null, ninguna con 0. Con empty(), un 0
+           que apareciera por cualquier via dejaria editar una solicitud ya enviada. */
+        if (!is_null($data->aprorddesp)) {
+            return redirect('despachosol')->with([
+                'mensaje'    => 'La Solicitud de Despacho N° ' . $data->id . ' ya fue enviada a'
+                              . ' Orden de Despacho y no se puede editar.',
+                'tipo_alert' => 'alert-error'
+            ]);
+        }
         //dd($data);
         $data->plazoentrega = $newDate = date("d/m/Y", strtotime($data->plazoentrega));
         $data->fechaestdesp = $newDate = date("d/m/Y", strtotime($data->fechaestdesp));
@@ -685,6 +1157,39 @@ class DespachoSolController extends Controller
     public function actualizar(ValidarDespachoSol $request, $id)
     {
         can('guardar-solicitud-despacho');
+
+        /* Lo mismo que en editar(), pero aqui es lo que de verdad protege: la
+           pantalla se puede tener abierta de antes, o llegar un POST sin pasar por
+           ella. Va primero, antes de tocar cualquier cosa del request. */
+        $aux_dsAprob = DespachoSol::findOrFail($id);
+        if (!is_null($aux_dsAprob->aprorddesp)) {   // ver el comentario de editar()
+            return redirect('despachosol')->with([
+                'mensaje'    => 'La Solicitud de Despacho N° ' . $aux_dsAprob->id . ' ya fue enviada a'
+                              . ' Orden de Despacho: no se guardaron los cambios.',
+                'tipo_alert' => 'alert-error'
+            ]);
+        }
+        /* Mismo tope de servidor que en guardar(): el JS acota el input, pero el
+           JS se puede saltar. Recorta solo la fila que se pasa y sigue adelante.
+           Lo que esta solicitud ya tenia asignado NO se suma al disponible: la
+           solicitud no saca el material de la bodega -eso lo hace el picking-,
+           asi que ya esta contado dentro del stock. Y con la guarda de arriba solo
+           se llega aqui con solicitudes pendientes de enviar, donde esa premisa se
+           cumple siempre. */
+        // Un item que ya dejo rastro no se puede quitar: se comprueba antes de escribir nada
+        if ($aux_errQuitar = $this->validarItemsQueSeQuitan($request, $id)) {
+            return redirect('despachosol')->with([
+                'mensaje' => $aux_errQuitar, 'tipo_alert' => 'alert-error'
+            ]);
+        }
+        $aux_errBloqueoStock = null;
+        $aux_avisosStock = $this->recortarCantPorDisponible($request, true, $aux_errBloqueoStock);
+        if (!is_null($aux_errBloqueoStock)) {
+            return redirect('despachosol')->with([
+                'mensaje'    => $aux_errBloqueoStock,
+                'tipo_alert' => 'alert-error'
+            ]);
+        }
         // Trazabilidad de lote: la suma por bodega no puede superar su stock real
         if ($aux_errLote = $this->validarLotesVsStockBodega($request)) {
             return redirect('despachosol')->with([
@@ -779,6 +1284,26 @@ class DespachoSolController extends Controller
                                 $despachosoldet->cantsoldesp = $request->cantsoldesp[$i];
                                 if($despachosoldet->save()){ //Si al editar dejo en cero la cantidad solicitada elimino el registro en detalle solicitud
                                     if($request->cantsoldesp[$i]==0){
+                                        /* Un item que ya dejo rastro NO se puede quitar poniendolo en cero: sus
+                                           hijos quedarian colgando de un padre borrado. Antes se comprobaba el
+                                           picking, pero el delete() del padre corria igual porque estaba FUERA de
+                                           ese if: se protegia al nieto y se borraba al padre. */
+                                        $aux_rastro = $this->rastroDeDespachoSolDet($despachosoldet);
+                                        if (count($aux_rastro)) {
+                                            /* Red de seguridad: validarItemsQueSeQuitan() ya lo rechazo
+                                               arriba. Aqui no se puede revertir nada porque actualizar()
+                                               no abre transaccion, asi que lo unico seguro es no borrar. */
+                                            $aux_prodR = optional(optional($despachosoldet->notaventadetalle)->producto)->glosa;
+                                            return redirect('despachosol')->with([
+                                                'mensaje' => 'No se guardaron los cambios. El item "' . $aux_prodR
+                                                    . '" no se puede quitar de la Solicitud de Despacho N° ' . $id
+                                                    . ' porque ' . implode(' y ', $aux_rastro) . '.' . "\n\n"
+                                                    . 'Para avanzar con esta Nota de Venta: libere el Picking de este'
+                                                    . ' item, anule la Solicitud de Despacho y genere una nueva con las'
+                                                    . ' cantidades que correspondan.',
+                                                'tipo_alert' => 'alert-error'
+                                            ]);
+                                        }
                                         $despachosoldet->usuariodel_id = auth()->id();
                                         $despachosoldet->save();
                                         //PARA PROCESAR SOLO PRODUCTOS QUE MANEJAN INVENTARIO Y QUE MUEVEN LOS ARCHIVOS DE BODEGA
@@ -805,6 +1330,9 @@ class DespachoSolController extends Controller
                                             }
                                             */                                            
                                         }
+                                        /* Llegar aqui significa que rastroDeDespachoSolDet()
+                                           no encontro nada: el item se borra completo, el
+                                           nieto primero y el padre despues. */
                                         $despachosoldet->delete();
                                     }else{
                                         if($request->cantext[$i]>0){
@@ -939,8 +1467,16 @@ class DespachoSolController extends Controller
                         $despachosol->despachosoldte->delete();
                     }
                 }        
+                /* Si se recorto alguna bodega por falta de disponible, se dice:
+                   callarlo haria pensar que se guardo lo que se escribio.
+                   Mismo texto que en guardar(); el metodo devuelve un ARRAY. */
+                $aux_msgOk = 'Registro actualizado con exito.';
+                if (!empty($aux_avisosStock)) {
+                    $aux_msgOk .= ' ATENCION, se ajusto por falta de stock disponible: '
+                                . implode(' ', $aux_avisosStock);
+                }
                 return redirect('despachosol')->with([
-                                                            'mensaje'=>'Registro actualizado con exito.',
+                                                            'mensaje'=>$aux_msgOk,
                                                             'tipo_alert' => 'alert-success'
                                                         ]);
             }else{
@@ -2056,6 +2592,17 @@ class DespachoSolController extends Controller
                             }    
                         }
                     }
+                    /* Tope por DISPONIBLE, ademas del de stock bruto de arriba.
+                       Va antes de abrir la transaccion: si no se puede, no se toca
+                       nada del inventario. */
+                    if ($aux_errDisp = $this->validarDisponibleAlAprobar($despachosol)) {
+                        return response()->json([
+                            'error'      => 1,
+                            'mensaje'    => $aux_errDisp,
+                            'tipo_alert' => 'error',
+                        ]);
+                    }
+
                     $aux_banderacant = false; //VALIDAR QUE EXISTE AL MENOS 1 PRODUCTO CON CANTIDAD
                     foreach ($despachosol->despachosoldets as $despachosoldet) {
                         foreach ($despachosoldet->despachosoldet_invbodegaproductos as $despachosoldet_invbodegaproducto){
@@ -3531,6 +4078,44 @@ function consulta($request,$aux_sql,$orden){
                                 ->whereIn('id', array_keys($aux_productoIdsTodos))
                                 ->get()->keyBy('id');
 
+        /* Precarga del DISPONIBLE por bodega-producto (09/12/2026).
+           La columna Stock y las banderas mostraban el stock bruto: una bodega con
+           15.300 de los que 14.000 estaban reservados aparecia como 15.300 y la nota
+           salia en verde "Stock Total" sin tener material. Ahora sale el disponible,
+           que para cada item es lo suyo mas lo que no tiene dueno.
+
+           disponibleParaNvdet() sigue siendo la unica definicion del numero: aqui
+           solo se le dejan servidas las piezas de una vez, igual que el mapa de
+           productos de arriba. Sin esto serian mas de 5.000 consultas; con esto, 5.
+
+           GUARDA: stockreserva y prodreasignacion NO existen en la base de
+           produccion. Si faltan, se sigue mostrando el stock bruto -lo de hoy- en
+           vez de caerse, porque de esta misma funcion cuelgan tambien
+           dteguiadespnv y los PDF de notas pendientes. */
+        $aux_dispActivo = class_exists('\App\Models\StockReserva')
+                          && \Illuminate\Support\Facades\Schema::hasTable('stockreserva')
+                          && \Illuminate\Support\Facades\Schema::hasTable('prodreasignacion');
+        if ($aux_dispActivo) {
+            $aux_ibpsDisp   = [];
+            $aux_nvdetsDisp = [];
+            foreach ($aux_mapaProductos as $aux_prodPre) {
+                foreach ($aux_prodPre->invbodegaproductos as $aux_bpPre) {
+                    if (in_array($aux_bpPre->invbodega_id, $array_bodegasmodulo)) {
+                        $aux_ibpsDisp[] = $aux_bpPre->id;
+                    }
+                }
+            }
+            foreach ($datas as $aux_dataPre) {
+                foreach (explode(';', $aux_dataPre->nvdetalle) as $aux_detPre) {
+                    $aux_campos = array_pad(explode('|', $aux_detPre), 9, 0);
+                    if (is_numeric($aux_campos[8]) and $aux_campos[8] > 0) {
+                        $aux_nvdetsDisp[] = (int) $aux_campos[8];
+                    }
+                }
+            }
+            \App\Models\StockReserva::precargarDisponible($aux_ibpsDisp, $aux_nvdetsDisp);
+        }
+
         foreach ($datas as &$data) {
             //dd($data->nvdetalle);
             $aux_totalkgPend += ($data->totalkilos - $data->totalkgsoldesp);
@@ -3588,28 +4173,40 @@ function consulta($request,$aux_sql,$orden){
                 $aux_statusstockReg = 0;
                 foreach($producto->invbodegaproductos as $invbodegaproducto){
                     if (in_array($invbodegaproducto->invbodega_id,$array_bodegasmodulo) AND ($invbodegaproducto->invbodega->activo == 1)){
-                        if($invbodegaproducto->stock){
-                            $bodegas[] = $invbodegaproducto->invbodega->sucursal->abrev . ": " . $invbodegaproducto->stock;
+                        /* Lo que ESTE item puede tomar de esta bodega: el stock menos
+                           lo comprometido con otros -reservas, reasignaciones y lo
+                           fabricado para otra nota de venta-, pero sin quitarle lo
+                           suyo. Si el modulo de reservas no esta instalado, el stock
+                           bruto de siempre. Todas las comparaciones de abajo usan
+                           este numero, asi que el texto de la columna y las banderas
+                           no pueden decir cosas distintas. */
+                        $aux_dispBod = $aux_dispActivo
+                            ? \App\Models\StockReserva::disponibleParaNvdet(
+                                  $invbodegaproducto->id, $notaventadetalle_id)
+                            : (float) $invbodegaproducto->stock;
+
+                        if($aux_dispBod){
+                            $bodegas[] = $invbodegaproducto->invbodega->sucursal->abrev . ": " . $aux_dispBod;
                         }
-                        if($invbodegaproducto->stock > 0){
+                        if($aux_dispBod > 0){
                             $aux_statusstock = 1;
                         }
-                        if($invbodegaproducto->stock < ($cant - $cantsoldesp)){
+                        if($aux_dispBod < ($cant - $cantsoldesp)){
                             $aux_staStock0 = 1;
                         }
-                        if(($invbodegaproducto->stock > 0) and ($invbodegaproducto->stock < $cant - $cantsoldesp)){
+                        if(($aux_dispBod > 0) and ($aux_dispBod < $cant - $cantsoldesp)){
                             $aux_staStock1 = 1;
                         }
-                        if($invbodegaproducto->stock >= ($cant - $cantsoldesp)){
+                        if($aux_dispBod >= ($cant - $cantsoldesp)){
                             $aux_statusstock = 2;
                             $aux_staStock3 = 1;
                         }
                         if(($aux_statusstockReg) == 0 or ($aux_statusstockReg == 1)){
-                            if($invbodegaproducto->stock and $invbodegaproducto->stock > 0){
+                            if($aux_dispBod and $aux_dispBod > 0){
                                 $aux_statusstockReg = 1;
                                 //break;
                             }
-                            if($invbodegaproducto->stock >= ($cant - $cantsoldesp)){
+                            if($aux_dispBod >= ($cant - $cantsoldesp)){
                                 $aux_statusstockReg = 2;
                                 $aux_staStock3 = 1;
                                 //break;

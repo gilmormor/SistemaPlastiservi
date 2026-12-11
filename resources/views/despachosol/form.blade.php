@@ -882,6 +882,29 @@
                                                                                 SELECT despachosolanul.despachosol_id
                                                                                 FROM   despachosolanul
                                                                                 WHERE  despachosolanul.deleted_at IS NULL
+                                                                           )
+                                                       AND  NOT EXISTS (
+                                                                                /* Solo cuenta lo que SIGUE DENTRO de la bodega.
+
+                                                                                   cant_lote es el neto de los movimientos del lote
+                                                                                   en esta bodega, asi que lo que ya salio por el
+                                                                                   picking YA esta restado ahi. Restar ademas su
+                                                                                   asignacion era descontar dos veces el mismo
+                                                                                   material: medido el 07/12/2026, el lote 12 con
+                                                                                   200 unidades en bodega mostraba 100 y las otras
+                                                                                   100 aparecian como material sin lote.
+
+                                                                                   La salida de la bodega de origen no se registra
+                                                                                   en invmovdet_bodsoldesp -ahi solo quedan las
+                                                                                   patas de picking-, por eso el picking se detecta
+                                                                                   por la existencia de esas filas y no por la
+                                                                                   bodega del movimiento. */
+                                                                                SELECT 1
+                                                                                FROM   despachosoldet_invbodegaproducto z2
+                                                                                JOIN   invmovdet_bodsoldesp b2
+                                                                                       ON b2.despachosoldet_invbodegaproducto_id = z2.id
+                                                                                WHERE  z2.despachosoldet_id = dsop.despachosoldet_id
+                                                                                  AND  z2.deleted_at IS NULL
                                                                            )),
                                                                     0
                                                                 ) AS cant_despachada
@@ -950,6 +973,63 @@
                                                                 ) ?? $aux_lrow->cant_disponible;
                                                         }
 
+                                                        /* EL STOCK REAL DE LA BODEGA ES EL TECHO DE TODO LO QUE SE OFRECE AQUI.
+
+                                                           Las consultas de arriba miden TRAZABILIDAD -lo que entro para
+                                                           este item- y solo restan las salidas que ellas mismas reconocen
+                                                           (las de sus propias solicitudes, via invmovdet_bodsoldesp). Una
+                                                           salida hecha por OTRA nota de venta no cuelga de ninguna de esas
+                                                           vias, asi que es invisible y la suma sigue contando material que
+                                                           ya no esta.
+
+                                                           Medido el 07/12/2026: el item 80908 (lote 12, producto 4565)
+                                                           ofrecia 300 unidades con la bodega 41021 en 0, porque la NV 35727
+                                                           se las habia llevado a Picking.
+
+                                                           El camino de los productos SIN fabricacion ya hacia este min()
+                                                           contra la existencia; en este faltaba. */
+                                                        /* Se lee la columna stock de la bodega-producto, NO $existencia:
+                                                           esa variable solo existe en el camino de los productos SIN
+                                                           fabricacion (mas abajo en esta misma vista) y aqui llegaba vacia,
+                                                           de modo que el techo quedaba en 0 y se ocultaban todos los lotes
+                                                           aunque la bodega tuviera material. Es ademas la misma columna que
+                                                           valida el servidor en validarLotesVsStockBodega(), y no depende
+                                                           de que exista la fila del mes en invcontrol. */
+                                                        $aux_stockRealBod = (float) $invbodegaproducto->stock;
+                                                        if ($aux_stockRealBod < 0) { $aux_stockRealBod = 0; }
+
+                                                        /* Se reparte lo que hay de verdad entre los lotes, el mas antiguo
+                                                           primero (el mismo FIFO del resto del modulo): si en la bodega
+                                                           quedan 100 y los lotes suman 300, el primero se queda con los 100
+                                                           y los demas con 0.
+
+                                                           No basta con acotar el total: ese campo es readonly y su valor es
+                                                           la SUMA de las filas de abajo, asi que si los lotes siguieran
+                                                           ofreciendo 300 el total volveria a 300 al teclearlos. */
+                                                        $aux_saldoReal = $aux_stockRealBod;
+                                                        foreach ($lotesRow as $aux_lrow) {
+                                                            $aux_tope = min((float) $aux_lrow->cant_disponible, $aux_saldoReal);
+                                                            if ($aux_tope < 0) { $aux_tope = 0; }
+                                                            /* Los kg se recalculan proporcionales, como al construir la fila.
+                                                               Las filas que vienen por reasignacion pueden no traer cant_lote. */
+                                                            if (!empty($aux_lrow->cant_lote) and $aux_lrow->cant_lote > 0) {
+                                                                $aux_lrow->cantkg_disponible =
+                                                                    ($aux_tope / $aux_lrow->cant_lote) * $aux_lrow->cantkg_lote;
+                                                            }
+                                                            $aux_lrow->cant_disponible = $aux_tope;
+                                                            /* El tope global del lote tampoco puede superar lo que hay aqui. */
+                                                            if (isset($aux_lrow->cant_disponible_lote)) {
+                                                                $aux_lrow->cant_disponible_lote =
+                                                                    min((float) $aux_lrow->cant_disponible_lote, $aux_tope);
+                                                            }
+                                                            $aux_saldoReal -= $aux_tope;
+                                                        }
+                                                        /* Un lote que se quedo sin respaldo en bodega se oculta, igual que
+                                                           ya se ocultan los agotados: ofrecerlo seria ofrecer humo. */
+                                                        $lotesRow = $lotesRow->filter(function ($lr) {
+                                                            return $lr->cant_disponible > 0;
+                                                        });
+
                                                         // CC: validación por cadena de producción completa (BFS bidireccional)
                                                         // La lógica centralizada está en CcValidacion::verificarCadenaDespacho()
                                                     ?>
@@ -1014,6 +1094,11 @@
                                                                     $aux_stockDisp = count($lotesRow)
                                                                         ? $lotesRow->sum('cant_disponible') + $aux_libreSinLote
                                                                         : $spRow->cant_prod;
+                                                                    /* Techo real de la bodega, igual que en el camino de los
+                                                                       productos sin fabricacion: sin esto, una bodega que se
+                                                                       quedo sin lotes cae en cant_prod, que es la suma de la
+                                                                       trazabilidad y nunca mira la existencia. */
+                                                                    $aux_stockDisp = min($aux_stockDisp, $aux_stockRealBod);
                                                                 ?>
                                                                 <p name="stockcantTD{{$aux_nfila}}-{{$invbodegaproducto->id}}" id="stockcantTD{{$aux_nfila}}-{{$invbodegaproducto->id}}" style="font-size: 11px;margin-bottom: 0px;">{{$aux_stockDisp}}</p>
                                                             </div>
@@ -1279,12 +1364,23 @@
                                                                         </div>
                                                                     </td>
                                                                     <td  class="width90 tooltipsC" name="cantorddespF{{$invbodegaproducto->id}}" id="cantorddespF{{$invbodegaproducto->id}}" style="text-align:right;width: 40% !important" title='Cant a despachar'>
-                                                                        <input type="text" name="invcant[]" id="invcant{{$aux_nfila}}-{{$invbodegaproducto->id}}" class="form-control numerico bod{{$aux_nfila}} dismpadding invcant" onkeyup="sumbod({{$aux_nfila}},'{{$aux_nfila}}-{{$invbodegaproducto->id}}','SD')" style="text-align:right;" sucursal_id="{{$invbodegaproducto->invbodega->sucursal_id}}"/>
+                                                                        {{-- data-max-stock es el tope de lo que se puede teclear mientras el check
+                                                                             "no usar Stock" este DESMARCADO: el mismo disponible que muestra la
+                                                                             columna de al lado. formedit.blade.php tambien lo lleva desde el
+                                                                             10/12/2026, y editar.blade.php carga el mismo crear.js, asi que
+                                                                             el tope tambien actua al editar. --}}
+                                                                        <input type="text" name="invcant[]" id="invcant{{$aux_nfila}}-{{$invbodegaproducto->id}}" class="form-control numerico bod{{$aux_nfila}} dismpadding invcant" onkeyup="sumbod({{$aux_nfila}},'{{$aux_nfila}}-{{$invbodegaproducto->id}}','SD')" style="text-align:right;" sucursal_id="{{$invbodegaproducto->invbodega->sucursal_id}}" data-max-stock="{{$aux_stockDisp}}" data-ibp="{{$invbodegaproducto->id}}" data-nfila="{{$aux_nfila}}"/>
                                                                     </td>
                                                                     <?php
+                                                                        /* Se marca solo cuando no hay NADA que tomar, midiendolo con el
+                                                                           mismo numero que muestra la columna de stock ($aux_stockDisp, el
+                                                                           disponible para este item) y no con el stock bruto de la bodega.
+                                                                           Antes miraba el bruto: una bodega con 300 reservadas para otro
+                                                                           item mostraba 0 disponible y dejaba el check desmarcado, de modo
+                                                                           que se podia teclear cualquier cantidad contra stock ajeno. */
                                                                         $aux_staexchecked = "";
                                                                         $staex = 0;
-                                                                        if($existencia["stock"]["cant"] <=0){
+                                                                        if($aux_stockDisp <= 0){
                                                                             $aux_staexchecked = "checked";
                                                                             $staex = 1;
                                                                         }
