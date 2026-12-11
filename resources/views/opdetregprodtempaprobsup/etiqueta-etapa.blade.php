@@ -2,6 +2,9 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="lote-codigo" content="{{ $produccion->codigo }}">
+    {{-- Lo lee etiqueta-movil.js para rotular el modal que contiene esta
+         etiqueta con el codigo de lote completo en vez de un numero suelto. --}}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Etiqueta Etapa — OP {{ $op->id }}</title>
     <style>
@@ -204,5 +207,10 @@
         correctLevel: QRCode.CorrectLevel.M
     });
 </script>
+
+{{-- La etiqueta mide 10,4 cm porque es fisica. En el telefono no cabe y se
+     cortaba por la derecha. Este script la encoge SOLO EN PANTALLA hasta que
+     quepa; al imprimir se quita la escala y el papel sale igual. --}}
+<script src="{{ asset('assets/pages/scripts/etiqueta-movil.js') }}"></script>
 </body>
 </html>
