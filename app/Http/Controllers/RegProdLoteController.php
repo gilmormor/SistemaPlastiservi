@@ -531,25 +531,44 @@ class RegProdLoteController extends Controller
     {
         can('crear-registro-produccion');
 
-        $aux_lote_id = (int) $request->input('lote_id');
-        if (!$aux_lote_id) {
-            return $this->volver('Escriba el número de lote.');
+        /* EL CODIGO DE LOTE ES OT-OP-Lote Y SE VALIDA COMPLETO.
+           La OT y la OP no son decoracion: son digitos de verificacion. Un
+           correlativo suelto se puede teclear mal y el registro se iria al
+           lote equivocado sin que nada avise; si las tres partes no cuadran
+           entre si, el operario esta mirando otra etiqueta. El formato y la
+           comprobacion viven en OpDetRegProd (una sola definicion). */
+        $aux_ot_id   = $request->input('ot_id');
+        $aux_op_id   = $request->input('op_id');
+        $aux_lote_id = $request->input('lote_id');
+
+        /* Un LECTOR DE CODIGO DE BARRAS entrega el codigo completo de corrido
+           en el campo que tenga el foco. Si llega asi -en cualquiera de las
+           tres cajas-, se reparte entre las tres en vez de rechazarlo. */
+        foreach ([$aux_ot_id, $aux_lote_id, $aux_op_id] as $aux_crudo) {
+            $aux_partes = OpDetRegProd::partesDeCodigo($aux_crudo);
+            if ($aux_partes) {
+                $aux_ot_id   = $aux_partes['ot'];
+                $aux_op_id   = $aux_partes['op'];
+                $aux_lote_id = $aux_partes['lote'];
+                break;
+            }
         }
 
-        $lote = OpDetRegProd::find($aux_lote_id);
-        if (!$lote) {
-            return $this->volver('No existe el lote ' . $aux_lote_id . '.');
+        list($lote, $aux_errCodigo) = OpDetRegProd::porCodigo($aux_ot_id, $aux_op_id, $aux_lote_id);
+        if ($aux_errCodigo) {
+            return $this->volver($aux_errCodigo);
         }
+        $aux_lote_id = $lote->id;
         if ($lote->aprobstatus != 2) {
-            return $this->volver('El lote ' . $lote->id . ' todavía no está aprobado por el supervisor.');
+            return $this->volver('El lote ' . $lote->codigo . ' todavía no está aprobado por el supervisor.');
         }
         if ($lote->es_muestra) {
-            return $this->volver('El lote ' . $lote->id . ' es una muestra física y no se procesa.');
+            return $this->volver('El lote ' . $lote->codigo . ' es una muestra física y no se procesa.');
         }
 
         $opdetOrigen = $lote->opdet;
         if (!$opdetOrigen || !$opdetOrigen->op) {
-            return $this->volver('El lote ' . $lote->id . ' no tiene una orden de producción válida.');
+            return $this->volver('El lote ' . $lote->codigo . ' no tiene una orden de producción válida.');
         }
 
         /* Etapa en la que continua el material: la siguiente de la OP por el
@@ -557,7 +576,7 @@ class RegProdLoteController extends Controller
            de Etapa Externa. */
         $aux_siguiente = $this->opdetSiguiente($opdetOrigen);
         if (!$aux_siguiente) {
-            return $this->volver('El lote ' . $lote->id . ' ya está en la última etapa de su orden de producción ('
+            return $this->volver('El lote ' . $lote->codigo . ' ya está en la última etapa de su orden de producción ('
                 . ($opdetOrigen->areaproduccionsucetapaprod->etapaprod->nombre ?? '—') . '): no hay etapa siguiente que registrar.');
         }
 
@@ -570,7 +589,7 @@ class RegProdLoteController extends Controller
            sucursales del usuario, que es justo lo que hace falta. */
         $aux_misEtapas = collect(EtapaProd::etapasProdxPersona());
         if (!$aux_misEtapas->contains('etapaprod_id', $aux_etapa_id)) {
-            return $this->volver('El lote ' . $lote->id . ' continúa en ' . $aux_etapa_nom
+            return $this->volver('El lote ' . $lote->codigo . ' continúa en ' . $aux_etapa_nom
                 . ' y usted no tiene acceso a esa etapa. Consulte con el administrador.');
         }
 
@@ -579,10 +598,10 @@ class RegProdLoteController extends Controller
         $aux_disp = OpDetRegProdTempOrigen::lotesDisponibles($aux_siguiente)
             ->firstWhere('id', $lote->id);
         if (!$aux_disp) {
-            return $this->volver('El lote ' . $lote->id . ' no está disponible para ' . $aux_etapa_nom . '.');
+            return $this->volver('El lote ' . $lote->codigo . ' no está disponible para ' . $aux_etapa_nom . '.');
         }
         if ((float) $aux_disp['disponible_kg'] <= 0) {
-            return $this->volver('El lote ' . $lote->id . ' ya fue procesado por completo: no le queda saldo.');
+            return $this->volver('El lote ' . $lote->codigo . ' ya fue procesado por completo: no le queda saldo.');
         }
 
         /* Se deja todo listo y se entrega a la pantalla de registro. Son las
@@ -615,7 +634,7 @@ class RegProdLoteController extends Controller
             return response()->json(['ok' => false, 'mensaje' => 'No existe el lote ' . $id . '.']);
         }
         if ($lote->aprobstatus != 2) {
-            return response()->json(['ok' => false, 'mensaje' => 'El lote ' . $lote->id . ' todavía no está aprobado.']);
+            return response()->json(['ok' => false, 'mensaje' => 'El lote ' . $lote->codigo . ' todavía no está aprobado.']);
         }
 
         $opdetOrigen = $lote->opdet;
@@ -630,9 +649,17 @@ class RegProdLoteController extends Controller
                 ->contains('etapaprod_id', $aux_siguiente->areaproduccionsucetapaprod->etapaprod_id);
         }
 
+        /* La OT y la OP reales del lote. El cliente las compara con lo que
+           tecleo el operario para avisar del codigo equivocado ANTES de
+           continuar; la comprobacion que manda sigue siendo la del servidor
+           en buscar(), esto solo le ahorra el viaje. */
+        $aux_real = OpDetRegProd::otOpDeLote($lote->id);
+
         return response()->json([
             'ok'          => true,
             'lote_id'     => $lote->id,
+            'codigo'      => $lote->codigo,
+            'ot_id'       => $aux_real['ot'] ?? null,
             'producto'    => $aux_prod['nombre'] ?? ('Prod. ' . $lote->producto_id),
             'kgprod'      => number_format($lote->kgprod, 2, ',', '.'),
             'etapaorigen' => $opdetOrigen->areaproduccionsucetapaprod->etapaprod->nombre ?? '—',

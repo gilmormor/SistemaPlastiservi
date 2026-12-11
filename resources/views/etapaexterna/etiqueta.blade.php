@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Etiquetas paquete — Tirada {{ $etiqueta->id }} / Lote {{ $datos['lote']->id }}</title>
+    <title>Etiquetas paquete — Tirada {{ $etiqueta->id }} / Lote {{ $datos['lote']->codigo }}</title>
     <style>
         /* Misma medida fisica que las demas etiquetas del modulo: 10.4 x 5.08 cm
            (impresora termica). */
@@ -107,7 +107,8 @@
                  para cada codigo que dibuja. --}}
             <div class="qrcode" data-texto="{{ $etiqueta->id }}"></div>
             <small>Tirada: {{ $etiqueta->id }}</small>
-            <small>Lote: {{ $datos['lote']->id }}</small>
+            {{-- Codigo de lote completo OT-OP-Lote (accessor del modelo). --}}
+            <small>Lote: {{ $datos['lote']->codigo }}</small>
             @if($empresaNombre)
                 <small style="font-weight:normal;">{{ $empresaNombre }}</small>
             @endif

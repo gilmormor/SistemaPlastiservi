@@ -12,6 +12,9 @@ Registrar Producción por Lote
 @section("scripts")
     <script>
         const RPL_RUTA_CONSULTA = "{{ url('regprodlote/consultar') }}";
+        /* El separador del codigo de lote sale de la constante del modelo: una
+           sola definicion para el PHP, el SQL, la etiqueta y este js. */
+        var RPL_SEP = "{{ \App\Models\OpDetRegProd::SEP_LOTE }}";
         /* Pagina del DataTable de primeras etapas. El javascript le pega los
            filtros como query string, igual que en todas las consultas. */
         const RPL_RUTA_OPS = "{{ url('regprodlote/opspagina') }}";
@@ -52,14 +55,33 @@ Registrar Producción por Lote
                     @csrf
                     <div class="row">
                         <div class="col-xs-12 col-md-6 col-md-offset-3 text-center">
-                            <label for="lote_id" style="font-size:16px;">
-                                Número de lote que va a procesar
+                            <label for="ot_id" style="font-size:16px;">
+                                Código de lote que va a procesar
                             </label>
+                            {{-- TRES CAJAS: OT, OP y Lote. La OT y la OP no son datos de
+                                 relleno, son dígitos de verificación: si el operario teclea
+                                 mal el lote, las tres partes no cuadran y el registro no
+                                 entra. Un correlativo suelto no avisa de nada.
+                                 Escaneando con lector de código de barras llega el código
+                                 completo en una sola caja; el JS lo reparte y el servidor
+                                 también sabe repartirlo. --}}
                             <div class="input-group input-group-lg">
-                                <input type="text" name="lote_id" id="lote_id" class="form-control"
+                                <input type="text" name="ot_id" id="ot_id" class="form-control rpl-parte"
                                        style="font-size:28px; height:60px; text-align:center;"
-                                       maxlength="10" autocomplete="off" autofocus
-                                       placeholder="Ej: 50">
+                                       autocomplete="off" autofocus
+                                       placeholder="OT" title="Orden de Trabajo, de la etiqueta">
+                                <span class="input-group-addon"
+                                      style="font-size:28px; height:60px; padding-top:12px;">{{ \App\Models\OpDetRegProd::SEP_LOTE }}</span>
+                                <input type="text" name="op_id" id="op_id" class="form-control rpl-parte"
+                                       style="font-size:28px; height:60px; text-align:center;"
+                                       autocomplete="off"
+                                       placeholder="OP" title="Orden de Producción, de la etiqueta">
+                                <span class="input-group-addon"
+                                      style="font-size:28px; height:60px; padding-top:12px;">{{ \App\Models\OpDetRegProd::SEP_LOTE }}</span>
+                                <input type="text" name="lote_id" id="lote_id" class="form-control rpl-parte"
+                                       style="font-size:28px; height:60px; text-align:center;"
+                                       maxlength="10" autocomplete="off"
+                                       placeholder="Lote" title="Número de lote, de la etiqueta">
                                 <span class="input-group-btn">
                                     <button class="btn btn-primary btn-lg" type="submit" id="btncontinuar"
                                             style="height:60px;">
@@ -68,7 +90,9 @@ Registrar Producción por Lote
                                 </span>
                             </div>
                             <small class="text-muted">
-                                Es el número que viene en la etiqueta del rollo.
+                                Es el código completo que viene en la etiqueta del rollo, con
+                                el formato <b>OT{{ \App\Models\OpDetRegProd::SEP_LOTE }}OP{{ \App\Models\OpDetRegProd::SEP_LOTE }}Lote</b>.
+                                También puede escanearlo con el lector.
                             </small>
                         </div>
                     </div>

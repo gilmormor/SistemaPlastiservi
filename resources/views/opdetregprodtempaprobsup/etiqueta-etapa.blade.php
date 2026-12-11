@@ -179,7 +179,11 @@
         </div>
         <div class="etiqueta-qr">
             <div id="qrcode"></div>
-            <small>Lote: {{ $produccion->id }}</small>
+            {{-- El codigo de lote completo: OT-OP-Lote. El numero suelto no decia de
+                 donde venia el material, y es el que el operario teclea en la
+                 pantalla de Registrar por lote, donde las tres partes se validan
+                 juntas. El formato lo da el accessor del modelo. --}}
+            <small>Lote: {{ $produccion->codigo }}</small>
             @if($empresaNombre)
                 <small style="font-weight:normal;">{{ $empresaNombre }}</small>
             @endif
@@ -191,7 +195,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
     new QRCode(document.getElementById("qrcode"), {
-        text: "{{ $produccion->id }}",
+        /* El QR lleva el codigo COMPLETO: es lo que entregara el lector de codigo
+           de barras al campo de la pantalla, que sabe repartirlo en sus tres
+           partes. Con el id suelto no habria nada que verificar. */
+        text: "{{ $produccion->codigo }}",
         width: 70,
         height: 70,
         correctLevel: QRCode.CorrectLevel.M

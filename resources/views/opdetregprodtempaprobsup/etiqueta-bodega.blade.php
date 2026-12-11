@@ -140,13 +140,14 @@
                 </tr>
                 <tr>
                     <td>Lote:</td>
-                    <td style="font-size:7pt; color:#555;">{{ $produccion->id }}</td>
+                    {{-- Codigo de lote completo OT-OP-Lote (accessor del modelo). --}}
+                    <td style="font-size:7pt; color:#555;">{{ $produccion->codigo }}</td>
                 </tr>
             </table>
         </div>
         <div class="etiqueta-qr">
             <div id="qrcode"></div>
-            <small>Lote: {{ $produccion->id }}</small>
+            <small>Lote: {{ $produccion->codigo }}</small>
             @if($empresaNombre)
                 <small>{{ $empresaNombre }}</small>
             @endif
@@ -158,7 +159,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
     new QRCode(document.getElementById("qrcode"), {
-        text: "{{ $produccion->id }}",
+        /* El QR lleva el codigo COMPLETO, para que el lector entregue las tres
+           partes y se puedan verificar entre si. */
+        text: "{{ $produccion->codigo }}",
         width: 75,
         height: 75,
         correctLevel: QRCode.CorrectLevel.M
