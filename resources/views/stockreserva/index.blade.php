@@ -179,6 +179,9 @@ Reserva de Stock
                                 <th>Bodega</th>
                                 <th class="width70">Lote</th>
                                 <th class="text-right width70">Cant</th>
+                                {{-- Saldo: lo que queda sin usar. La reserva deja de descontar
+                                     a medida que el cliente retira lo apartado --}}
+                                <th class="text-right width70" title="Lo que queda sin usar de la reserva">Saldo</th>
                                 <th>Para</th>
                                 <th class="width70">Vence</th>
                                 <th>Motivo</th>
@@ -193,6 +196,50 @@ Reserva de Stock
         </div>
     </div>
 </div>
+
+{{-- Trazabilidad del consumo: que movimientos de inventario dejaron la reserva sin
+     saldo. El contenido lo llena el JS con stockreserva/{id}/traza --}}
+<div class="modal fade" id="srModalTraza" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">Cómo se consumió la reserva <span id="srTrazaId"></span></h4>
+            </div>
+            <div class="modal-body">
+                <div id="srTrazaCab" class="well well-sm" style="margin-bottom:10px;"></div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered table-hover" style="margin-bottom:0;">
+                        <thead>
+                            <tr>
+                                <th class="width70">Fecha</th>
+                                <th>Módulo</th>
+                                <th class="width70">Documentos</th>
+                                <th class="width70">NV</th>
+                                <th>Bodega</th>
+                                <th class="text-right width70">Movimiento</th>
+                                <th class="text-right width70" title="Cuánto de este movimiento se imputó a la reserva">Imputado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="srTrazaCuerpo"></tbody>
+                    </table>
+                </div>
+                <p class="text-muted" style="margin-top:10px;margin-bottom:0;">
+                    Solo cuentan los movimientos posteriores a la fecha de la reserva. Las
+                    devoluciones entran con signo positivo y no imputan: ya están restadas.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Visor de PDF compartido: trae #myModalpdf, #contpdf y el hidden #venmodant que
+     usan genpdfSD/genpdfOD/genpdfNV/genpdfAcuTec de general.js. Sin esto los enlaces
+     de la trazabilidad no tendrian donde abrirse. --}}
+@include('generales.modalpdf')
 
 {{-- Modal de busqueda de producto, el mismo que usan las demas pantallas --}}
 @include('generales.buscarproductobd')

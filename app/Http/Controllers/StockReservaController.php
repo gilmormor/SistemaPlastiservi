@@ -106,8 +106,19 @@ class StockReservaController extends Controller
                 'b.nombre as bodega_nombre',
                 'c.razonsocial as cliente_nombre',
                 'nvd.notaventa_id',
-                'u.usuario as usuario_nombre'
+                'u.usuario as usuario_nombre',
+                'r.invbodegaproducto_id'
             )->get();
+
+        /* Lo que de cada reserva queda sin usar. Sin esto la pantalla seguia
+           mostrando la cantidad original de una reserva que el cliente ya habia
+           retirado -3.000 unid que ya se despacharon siguen leyendose como 3.000
+           reservadas-, y era imposible entender por que el libre no subia. El
+           numero sale de StockReserva::saldosDeReservas(), la misma fuente que usan
+           el reporte de stock y las pantallas de despacho: una sola definicion. */
+        $aux_saldos = \App\Models\StockReserva::saldosDeReservas(
+            $datas->pluck('invbodegaproducto_id')->filter()->unique()->all()
+        );
 
         /* El estado se calcula aqui y no en el JS para que la pantalla, el
            reporte de stock y cualquier consulta futura digan lo mismo. */
@@ -121,7 +132,17 @@ class StockReservaController extends Controller
             } else {
                 $d->estado = 'Vigente';
             }
-            $d->puede_liberar = ($d->estado == 'Vigente' or $d->estado == 'Vencida') ? 1 : 0;
+            /* Consumido y saldo, para que se vea que la reserva ya se uso -entera o
+               en parte- aunque nadie haya escrito consumida_at. */
+            $d->consumido = isset($aux_saldos[(int) $d->id]) ? $aux_saldos[(int) $d->id]['consumido'] : 0;
+            $d->saldo     = isset($aux_saldos[(int) $d->id]) ? $aux_saldos[(int) $d->id]['saldo'] : (float) $d->cant;
+            if ($d->estado == 'Vigente' and $d->consumido > 0) {
+                $d->estado = $d->saldo > 0 ? 'Usada en parte' : 'Cumplida';
+            }
+            /* Liberar sigue permitido mientras quede saldo: lo ya retirado no se
+               libera, pero el resto si. */
+            $d->puede_liberar = (($d->estado == 'Vigente' or $d->estado == 'Vencida'
+                                  or $d->estado == 'Usada en parte') and $d->saldo > 0) ? 1 : 0;
         }
 
         return datatables($datas)->toJson();
@@ -256,6 +277,69 @@ class StockReservaController extends Controller
      * stock de un producto, tiene que poder responderse quien lo habia apartado,
      * para quien y por que se solto.
      */
+    /**
+     * Como se consumio una reserva: las lineas de inventario que lo explican.
+     *
+     * Mismo permiso que el listado: quien puede ver las reservas puede ver por que
+     * una quedo sin saldo. El calculo no se repite aqui, lo entrega el modelo.
+     */
+    public function traza(Request $request, $id)
+    {
+        can('listar-stock-reserva');
+
+        $aux_r = DB::table('stockreserva as r')
+                    ->join('invbodegaproducto as ibp', 'ibp.id', '=', 'r.invbodegaproducto_id')
+                    ->join('invbodega as b', 'b.id', '=', 'ibp.invbodega_id')
+                    ->join('producto as p', 'p.id', '=', 'ibp.producto_id')
+                    ->leftJoin('cliente as c', 'c.id', '=', 'r.cliente_id')
+                    ->where('r.id', (int) $id)
+                    ->first(['r.id', 'r.invbodegaproducto_id', 'r.created_at', 'r.cant',
+                             'r.notaventadetalle_id', 'r.cliente_id', 'p.id as producto_id',
+                             'p.glosa as producto', 'b.nombre as bodega',
+                             'c.razonsocial as cliente']);
+        if (!$aux_r) {
+            return response()->json(['error' => 1, 'mensaje' => 'La reserva no existe.',
+                                     'tipo_alert' => 'error']);
+        }
+
+        /* Un usuario solo ve las bodegas de sus sucursales, igual que en el listado:
+           un enlace no es un permiso. */
+        $aux_sucursales = DB::table('invbodega as b')
+                            ->join('invbodegaproducto as ibp', 'ibp.invbodega_id', '=', 'b.id')
+                            ->where('ibp.id', $aux_r->invbodegaproducto_id)
+                            ->pluck('b.sucursal_id')->toArray();
+        $aux_mias = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+        if (count($aux_sucursales) and count(array_intersect($aux_sucursales, $aux_mias)) == 0) {
+            return response()->json(['error' => 1, 'mensaje' => 'La reserva no es de una de sus sucursales.',
+                                     'tipo_alert' => 'error']);
+        }
+
+        $aux_t = \App\Models\StockReserva::trazaDeConsumo($aux_r);
+
+        /* El acuerdo tecnico del producto, para que el codigo sea el enlace que lo abre,
+           igual que en ccregistmuestra/crear.blade.php. La relacion es producto->acuerdotecnico
+           (AcuerdoTecnico tiene producto_id, no cliente_id: el cliente lo pone el PDF). */
+        $aux_atId = DB::table('acuerdotecnico')->where('producto_id', $aux_r->producto_id)
+                        ->whereNull('deleted_at')->value('id');
+
+        return response()->json([
+            'error'     => 0,
+            'id'        => $aux_r->id,
+            'producto'      => $aux_r->producto,
+            'producto_id'   => $aux_r->producto_id,
+            'cliente_id'    => $aux_r->cliente_id,
+            'acuerdotecnico_id' => $aux_atId,
+            'bodega'    => $aux_r->bodega,
+            'cliente'   => $aux_r->cliente,
+            'nvdet'     => $aux_r->notaventadetalle_id,
+            'cant'      => $aux_t ? $aux_t['cant'] : (float) $aux_r->cant,
+            'consumido' => $aux_t ? $aux_t['consumido'] : 0,
+            'saldo'     => $aux_t ? $aux_t['saldo'] : (float) $aux_r->cant,
+            'desde'     => $aux_t ? $aux_t['desde'] : (string) $aux_r->created_at,
+            'lineas'    => $aux_t ? $aux_t['lineas'] : [],
+        ]);
+    }
+
     public function liberar(Request $request, $id)
     {
         can('liberar-stock-reserva');

@@ -2041,6 +2041,8 @@ Route::get('stockreservapage', 'StockReservaController@listadopage')->name('stoc
 Route::get('stockreserva/stockproducto/{producto_id}', 'StockReservaController@stockProducto')->name('stockreserva_stockproducto');
 Route::post('stockreserva', 'StockReservaController@guardar')->name('stockreserva_guardar');
 Route::post('stockreserva/{id}/liberar', 'StockReservaController@liberar')->name('stockreserva_liberar');
+// Trazabilidad: como se consumio una reserva, movimiento por movimiento
+Route::get('stockreserva/{id}/traza', 'StockReservaController@traza')->name('stockreserva_traza');
 
 Route::get('regprodlote', 'RegProdLoteController@index')->name('regprodlote');
 Route::get('regprodlote/consultar/{id}', 'RegProdLoteController@consultar')->name('regprodlote_consultar');

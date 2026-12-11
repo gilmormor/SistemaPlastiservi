@@ -111,6 +111,97 @@ $(document).ready(function () {
         cargarTabla();
     });
 
+    /* Trazabilidad: de donde salio el consumo de una reserva. El numero no se
+       calcula aqui, lo entrega el servidor desde la misma funcion que calcula el
+       saldo, para que la tabla sume siempre lo que dice la columna Saldo. */
+    $(document).on('click', '.sr-traza', function () {
+        var aux_id = $(this).attr('data-id');
+        $('#srTrazaId').text('#' + aux_id);
+        $('#srTrazaCab').html('Cargando...');
+        $('#srTrazaCuerpo').html('');
+        $('#srModalTraza').modal('show');
+        $.ajax({
+            url: 'stockreserva/' + aux_id + '/traza',
+            type: 'GET',
+            success: function (resp) {
+                if (resp.error == 1) {
+                    $('#srTrazaCab').html('<span class="text-red">' + resp.mensaje + '</span>');
+                    return;
+                }
+                /* El codigo del producto abre el Acuerdo Tecnico, igual que en CC.
+                   Se le pasa 'srModalTraza' como ventana anterior: general.js la oculta
+                   al abrir el PDF y la vuelve a mostrar al cerrarlo. */
+                var aux_cod = resp.acuerdotecnico_id
+                    ? '<a class="btn-accion-tabla btn-sm tooltipsC" style="padding-left:0;" ' +
+                      'title="Acuerdo Técnico" onclick=\'genpdfAcuTec(' + resp.acuerdotecnico_id +
+                      ', ' + (resp.cliente_id || 0) + ', 1, "srModalTraza")\'>' +
+                      resp.producto_id + '</a>'
+                    /* Sin AT se muestra el codigo en gris y se dice por que: si no, un
+                       codigo sin enlace parece un boton que falta. */
+                    : '<span class="text-muted tooltipsC" title="Este producto no tiene ' +
+                      'Acuerdo Técnico">' + resp.producto_id + '</span>';
+                $('#srTrazaCab').html(
+                    'Cód. <b>' + aux_cod + '</b> &nbsp;|&nbsp; ' +
+                    '<b>' + (resp.producto || '') + '</b> &nbsp;|&nbsp; Bodega: ' + (resp.bodega || '-') +
+                    ' &nbsp;|&nbsp; Para: ' + (resp.cliente || '-') +
+                    (resp.nvdet ? ' (item NV ' + resp.nvdet + ')' : '') + '<br>' +
+                    'Reservado <b>' + MASKLA(resp.cant, 2) + '</b> &nbsp;|&nbsp; ' +
+                    'Ya usado <b>' + MASKLA(resp.consumido, 2) + '</b> &nbsp;|&nbsp; ' +
+                    'Saldo <b>' + MASKLA(resp.saldo, 2) + '</b><br>' +
+                    '<small class="text-muted">Reserva creada el ' + resp.desde + '</small>'
+                );
+                if (!resp.lineas || resp.lineas.length === 0) {
+                    $('#srTrazaCuerpo').html('<tr><td colspan="7" class="text-center text-muted">' +
+                        'No hay movimientos posteriores a la reserva: no se ha usado nada.</td></tr>');
+                    return;
+                }
+                var aux_h = '';
+                $.each(resp.lineas, function (i, l) {
+                    /* Lo que de la linea quedo fuera de la reserva se dice en la misma
+                       celda: es lo que explica que una salida de 3.500 consuma 3.000. */
+                    var aux_fuera = (l.fuera > 0)
+                        ? '<br><small class="text-muted">' + MASKLA(l.fuera, 2) + ' fuera de la reserva</small>'
+                        : '';
+                    var aux_esDev = (l.neto > 0);
+                    /* Los documentos abren su PDF con las mismas funciones de general.js
+                       que usan las demas pantallas. El cuarto/tercer parametro es este
+                       modal, para que se oculte y vuelva solo al cerrar el PDF. */
+                    var aux_docs = [];
+                    if (l.sd) {
+                        aux_docs.push('<a class="btn-accion-tabla btn-sm tooltipsC" ' +
+                            'title="Ver Solicitud de Despacho" ' +
+                            'onclick=\'genpdfSD(' + l.sd + ',1,"srModalTraza")\'>SD:' + l.sd + '</a>');
+                    }
+                    if (l.od) {
+                        aux_docs.push('<a class="btn-accion-tabla btn-sm tooltipsC" ' +
+                            'title="Ver Orden de Despacho" ' +
+                            'onclick=\'genpdfOD(' + l.od + ',1,"srModalTraza")\'>OD:' + l.od + '</a>');
+                    }
+                    if (!aux_docs.length) { aux_docs.push(String(l.documento)); }
+                    var aux_nv = '<a class="btn-accion-tabla btn-sm tooltipsC" ' +
+                        'title="Nota de venta ' + l.nv + '" ' +
+                        'onclick=\'genpdfNV(' + l.nv + ',1,"srModalTraza")\'>' + l.nv + '</a>';
+
+                    aux_h += '<tr' + (aux_esDev ? ' class="text-muted"' : '') + '>' +
+                        '<td>' + l.cuando + '</td>' +
+                        '<td>' + l.modulo_nombre + (aux_esDev ? ' <i>(devolución)</i>' : '') + '</td>' +
+                        '<td class="text-center">' + aux_docs.join('<br>') + '</td>' +
+                        '<td class="text-center">' + aux_nv + '</td>' +
+                        '<td>' + (l.bodega || '-') + '</td>' +
+                        '<td class="text-right">' + MASKLA(l.neto, 2) + '</td>' +
+                        '<td class="text-right">' + (l.imputado > 0 ? '<b>' + MASKLA(l.imputado, 2) + '</b>' : '—') +
+                        aux_fuera + '</td></tr>';
+                });
+                aux_h += '<tr><td colspan="6" class="text-right"><b>Total imputado a la reserva</b></td>' +
+                    '<td class="text-right"><b>' + MASKLA(resp.consumido, 2) + '</b></td></tr>';
+                $('#srTrazaCuerpo').html(aux_h);
+            },
+            error: function () {
+                $('#srTrazaCab').html('<span class="text-red">No se pudo cargar la trazabilidad.</span>');
+            }
+        });
+    });
+
     /* Liberar: el stock vuelve a quedar disponible. Se pide el motivo porque
        la fila no se borra y despues hay que poder explicar que paso. */
     $(document).on('click', '.sr-liberar', function () {
@@ -260,6 +351,8 @@ function cargarTabla() {
             { data: 'bodega_nombre' },
             { data: 'opdetregprod_id' },
             { data: 'cant' },
+            // Saldo: lo que de la reserva queda sin usar (lo calcula el controlador)
+            { data: 'saldo' },
             { data: 'cliente_nombre' },
             { data: 'fechavence' },
             { data: 'motivo' },
@@ -278,37 +371,55 @@ function cargarTabla() {
             $('td', row).eq(5).attr('style', 'text-align:right');
             $('td', row).eq(5).attr('data-order', data.cant);
             $('td', row).eq(5).html(MASKLA(data.cant, 2));
+            // El saldo en negrita cuando ya se uso parte: es el numero que manda
+            $('td', row).eq(6).attr('data-order', data.saldo);
+            $('td', row).eq(6).html(data.consumido > 0
+                ? '<b>' + MASKLA(data.saldo, 2) + '</b>'
+                : MASKLA(data.saldo, 2));
 
-            /* Para quien: cliente, item de NV, o los dos */
+            /* Para quien: cliente, item de NV, o los dos.
+               OJO: la columna Saldo corrio este indice de 6 a 7 -y los de abajo-,
+               si no, esta linea pisaba el saldo que se acaba de escribir. */
             var aux_para = [];
             if (data.cliente_nombre) { aux_para.push(data.cliente_nombre); }
             if (data.notaventa_id) { aux_para.push('NV ' + data.notaventa_id); }
-            $('td', row).eq(6).html(aux_para.length ? aux_para.join('<br>') : '—');
+            $('td', row).eq(7).html(aux_para.length ? aux_para.join('<br>') : '—');
 
             /* Estado con color: vigente verde, vencida naranja, el resto gris */
             var aux_clase = 'label-default';
             if (data.estado === 'Vigente') { aux_clase = 'label-success'; }
             if (data.estado === 'Vencida') { aux_clase = 'label-warning'; }
             if (data.estado === 'Liberada') { aux_clase = 'label-danger'; }
-            $('td', row).eq(10).html('<span class="label ' + aux_clase + '">' + data.estado + '</span>');
-            $('td', row).eq(10).attr('style', 'text-align:center');
+            $('td', row).eq(11).html('<span class="label ' + aux_clase + '">' + data.estado + '</span>');
+            $('td', row).eq(11).attr('style', 'text-align:center');
+
+            /* Lupa de trazabilidad en todas las reservas, se hayan usado o no: tambien
+               sirve para ver el producto, su Acuerdo Tecnico y confirmar que no se ha
+               usado nada. En las ya usadas se marca en azul. */
+            var aux_acc = '<a class="btn-accion-tabla tooltipsC sr-traza" style="cursor:pointer;" ' +
+                'title="' + (data.consumido > 0
+                    ? 'Ver cómo se consumió esta reserva'
+                    : 'Ver el detalle de esta reserva') + '" data-id="' + data.id + '">' +
+                '<i class="fa fa-fw fa-search ' + (data.consumido > 0 ? 'text-blue' : 'text-muted') +
+                '"></i></a> ';
+            $('td', row).eq(12).html(aux_acc);
 
             /* Una reserva cumplida no se libera: el stock ya se movio */
             if (data.puede_liberar == 1) {
-                $('td', row).eq(11).html(
+                $('td', row).eq(12).html(aux_acc +
                     '<a class="btn-accion-tabla tooltipsC sr-liberar" style="cursor:pointer;" ' +
                     'title="Liberar esta reserva" data-id="' + data.id + '" data-upd="' + data.updatednum_at + '">' +
                     '<i class="fa fa-fw fa-unlock text-danger"></i></a>'
                 );
             } else {
-                $('td', row).eq(11).html('');
+                $('td', row).eq(12).html(aux_acc);
             }
-            $('td', row).eq(11).attr('style', 'text-align:center');
+            $('td', row).eq(12).attr('style', 'text-align:center');
 
             /* El motivo de la liberacion se muestra junto al original: explica
                por que ese stock volvio a estar disponible. */
             if (data.anulmotivo) {
-                $('td', row).eq(8).html((data.motivo || '') +
+                $('td', row).eq(9).html((data.motivo || '') +
                     '<br><small class="text-red">Liberada: ' + data.anulmotivo + '</small>');
             }
         }
