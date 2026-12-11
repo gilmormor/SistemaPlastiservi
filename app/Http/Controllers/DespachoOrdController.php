@@ -905,6 +905,10 @@ class DespachoOrdController extends Controller
                         for ($i=0; $i < $cont_producto ; $i++){
                             if(is_null($request->producto_id[$i])==false && is_null($request->cant[$i])==false){
                                 $despachoorddet = DespachoOrdDet::findOrFail($request->NVdet_id[$i]);
+                                /* La cantidad que el item tiene HOY, para devolverla si mas abajo
+                                   resulta que no se puede quitar. Sin esto quedaba guardado en CERO
+                                   y el aviso decia lo contrario: actualizar() no abre transaccion. */
+                                $aux_cantPreviaOrd = $despachoorddet->cantdesp;
                                 $despachoorddet->cantdesp = $request->cantord[$i];
                                 if($despachoorddet->save()){
                                     if($request->cantord[$i]==0){
@@ -913,10 +917,18 @@ class DespachoOrdController extends Controller
                                            revertir nada porque actualizar() no abre transaccion. */
                                         $aux_rastroOrd = $this->rastroDeDespachoOrdDet($despachoorddet);
                                         if (count($aux_rastroOrd)) {
+                                            /* Se devuelve la cantidad anterior antes de avisar: el save()
+                                               de arriba ya dejo el item en cero. Solo se llega aqui si el
+                                               rastro aparecio despues de validarItemsQueSeQuitanOrd(). */
+                                            $despachoorddet->cantdesp = $aux_cantPreviaOrd;
+                                            $despachoorddet->save();
                                             return redirect('despachoord')->with([
-                                                'mensaje' => 'No se guardaron los cambios. El item "'
+                                                'mensaje' => 'El item "'
                                                     . optional(optional($despachoorddet->notaventadetalle)->producto)->glosa
-                                                    . '" no se puede quitar porque ' . implode(' y ', $aux_rastroOrd) . '.',
+                                                    . '" NO se quito de la Orden de Despacho porque '
+                                                    . implode(' y ', $aux_rastroOrd) . '.'
+                                                    . ' Quedo con su cantidad anterior (' . $aux_cantPreviaOrd . ').'
+                                                    . ' Los cambios de los demas items SI quedaron guardados.',
                                                 'tipo_alert' => 'alert-error'
                                             ]);
                                         }

@@ -1281,6 +1281,11 @@ class DespachoSolController extends Controller
                         for ($i=0; $i < $cont_producto ; $i++){
                             if(is_null($request->producto_id[$i])==false && is_null($request->cant[$i])==false){
                                 $despachosoldet = DespachoSolDet::findOrFail($request->NVdet_id[$i]);
+                                /* La cantidad que el item tiene HOY, para poder dejarlo como estaba si
+                                   mas abajo resulta que no se puede quitar. Sin esto el item quedaba
+                                   guardado en CERO y el aviso decia lo contrario: actualizar() no abre
+                                   transaccion, asi que lo que ya se guardo no se revierte solo. */
+                                $aux_cantPrevia = $despachosoldet->cantsoldesp;
                                 $despachosoldet->cantsoldesp = $request->cantsoldesp[$i];
                                 if($despachosoldet->save()){ //Si al editar dejo en cero la cantidad solicitada elimino el registro en detalle solicitud
                                     if($request->cantsoldesp[$i]==0){
@@ -1290,14 +1295,21 @@ class DespachoSolController extends Controller
                                            ese if: se protegia al nieto y se borraba al padre. */
                                         $aux_rastro = $this->rastroDeDespachoSolDet($despachosoldet);
                                         if (count($aux_rastro)) {
-                                            /* Red de seguridad: validarItemsQueSeQuitan() ya lo rechazo
-                                               arriba. Aqui no se puede revertir nada porque actualizar()
-                                               no abre transaccion, asi que lo unico seguro es no borrar. */
+                                            /* Red de seguridad: validarItemsQueSeQuitan() ya rechazo esto
+                                               antes del bucle. Solo se llega aqui si el rastro aparecio en
+                                               el medio (otro usuario trabajando a la vez). Se devuelve la
+                                               cantidad que el item tenia ANTES de avisar: si no, quedaria
+                                               guardado en cero, que es justo lo que se quiere evitar. */
+                                            $despachosoldet->cantsoldesp = $aux_cantPrevia;
+                                            $despachosoldet->save();
                                             $aux_prodR = optional(optional($despachosoldet->notaventadetalle)->producto)->glosa;
                                             return redirect('despachosol')->with([
-                                                'mensaje' => 'No se guardaron los cambios. El item "' . $aux_prodR
-                                                    . '" no se puede quitar de la Solicitud de Despacho N° ' . $id
-                                                    . ' porque ' . implode(' y ', $aux_rastro) . '.' . "\n\n"
+                                                'mensaje' => 'El item "' . $aux_prodR
+                                                    . '" NO se quito de la Solicitud de Despacho N° ' . $id
+                                                    . ' porque ' . implode(' y ', $aux_rastro) . '.'
+                                                    . ' Quedo con su cantidad anterior (' . $aux_cantPrevia . ').' . "\n\n"
+                                                    . 'Los cambios de los demas items SI quedaron guardados:'
+                                                    . ' revise la solicitud antes de seguir.' . "\n\n"
                                                     . 'Para avanzar con esta Nota de Venta: libere el Picking de este'
                                                     . ' item, anule la Solicitud de Despacho y genere una nueva con las'
                                                     . ' cantidades que correspondan.',
