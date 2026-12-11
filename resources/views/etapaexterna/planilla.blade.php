@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Planilla {{ $datos['etapaprod_nombre'] ?? 'Area' }} — Lote {{ $datos['lote']->id }}</title>
+    <title>Planilla {{ $datos['etapaprod_nombre'] ?? 'Area' }} — Lote {{ $datos['lote']->codigo }}</title>
     <style>
         /* Carta horizontal: el formato en papel que hoy se llena a mano.
            Los margenes y los alto de fila de abajo estan ajustados para que
@@ -242,7 +242,10 @@
                 </div>
                 <div class="etiqueta-qr">
                     <div id="qrcode"></div>
-                    <small>Lote: {{ $datos['lote']->id }}</small>
+                    {{-- Codigo de lote completo OT-OP-Lote. La planilla y la etiqueta salen en
+                 la MISMA hoja: si una dijera 2-2-14 y la otra 14, serian dos
+                 identidades del mismo lote circulando en papel. --}}
+                    <small>Lote: {{ $datos['lote']->codigo }}</small>
                     @if($empresaNombre)
                         <small style="font-weight:normal;">{{ $empresaNombre }}</small>
                     @endif
@@ -272,7 +275,11 @@
     /* QR del LOTE DE ORIGEN, igual que la etiqueta de etapa que hoy se pega a
        mano: lo que el operario escanea aqui es el rollo que debe tomar. */
     new QRCode(document.getElementById("qrcode"), {
-        text: "{{ $datos['lote']->id }}",
+        /* El QR de la planilla lleva el codigo COMPLETO. Es el que el operario va a
+           escanear en Registrar por lote, y con el numero suelto esa pantalla lo
+           rechaza por no traer las tres partes: el camino principal del modulo
+           quedaba roto. */
+        text: "{{ $datos['lote']->codigo }}",
         width: 70,
         height: 70,
         correctLevel: QRCode.CorrectLevel.M

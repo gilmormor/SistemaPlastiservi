@@ -649,17 +649,28 @@ class RegProdLoteController extends Controller
                 ->contains('etapaprod_id', $aux_siguiente->areaproduccionsucetapaprod->etapaprod_id);
         }
 
-        /* La OT y la OP reales del lote. El cliente las compara con lo que
-           tecleo el operario para avisar del codigo equivocado ANTES de
-           continuar; la comprobacion que manda sigue siendo la del servidor
-           en buscar(), esto solo le ahorra el viaje. */
-        $aux_real = OpDetRegProd::otOpDeLote($lote->id);
+        /* LOS DIGITOS DE VERIFICACION SE COMPRUEBAN AQUI, no en el navegador.
+           Antes se devolvia la OT real para que el js la comparara, y eso
+           convertia el chequeo en un tramite: cualquiera podia pedir ids por
+           la ruta y quedarse con el codigo completo de lotes que no son de sus
+           etapas. Ahora el servidor dice solo si cuadra o no, con el mismo
+           porCodigo() que usa buscar() -una sola definicion-. */
+        /* LAS TRES PARTES SON OBLIGATORIAS tambien aqui. Dejarlas opcionales
+           abria la misma puerta que se queria cerrar: pedir ids por la ruta y
+           quedarse con el codigo completo, el producto y los kilos de lotes
+           que no son de las etapas del usuario, sin saber ni la OT. */
+        list($aux_okLote, $aux_errCod) = OpDetRegProd::porCodigo(
+            request('ot_id'), request('op_id'), $lote->id);
+        if ($aux_errCod) {
+            return response()->json(['ok' => false, 'mensaje' => $aux_errCod]);
+        }
 
         return response()->json([
             'ok'          => true,
             'lote_id'     => $lote->id,
+            /* El codigo completo es el que el propio operario acaba de escribir
+               bien, asi que devolverlo no revela nada que no tuviera delante. */
             'codigo'      => $lote->codigo,
-            'ot_id'       => $aux_real['ot'] ?? null,
             'producto'    => $aux_prod['nombre'] ?? ('Prod. ' . $lote->producto_id),
             'kgprod'      => number_format($lote->kgprod, 2, ',', '.'),
             'etapaorigen' => $opdetOrigen->areaproduccionsucetapaprod->etapaprod->nombre ?? '—',

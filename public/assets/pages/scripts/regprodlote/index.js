@@ -37,6 +37,7 @@ $(document).ready(function () {
           un rollo y el campo otro. */
     $('.rpl-parte').on('input', function () {
         if (repartirSiEsCodigoCompleto($(this))) { return; }
+        if (propagarSeparador($(this))) { return; }
         if (codigoEscrito() !== RPL_LOTE_VISTO) {
             ocultarFicha();
         }
@@ -71,18 +72,6 @@ $(document).ready(function () {
         consultarLote();
     });
 
-    /* El operario no tiene que ir buscando la caja siguiente: al teclear el
-       separador se salta a la de al lado. Es lo que haria con el Tab, pero sin
-       soltar el rollo. */
-    $('.rpl-parte').on('keydown', function (e) {
-        /* 189 y 109 son el guion; 191 la barra. Si el separador llega escrito,
-           se consume y se pasa al campo siguiente. */
-        if (e.which === 189 || e.which === 109 || e.which === 191) {
-            e.preventDefault();
-            var aux_idx = $('.rpl-parte').index(this);
-            $('.rpl-parte').eq(aux_idx + 1).focus().select();
-        }
-    });
 });
 
 /* Las tres partes tal como estan escritas, o null si falta alguna. */
@@ -121,6 +110,41 @@ function repartirSiEsCodigoCompleto($campo) {
     return true;
 }
 
+/* Mueve a la caja siguiente lo que venga despues de un separador, y repite en
+   cascada. Es lo que hace que el operario pueda teclear "2-2-14" de corrido y
+   que un LECTOR funcione desde cualquiera de las tres cajas, no solo desde la
+   primera: el lector escribe en la que tenga el foco, y el foco lo mueve esto.
+
+   Antes esto se hacia en el keydown, consumiendo el separador. Eso tenia dos
+   fallos: en la ultima caja no hay "siguiente", asi que el foco se quedaba ahi
+   y el lector dejaba "2214" de una pieza; y como el separador nunca llegaba al
+   valor, el reparto del servidor tampoco podia rescatarlo -los separadores que
+   el nunca vio-. */
+function propagarSeparador($campo) {
+    var aux_val = $campo.val();
+    if (!/[\s\-\/\._]/.test(aux_val)) { return false; }
+
+    var aux_p = aux_val.split(/[\s\-\/\._]+/);
+    var $todas = $('.rpl-parte');
+    var aux_idx = $todas.index($campo);
+    var $sig = $todas.eq(aux_idx + 1);
+
+    /* En la ultima caja no hay a donde pasar el resto: se deja tal como esta y
+       el servidor lo rechaza con su mensaje. Inventar un reparto aqui seria
+       adivinar que quiso decir el operario. */
+    if (!$sig.length) { return false; }
+
+    $campo.val(aux_p[0]);
+    /* El resto se reinyecta con el separador para que la caja siguiente vuelva
+       a aplicar esta misma regla: asi "2-2-14" se reparte entero. */
+    var aux_resto = aux_p.slice(1).join(RPL_SEP);
+    $sig.val(aux_resto).focus();
+    ocultarFicha();
+    /* Dispara el input de la caja siguiente para continuar la cascada. */
+    $sig.trigger('input');
+    return true;
+}
+
 function ocultarFicha() {
     $('#rpl-ficha').hide();
     $('#rpl-error').hide();
@@ -138,7 +162,12 @@ function consultarLote() {
     }
 
     $.ajax({
+        /* Se mandan las TRES partes: la comprobacion cruzada la hace el
+           servidor con el mismo porCodigo() que usa al continuar. Antes el
+           servidor devolvia la OT real para compararla aqui, y eso dejaba el
+           codigo completo de cualquier lote al alcance de quien pidiera ids. */
         url: RPL_RUTA_CONSULTA + '/' + aux_p.lote,
+        data: { ot_id: aux_p.ot, op_id: aux_p.op },
         type: 'GET',
         success: function (resp) {
             if (!resp.ok) {
@@ -148,22 +177,8 @@ function consultarLote() {
                 return;
             }
 
-            /* DIGITOS DE VERIFICACION: la OT y la OP tecleadas contra las
-               reales del lote. Se avisa aqui, antes de continuar, y se dice
-               cual de las dos no cuadra pero NO cual seria la correcta: el
-               codigo tiene que venir de la etiqueta, no de la pantalla. */
-            var aux_mal = [];
-            if (String(resp.ot_id) !== String(parseInt(aux_p.ot, 10))) { aux_mal.push('la OT'); }
-            if (String(resp.op_id) !== String(parseInt(aux_p.op, 10))) { aux_mal.push('la OP'); }
-            if (aux_mal.length) {
-                $('#rpl-ficha').hide();
-                $('#rpl-error').text('El código no corresponde: ' + aux_mal.join(' y ') +
-                    ' no ' + (aux_mal.length > 1 ? 'son' : 'es') + ' del lote ' + aux_p.lote +
-                    '. Revise la etiqueta.').show();
-                RPL_LOTE_VISTO = null;   // con el codigo mal, Enter no continua
-                return;
-            }
-
+            /* Si el codigo no cuadra, el servidor ya respondio ok:false con su
+               mensaje en el bloque de arriba: aqui no hay nada que comparar. */
             $('#rpl-error').hide();
             RPL_LOTE_VISTO = codigoEscrito();
             /* El lote se nombra con su codigo completo, el mismo que lleva la

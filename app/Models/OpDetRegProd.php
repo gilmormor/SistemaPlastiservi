@@ -139,11 +139,28 @@ class OpDetRegProd extends Model
        Los parametros son nombres de columna ya resueltos por el llamador. */
     public static function sqlCodigo($aux_ot = 'otd.ot_id', $aux_op = 'od.op_id', $aux_lote = 'rp.id')
     {
-        return "IF(" . $aux_ot . " IS NULL OR " . $aux_op . " IS NULL, CAST(" . $aux_lote . " AS CHAR),"
+        /* Solo nombres de columna, con la forma tabla.columna o columna. Esto no
+           admite nada que venga de una peticion: el dia que una pantalla le pase
+           un alias de un $request -el ordenamiento de un DataTable, por ejemplo-
+           seria inyeccion directa en el selectRaw. Mejor que reviente aqui. */
+        foreach ([$aux_ot, $aux_op, $aux_lote] as $aux_col) {
+            if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', (string) $aux_col)) {
+                throw new \InvalidArgumentException(
+                    'sqlCodigo() solo acepta nombres de columna, recibio: ' . $aux_col);
+            }
+        }
+        /* El 0 cuenta igual que el NULL, para no separarse de armarCodigo(): si
+           una via dijera "1-0-14" y la otra "14", serian dos definiciones del
+           mismo numero. */
+        return "IF(" . $aux_ot . " IS NULL OR " . $aux_op . " IS NULL"
+             . " OR " . $aux_ot . " = 0 OR " . $aux_op . " = 0, CAST(" . $aux_lote . " AS CHAR),"
              . " CONCAT(" . $aux_ot . ", '" . self::SEP_LOTE . "', " . $aux_op . ", '" . self::SEP_LOTE . "', " . $aux_lote . "))";
     }
 
-    /* Accessor: $lote->codigo. Resuelve por las relaciones si ya estan cargadas. */
+    /* Accessor: $lote->codigo. Resuelve con UNA consulta por lote distinto (la
+       cache solo evita repetirla). Una pantalla que pinte muchos lotes debe
+       llamar antes a codigosDeIds() con todos los ids, o hara una consulta por
+       fila. */
     public function getCodigoAttribute()
     {
         return self::codigoDeId($this->id);
@@ -234,6 +251,20 @@ class OpDetRegProd extends Model
        etiqueta, y el registro iria al lote equivocado. */
     public static function porCodigo($aux_ot, $aux_op, $aux_lote)
     {
+        /* CADA PARTE TIENE QUE SER UN NUMERO, y se comprueba ANTES de convertir.
+           Un (int) directo TRUNCA en silencio: (int)"2-14" es 2 y (int)"14a" es 14.
+           El operario que quiere el lote 214 y teclea "2-14" en la caja del lote
+           se quedaria con el lote 2; si ese lote es de la misma OT y OP -lo
+           normal, misma orden-, los digitos de verificacion CUADRAN y el registro
+           se va al lote equivocado sin un solo aviso. Es justo el fallo que todo
+           esto viene a evitar. */
+        foreach ([$aux_ot, $aux_op, $aux_lote] as $aux_parte) {
+            if (!preg_match('/^\s*\d+\s*$/', (string) $aux_parte)) {
+                return [null, 'El codigo de lote solo lleva numeros, en tres partes: OT'
+                              . self::SEP_LOTE . 'OP' . self::SEP_LOTE . 'Lote.'
+                              . ' Revise lo que escribio.'];
+            }
+        }
         $aux_ot = (int) $aux_ot; $aux_op = (int) $aux_op; $aux_lote = (int) $aux_lote;
         if (!$aux_ot or !$aux_op or !$aux_lote) {
             return [null, 'Escriba las tres partes del codigo de lote: OT' . self::SEP_LOTE
