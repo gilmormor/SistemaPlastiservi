@@ -3,7 +3,17 @@
     Registro Produccion
 @endsection
 
+@section("styles")
+    {{-- Pantallas de planta: se usan de pie y muchas veces desde un telefono.
+         Esta hoja convierte las tablas marcadas con .tabla-ficha-movil en
+         fichas apiladas por debajo de 768px. En pantalla normal no cambia nada. --}}
+    <link rel="stylesheet" href="{{ asset('assets/pages/css/tabla-ficha-movil.css') }}">
+@endsection
+
 @section('scripts')
+    {{-- Pantallas de planta en el telefono: marca los campos de solo lectura
+         para que vayan a dos por fila y compactos. Ver planta-movil.js. --}}
+    <script src="{{ asset('assets/pages/scripts/planta-movil.js') }}"></script>
     <script>
         // Mismas constantes que en crear: la pantalla de editar no las tenia y
         // el JS caia a los valores por defecto.
@@ -34,7 +44,7 @@
                     </a>
                 </div>
             </div>
-            <form action="{{route('actualizar_opdetregprodtemp', ['id' => $data->id])}}" id="form-general" class="form-horizontal" method="POST" autocomplete="off">
+            <form action="{{route('actualizar_opdetregprodtemp', ['id' => $data->id])}}" id="form-general" class="form-horizontal form-planta" method="POST" autocomplete="off">
                 @csrf @method("put")
                 <div class="box-body">
                     @include('opdetregprodtemp.form')

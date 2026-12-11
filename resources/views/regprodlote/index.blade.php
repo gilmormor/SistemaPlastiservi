@@ -3,6 +3,13 @@
 Registrar Producción por Lote
 @endsection
 
+@section("styles")
+    {{-- Pantallas de planta: se usan de pie y muchas veces desde un telefono.
+         Esta hoja convierte las tablas marcadas con .tabla-ficha-movil en
+         fichas apiladas por debajo de 768px. En pantalla normal no cambia nada. --}}
+    <link rel="stylesheet" href="{{ asset('assets/pages/css/tabla-ficha-movil.css') }}">
+@endsection
+
 <?php
     /* Lo lee producto/buscar.js: permite elegir varios productos en el modal de
        busqueda, igual que en opdetregprodtemp/listaropdet. */
@@ -64,31 +71,48 @@ Registrar Producción por Lote
                                  entra. Un correlativo suelto no avisa de nada.
                                  Escaneando con lector de código de barras llega el código
                                  completo en una sola caja; el JS lo reparte y el servidor
-                                 también sabe repartirlo. --}}
-                            <div class="input-group input-group-lg">
-                                <input type="text" name="ot_id" id="ot_id" class="form-control rpl-parte"
-                                       style="font-size:28px; height:60px; text-align:center;"
-                                       autocomplete="off" autofocus
-                                       placeholder="OT" title="Orden de Trabajo, de la etiqueta">
-                                <span class="input-group-addon"
-                                      style="font-size:28px; height:60px; padding-top:12px;">{{ \App\Models\OpDetRegProd::SEP_LOTE }}</span>
-                                <input type="text" name="op_id" id="op_id" class="form-control rpl-parte"
-                                       style="font-size:28px; height:60px; text-align:center;"
-                                       autocomplete="off"
-                                       placeholder="OP" title="Orden de Producción, de la etiqueta">
-                                <span class="input-group-addon"
-                                      style="font-size:28px; height:60px; padding-top:12px;">{{ \App\Models\OpDetRegProd::SEP_LOTE }}</span>
-                                <input type="text" name="lote_id" id="lote_id" class="form-control rpl-parte"
-                                       style="font-size:28px; height:60px; text-align:center;"
-                                       maxlength="10" autocomplete="off"
-                                       placeholder="Lote" title="Número de lote, de la etiqueta">
-                                <span class="input-group-btn">
-                                    <button class="btn btn-primary btn-lg" type="submit" id="btncontinuar"
-                                            style="height:60px;">
-                                        <i class="fa fa-arrow-right"></i> Continuar
-                                    </button>
-                                </span>
+                                 también sabe repartirlo.
+
+                                 EN REJILLA, NO EN input-group: un input-group de Bootstrap 3
+                                 NUNCA se apila, así que en un teléfono las tres cajas y el
+                                 botón se aplastaban en una sola línea hasta que no se leía
+                                 ni el rótulo de cada una. Con col-xs-4 las tres caben
+                                 siempre, y el botón va debajo a lo ancho.
+                                 El rótulo encima de cada caja hace de separador: dice cuál
+                                 es cuál sin gastar ancho, que es lo que escasea. --}}
+                            <div class="row" style="margin-left:-5px; margin-right:-5px;">
+                                @foreach ([
+                                    ['id' => 'ot_id',   'rot' => 'OT',   'tit' => 'Orden de Trabajo, de la etiqueta'],
+                                    ['id' => 'op_id',   'rot' => 'OP',   'tit' => 'Orden de Producción, de la etiqueta'],
+                                    ['id' => 'lote_id', 'rot' => 'Lote', 'tit' => 'Número de lote, de la etiqueta'],
+                                ] as $aux_caja)
+                                    <div class="col-xs-4" style="padding-left:5px; padding-right:5px;">
+                                        <label for="{{ $aux_caja['id'] }}"
+                                               style="font-size:13px; font-weight:600; color:#777; margin-bottom:2px;">
+                                            {{ $aux_caja['rot'] }}
+                                        </label>
+                                        {{-- inputmode numeric: en el teléfono abre el teclado de
+                                             números, que es lo único que se escribe aquí.
+                                             El tamaño de letra no baja de 16px a propósito: por
+                                             debajo, el navegador del teléfono hace zoom solo al
+                                             enfocar el campo y descoloca la pantalla. --}}
+                                        <input type="text" name="{{ $aux_caja['id'] }}" id="{{ $aux_caja['id'] }}"
+                                               class="form-control rpl-parte"
+                                               style="font-size:24px; height:54px; text-align:center; padding-left:4px; padding-right:4px;"
+                                               inputmode="numeric" autocomplete="off"
+                                               @if($aux_caja['id'] === 'ot_id') autofocus @endif
+                                               @if($aux_caja['id'] === 'lote_id') maxlength="10" @endif
+                                               placeholder="{{ $aux_caja['rot'] }}" title="{{ $aux_caja['tit'] }}">
+                                    </div>
+                                @endforeach
                             </div>
+                            {{-- El botón, debajo y a lo ancho: en un teléfono se pulsa con el
+                                 pulgar y compitiendo por el ancho con las cajas quedaba
+                                 inservible. --}}
+                            <button class="btn btn-primary btn-lg btn-block" type="submit" id="btncontinuar"
+                                    style="height:54px; margin-top:10px;">
+                                <i class="fa fa-arrow-right"></i> Continuar
+                            </button>
                             <small class="text-muted">
                                 Es el código completo que viene en la etiqueta del rollo, con
                                 el formato <b>OT{{ \App\Models\OpDetRegProd::SEP_LOTE }}OP{{ \App\Models\OpDetRegProd::SEP_LOTE }}Lote</b>.
@@ -103,6 +127,9 @@ Registrar Producción por Lote
                 <div class="row" style="margin-top:22px;">
                     <div class="col-xs-12 col-md-6 col-md-offset-3">
                         <div id="rpl-ficha" style="display:none;">
+                            {{-- table-responsive: en un teléfono una tabla se sale del
+                                 ancho y arrastra toda la página en horizontal. --}}
+                            <div class="table-responsive">
                             <table class="table table-condensed table-bordered">
                                 <tr><th style="width:38%;">Lote</th><td id="rpl-lote"></td></tr>
                                 <tr><th>Producto</th><td id="rpl-producto"></td></tr>
@@ -110,6 +137,7 @@ Registrar Producción por Lote
                                 <tr><th>Viene de</th><td id="rpl-origen"></td></tr>
                                 <tr><th>Continúa en</th><td id="rpl-destino"></td></tr>
                             </table>
+                            </div>
                         </div>
                         <div id="rpl-error" class="alert alert-danger" style="display:none;"></div>
                     </div>
@@ -285,7 +313,7 @@ Registrar Producción por Lote
                 <div><legend></legend></div>
             </div>
             <div class="table-responsive">
-                <table class="table display AllDataTables table-hover table-condensed" id="tabla-data-consulta" data-page-length="25">
+                <table class="table display AllDataTables table-hover table-condensed tabla-ficha-movil" id="tabla-data-consulta" data-page-length="25">
                     <thead>
                         <tr>
                             {{-- La Accion va PRIMERA: en esta pantalla el boton es a lo que
@@ -331,7 +359,11 @@ Registrar Producción por Lote
             </div>
             <div class="box-body">
                 <div class="table-responsive">
-                    <table class="table table-condensed table-bordered">
+                    {{-- tabla-ficha-movil: en el telefono cada rechazo se dibuja como
+                         una ficha, con el motivo entero a la vista. Antes habia que
+                         arrastrar la tabla de lado para leerlo, que es justo lo que el
+                         operario necesita para corregir. --}}
+                    <table class="table table-condensed table-bordered tabla-ficha-movil">
                         <thead>
                             <tr>
                                 <th style="width:70px;">Registro</th>
@@ -346,14 +378,14 @@ Registrar Producción por Lote
                         <tbody>
                         @foreach($tablas['rechazados'] as $rech)
                             <tr>
-                                <td><strong>#{{ $rech->id }}</strong></td>
-                                <td>{{ $rech->op_id }} / {{ $rech->opdet_id }}</td>
-                                <td>{{ $rech->etapa_nombre }}</td>
-                                <td class="text-right">{{ number_format($rech->kgprod, 2, ',', '.') }}</td>
-                                <td class="text-right">{{ number_format($rech->kgscrap, 2, ',', '.') }}</td>
+                                <td data-rot="Registro"><strong>#{{ $rech->id }}</strong></td>
+                                <td data-rot="OP / Ítem">{{ $rech->op_id }} / {{ $rech->opdet_id }}</td>
+                                <td data-rot="Etapa">{{ $rech->etapa_nombre }}</td>
+                                <td data-rot="Kg Prod." class="text-right">{{ number_format($rech->kgprod, 2, ',', '.') }}</td>
+                                <td data-rot="Kg Scrap" class="text-right">{{ number_format($rech->kgscrap, 2, ',', '.') }}</td>
                                 {{-- El motivo se muestra completo y a la vista, no en un tooltip:
                                      es justo lo que el operario tiene que leer para corregir. --}}
-                                <td class="text-red">{{ $rech->aprobobs }}</td>
+                                <td data-rot="Motivo del rechazo" class="text-red">{{ $rech->aprobobs }}</td>
                                 <td class="text-center">
                                     <a href="{{ route('regprodlote_corregir', ['id' => $rech->id]) }}"
                                        class="btn btn-warning btn-sm">

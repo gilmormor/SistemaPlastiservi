@@ -41,7 +41,13 @@ $(document).ready(function () {
 
     var table = $('#tabla-data-consulta').DataTable({
         'paging': true,
-        'scrollX': true,
+        /* scrollX mete la tabla en un carril con scroll horizontal. En un
+           telefono eso es justo lo que sobra: la tabla se dibuja apilada como
+           fichas (.tabla-ficha-movil) y el carril impediria que se viera.
+           Se mira el ancho UNA vez, al construir la tabla; si el operario gira
+           el telefono no hace falta rehacerla, porque apilada se ve bien en las
+           dos orientaciones. */
+        'scrollX': $(window).width() >= 768,
         'lengthChange': true,
         'ordering': true,
         'info': true,
@@ -89,6 +95,17 @@ $(document).ready(function () {
         ],
         "createdRow": function (row, data, index) {
             $(row).attr('id', 'fila' + data.opdet_id);
+
+            /* Rotulo de cada celda, en el mismo orden que las cabeceras. Es lo
+               que lee el CSS de .tabla-ficha-movil cuando la tabla se apila en
+               el telefono: alli la cabecera se oculta y cada celda tiene que
+               decir de que es. La primera queda sin rotulo a proposito: es el
+               boton de accion. */
+            var aux_rot = ['', 'OP', 'Prioridad', 'Etapa', 'NV / OT', 'Producto',
+                           'Kg Programados', 'Kg Producidos', 'Kg Saldo'];
+            $('td', row).each(function (i) {
+                if (aux_rot[i]) { $(this).attr('data-rot', aux_rot[i]); }
+            });
 
             /* Accion. El rotulo distingue la primera tanda de las siguientes:
                la primera etapa tambien se trabaja en varias veces. */

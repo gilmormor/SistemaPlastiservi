@@ -120,14 +120,17 @@ function renderLotesOrigen() {
            con la que viene pegada en el producto que va a procesar. Usa la
            misma funcion y el mismo modal que op/seguimiento y las pantallas
            de CC, con su validacion de permiso. */
+        /* data-rot: el rotulo de la columna. En un telefono la tabla se dibuja
+           como tarjetas apiladas -ver el CSS de form.blade.php- y la cabecera
+           desaparece, asi que cada celda tiene que decir de que es. */
         $tr.append(
-            '<td><a class="btn-accion-tabla tooltipsC" style="cursor:pointer;" ' +
+            '<td data-rot="Lote"><a class="btn-accion-tabla tooltipsC" style="cursor:pointer;" ' +
             'title="Ver la etiqueta de este lote" ' +
             'onclick="verEtiquetaEtapaConPermiso(' + lote.id + ')">' +
             '<strong>#' + lote.id + '</strong></a></td>'
         );
         $tr.append(
-            '<td>registrado por ' + (lote.registrado_por || '—') +
+            '<td data-rot="Origen">registrado por ' + (lote.registrado_por || '—') +
             '<br><span style="color:#888;font-size:11px;">aprobado ' + (lote.fecha_hora || '—') + '</span></td>'
         );
         /* Junto a los kg se muestra cuantas unidades llegaron de la etapa
@@ -145,7 +148,7 @@ function renderLotesOrigen() {
             textoDisp += '<br><span style="color:#777;font-size:11px;">' +
                          MASKLA(lote.disponible_cant, 2) + ' ' + lote.um_nombre + '</span>';
         }
-        $tr.append('<td class="text-right lote-origen-disponible-cell">' + textoDisp + '</td>');
+        $tr.append('<td data-rot="Pendientes" class="text-right lote-origen-disponible-cell">' + textoDisp + '</td>');
 
         // Estos inputs usan el plugin jquery.numeric configurado con "." como
         // decimal (numeric('.')); su formato de VISUALIZACIÓN es por lo tanto
@@ -164,8 +167,8 @@ function renderLotesOrigen() {
             .attr('data-disponible', lote.disponible_kg)
             .val(scrapPrev ? scrapPrev.toFixed(2) : '');
 
-        $tr.append($('<td class="text-right"></td>').append($inputProd));
-        $tr.append($('<td class="text-right"></td>').append($inputScrap));
+        $tr.append($('<td data-rot="Kg Producción" class="text-right"></td>').append($inputProd));
+        $tr.append($('<td data-rot="Kg Scrap" class="text-right"></td>').append($inputScrap));
         $body.append($tr);
     });
 

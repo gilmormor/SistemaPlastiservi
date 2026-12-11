@@ -1,0 +1,148 @@
+/* ====================================================================
+   TABLA QUE SE VUELVE FICHAS EN EL TELEFONO.
+
+   Las pantallas de planta se usan de pie, junto a la maquina, muchas veces
+   desde un telefono. Una tabla de 6 o 9 columnas ahi no se lee: Bootstrap
+   la mete en .table-responsive, que NO adapta nada -solo le pone scroll
+   horizontal-, y las columnas que el operario tiene que LLENAR quedan fuera
+   de la vista. Hay que arrastrar la tabla de lado para encontrarlas.
+
+   Con la clase .tabla-ficha-movil, por debajo de 768px cada fila se dibuja
+   como una ficha: la cabecera se oculta y cada celda muestra su rotulo. En
+   pantalla normal la tabla NO cambia en absoluto.
+
+   COMO SE USA:
+     1. <table class="table ... tabla-ficha-movil">
+     2. cada <td> lleva data-rot="Nombre de la columna" (al apilarse, la
+        cabecera desaparece y la celda tiene que decir de que es).
+        En las tablas de DataTables los data-rot se ponen en createdRow.
+     3. una celda sin data-rot se pinta igual, pero sin rotulo: util para la
+        celda de acciones.
+
+   Esta hoja es la UNICA definicion del formato: cambiarla aqui lo cambia en
+   todas las pantallas que la usan.
+   ==================================================================== */
+
+@media (max-width: 767px) {
+
+    /* Sin carril ni barra de scroll: ya no hace falta arrastrar nada. */
+    .table-responsive:not(.dataTables_scrollBody) { border: 0; overflow-x: visible; }
+
+    .tabla-ficha-movil,
+    .tabla-ficha-movil tbody,
+    .tabla-ficha-movil tr,
+    .tabla-ficha-movil td {
+        display: block;
+        /* !important porque DataTables escribe los anchos de columna en el
+           propio elemento, y un estilo en linea gana a la hoja. */
+        width: 100% !important;
+    }
+
+    /* La cabecera no tiene sentido apilada: su texto va en cada celda. */
+    .tabla-ficha-movil thead { display: none; }
+
+    .tabla-ficha-movil tr {
+        border: 1px solid #ddd;
+        border-radius: 3px;
+        margin-bottom: 10px;
+        padding: 4px 2px;
+        background: #fff;
+    }
+
+    .tabla-ficha-movil td {
+        border: 0 !important;
+        text-align: left !important;
+        padding: 5px 8px;
+        white-space: normal !important;   /* que el texto largo baje de linea */
+    }
+
+    .tabla-ficha-movil td[data-rot]:before {
+        content: attr(data-rot);
+        display: block;
+        font-size: 11px;
+        color: #888;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+    }
+
+    /* Una celda vacia apilada deja un hueco raro; mejor que no ocupe. */
+    .tabla-ficha-movil td:empty { display: none; }
+
+    /* 16px es el minimo: por debajo, el navegador del telefono hace zoom solo
+       al enfocar el campo y descoloca la pantalla. */
+    .tabla-ficha-movil td input,
+    .tabla-ficha-movil td select {
+        font-size: 16px;
+        height: 42px;
+    }
+
+    /* Los botones de accion, a lo ancho: se pulsan con el pulgar. */
+    .tabla-ficha-movil td .btn { width: 100%; margin-top: 2px; }
+
+    /* Pies de totales con varios datos en linea: cada uno en su renglon, que
+       amontonados no se distingue cual es cual. */
+    .pie-datos-movil { text-align: left !important; }
+    .pie-datos-movil span {
+        display: block;
+        margin-right: 0 !important;
+        text-align: left;
+    }
+}
+
+/* ====================================================================
+   CAMPOS DE CONTEXTO EN EL TELEFONO.
+
+   El formulario de registro tiene 21 campos de SOLO LECTURA -cliente,
+   producto, medidas, ids- y solo 6 que el operario llena. Apilados a uno por
+   fila, el primer campo editable quedaba a 1.473 px: casi dos pantallas de
+   desplazamiento antes de poder escribir nada, con el telefono en la mano y
+   de pie junto a la maquina.
+
+   Los de solo lectura pasan a DOS POR FILA y mas compactos. No se ocultan: el
+   operario los necesita para confirmar que esta registrando lo correcto, pero
+   son para mirar, no para escribir. Los editables se quedan como estan, a lo
+   ancho, que son los que importan.
+
+   La clase la pone planta-movil.js, porque en CSS no se puede seleccionar un
+   contenedor por lo que lleva dentro sin :has(), que estos navegadores no
+   tienen.
+   ==================================================================== */
+
+@media (max-width: 767px) {
+
+    .campo-contexto-movil {
+        width: 50% !important;
+        float: left;
+        padding-left: 5px !important;
+        padding-right: 5px !important;
+        margin-bottom: 4px !important;
+    }
+
+    .campo-contexto-movil label {
+        font-size: 11px !important;
+        color: #888;
+        margin-bottom: 1px;
+        font-weight: 600;
+        /* Un rotulo largo no debe romper la rejilla de dos columnas. */
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+    }
+
+    .campo-contexto-movil .form-control,
+    .campo-contexto-movil input,
+    .campo-contexto-movil select {
+        height: 32px !important;
+        padding: 4px 6px !important;
+        font-size: 13px !important;
+        background: #f7f7f7;
+    }
+
+    /* Los que SI se llenan: a lo ancho y con letra comoda. 16px es el minimo,
+       por debajo el navegador del telefono hace zoom al enfocar. */
+    .form-planta .form-group:not(.campo-contexto-movil) .form-control {
+        font-size: 16px;
+        height: 44px;
+    }
+}

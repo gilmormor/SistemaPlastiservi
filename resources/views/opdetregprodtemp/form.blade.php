@@ -236,8 +236,15 @@
                 Indique cuántos kg de producción y cuántos de scrap salieron de cada lote.
                 Lo que no asigne queda disponible en el lote para un próximo registro (no se asume como scrap).
             </p>
+            {{-- EN EL TELEFONO ESTA TABLA SE DIBUJA COMO FICHAS APILADAS.
+                 Con table-responsive cabia, si, pero a costa de dejar fuera de la
+                 vista las dos columnas que el operario tiene que LLENAR -Kg
+                 Producción y Kg Scrap-: habia que arrastrar la tabla de lado.
+                 El formato vive en assets/pages/css/tabla-ficha-movil.css, una
+                 sola definicion para todas las pantallas de planta. El rotulo de
+                 cada celda sale del data-rot que pone loteorigen.js. --}}
             <div class="table-responsive">
-                <table class="table table-condensed table-bordered" id="tabla-lote-origen">
+                <table class="table table-condensed table-bordered tabla-ficha-movil" id="tabla-lote-origen">
                     <thead>
                         <tr>
                             <th style="width:60px;">Lote</th>
@@ -256,14 +263,14 @@
                  importa, que es cuanto material le queda al lote despues de este
                  registro. Con varios lotes vuelve el control del reparto, que ahi
                  si hace falta para no pasarse ni quedarse corto. --}}
-            <div id="lote-origen-pie-saldo" style="display:none;text-align:right;padding:6px 4px;background:#f4f4f4;border-radius:3px;">
+            <div id="lote-origen-pie-saldo" class="pie-datos-movil" style="display:none;text-align:right;padding:6px 4px;background:#f4f4f4;border-radius:3px;">
                 <span style="margin-right:20px;">Saldo del lote <strong id="lote-origen-saldo-nro"></strong>:
                     <strong id="lote-origen-saldo-disp">0,00</strong> kg</span>
                 <span style="margin-right:20px;">Este registro: <strong id="lote-origen-saldo-usa">0,00</strong> kg</span>
                 <span>Quedarían: <strong id="lote-origen-saldo-queda">0,00</strong> kg</span>
                 <span id="lote-origen-saldo-exceso" style="display:none;color:#b7600a;margin-left:14px;"></span>
             </div>
-            <div id="lote-origen-pie-reparto" style="text-align:right;padding:6px 4px;background:#f4f4f4;border-radius:3px;">
+            <div id="lote-origen-pie-reparto" class="pie-datos-movil" style="text-align:right;padding:6px 4px;background:#f4f4f4;border-radius:3px;">
                 <span style="margin-right:20px;">Kg Producción: <strong id="lote-origen-kg-registro">0,00</strong></span>
                 <span style="margin-right:20px;">Kg asignados: <strong id="lote-origen-kg-asignado">0,00</strong></span>
                 <span style="margin-right:20px;">Kg Scrap: <strong id="lote-origen-scrap-registro">0,00</strong></span>

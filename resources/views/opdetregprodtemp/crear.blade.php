@@ -3,7 +3,17 @@
     Registro Produccion
 @endsection
 
+@section("styles")
+    {{-- Pantallas de planta: se usan de pie y muchas veces desde un telefono.
+         Esta hoja convierte las tablas marcadas con .tabla-ficha-movil en
+         fichas apiladas por debajo de 768px. En pantalla normal no cambia nada. --}}
+    <link rel="stylesheet" href="{{ asset('assets/pages/css/tabla-ficha-movil.css') }}">
+@endsection
+
 @section("scripts")
+    {{-- Pantallas de planta en el telefono: marca los campos de solo lectura
+         para que vayan a dos por fila y compactos. Ver planta-movil.js. --}}
+    <script src="{{ asset('assets/pages/scripts/planta-movil.js') }}"></script>
     <script>
         // Datos de la etapa para conversión kg ↔ cant y validaciones JS
         // Unidades de ESTE producto en esta etapa (acuerdotecnicoapsucetapaprod)
@@ -38,7 +48,7 @@
                     </a>
                 </div>
             </div>
-            <form action="{{route('guardar_opdetregprodtemp')}}" id="form-general" class="form-horizontal" method="POST" autocomplete="off">
+            <form action="{{route('guardar_opdetregprodtemp')}}" id="form-general" class="form-horizontal form-planta" method="POST" autocomplete="off">
                 @csrf
                 <div class="box-body">
                     @include('opdetregprodtemp.form')
