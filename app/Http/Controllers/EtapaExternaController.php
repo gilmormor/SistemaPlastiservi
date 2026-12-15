@@ -73,8 +73,11 @@ class EtapaExternaController extends Controller
         /* Solo lotes aprobados: la planilla manda a procesar material real, y un
            registro pendiente o rechazado todavia puede cambiar de cantidad o
            desaparecer. aprobstatus 2 = aprobado. */
+        /* ->codigo y no ->id: el operario llego aqui copiando el codigo de la
+           etiqueta (por eso porTexto() mas arriba), asi que el mensaje de vuelta
+           tiene que nombrar el lote con ese mismo codigo. */
         if ($lote->aprobstatus != 2) {
-            throw new \Exception('El lote ' . $lote->id . ' no esta aprobado. Solo se puede procesar material de lotes aprobados.');
+            throw new \Exception('El lote ' . $lote->codigo . ' no esta aprobado. Solo se puede procesar material de lotes aprobados.');
         }
 
         $opdet = $lote->opdet;

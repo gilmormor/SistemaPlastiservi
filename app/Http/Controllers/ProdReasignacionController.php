@@ -64,8 +64,11 @@ class ProdReasignacionController extends Controller
         if (!$lote) {
             return response()->json(['ok' => false, 'mensaje' => $aux_error]);
         }
+        /* ->codigo: el operario escribio 2-2-16; contestarle "el lote 16" le
+           obliga a traducir. Una consulta cacheada por lote, sin N+1: son
+           mensajes sueltos, no una tabla. */
         if ($lote->aprobstatus != 2) {
-            return response()->json(['ok' => false, 'mensaje' => 'El lote ' . $lote->id . ' todavía no está aprobado.']);
+            return response()->json(['ok' => false, 'mensaje' => 'El lote ' . $lote->codigo . ' todavía no está aprobado.']);
         }
 
         /* Para quien se fabrico y donde esta el material. Las dos cosas salen de
@@ -101,7 +104,7 @@ class ProdReasignacionController extends Controller
                 ->value('e.nombre');
 
             return response()->json(['ok' => false,
-                'mensaje' => 'El lote ' . $lote->id . ' no ingresó a stock'
+                'mensaje' => 'El lote ' . $lote->codigo . ' no ingresó a stock'
                     . ($aux_etapa ? ' (quedó en la etapa ' . $aux_etapa . ')' : '')
                     . '. Solo se puede reasignar producción terminada.']);
         }
@@ -275,6 +278,13 @@ class ProdReasignacionController extends Controller
         if (!$lote) {
             return $this->volver($aux_errLote);
         }
+        /* El codigo con que el operario conoce el lote (OT-OP-Lote): es lo que
+           acaba de escribir y lo que dice la etiqueta, asi que es como hay que
+           nombrarselo en todos los mensajes de esta funcion. Se resuelve UNA vez
+           y aqui, antes de abrir cualquier transaccion: dentro, una consulta que
+           solo sirve para armar texto haria caer el catch sobre algo ya
+           confirmado y el operario veria un error con la reasignacion guardada. */
+        $aux_cod = $lote->codigo;
 
         /* Cantidad a reasignar. Puede ser una parte del lote: de 600 unidades,
            400 a una nota de venta y el resto queda disponible. Antes se exigia el
@@ -337,7 +347,7 @@ class ProdReasignacionController extends Controller
             /* b.tipo = 2 arriba: si no hay saldo en bodega de almacenamiento, o
                se despacho, o el lote nunca llego a stock porque es de una etapa
                intermedia. */
-            return $this->volver('El lote ' . $lote->id . ' no tiene material en stock: fue despachado, o es de una etapa intermedia de producción.');
+            return $this->volver('El lote ' . $aux_cod . ' no tiene material en stock: fue despachado, o es de una etapa intermedia de producción.');
         }
 
         /* Cuanto se puede entregar de este lote: su saldo en bodega, menos lo
@@ -360,7 +370,7 @@ class ProdReasignacionController extends Controller
             if ($aux_yaEntregado > 0) {
                 $aux_motivo[] = number_format($aux_yaEntregado, 2, ',', '.') . ' ya entregados en otra reasignación';
             }
-            return $this->volver('El lote ' . $lote->id . ' no tiene nada disponible: de '
+            return $this->volver('El lote ' . $aux_cod . ' no tiene nada disponible: de '
                 . number_format($aux_saldo, 2, ',', '.') . ' en bodega hay '
                 . implode(' y ', $aux_motivo) . '.');
         }
@@ -370,7 +380,7 @@ class ProdReasignacionController extends Controller
                 . number_format($aux_disponible, 2, ',', '.') . '.');
         }
         if ($aux_cant > $aux_disponible + 0.01) {
-            return $this->volver('No alcanza: del lote ' . $lote->id . ' solo hay '
+            return $this->volver('No alcanza: del lote ' . $aux_cod . ' solo hay '
                 . number_format($aux_disponible, 2, ',', '.') . ' disponibles y está intentando entregar '
                 . number_format($aux_cant, 2, ',', '.') . '.');
         }
@@ -396,7 +406,7 @@ class ProdReasignacionController extends Controller
             ]);
             DB::commit();
             return redirect()->route('prodreasignacion')
-                ->with('mensaje', number_format($aux_cant, 2, ',', '.') . ' del lote ' . $lote->id
+                ->with('mensaje', number_format($aux_cant, 2, ',', '.') . ' del lote ' . $aux_cod
                     . ' entregados. La nota de venta de origen deja de contar con esa cantidad y se le avisará a quien haga su solicitud de despacho.');
         } catch (\Exception $e) {
             DB::rollBack();
