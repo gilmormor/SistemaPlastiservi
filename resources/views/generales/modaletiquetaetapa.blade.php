@@ -25,8 +25,13 @@
                 </h4>
             </div>
             <div class="modal-body" style="padding:0; height:340px; overflow:auto;">
+                {{-- display:block: un iframe es inline por defecto y el navegador le
+                     reserva debajo el hueco del descender de la linea (unos 4px). Con
+                     el iframe midiendo lo mismo que su caja -340px- esos pocos pixeles
+                     de mas bastaban para que apareciera una barra de scroll vertical
+                     que no llevaba a ninguna parte: no hay nada mas abajo. --}}
                 <iframe id="ifrEtiquetaEtapa" name="ifrEtiquetaEtapa" src="about:blank"
-                        style="width:100%; height:340px; border:none;"
+                        style="width:100%; height:340px; border:none; display:block;"
                         sandbox="allow-scripts allow-same-origin allow-popups allow-modals">
                 </iframe>
             </div>

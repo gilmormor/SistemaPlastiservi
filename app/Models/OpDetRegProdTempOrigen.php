@@ -166,7 +166,11 @@ class OpDetRegProdTempOrigen extends Model
             ->orderBy('id', 'asc')
             ->get();
 
-        return $lotes->map(function ($lote) use ($excludeTempId) {
+        /* Codigo OT-OP-Lote de todos los lotes de una vez: la pantalla lo
+           muestra en lugar del id suelto y asi no se consulta uno por uno. */
+        $aux_codigos = OpDetRegProd::codigosDeIds($lotes->pluck('id')->all());
+
+        return $lotes->map(function ($lote) use ($excludeTempId, $aux_codigos) {
             $consumidoDef = (float) OpDetRegProdOrigen::where('opdetregprod_origen_id', $lote->id)->sum('kg');
 
             $reservadoQuery = self::where('opdetregprod_id', $lote->id)
@@ -208,6 +212,9 @@ class OpDetRegProdTempOrigen extends Model
 
             return [
                 'id'             => $lote->id,
+                /* Codigo con que el operario ve el lote en todo el modulo
+                   (OT-OP-Lote). El id se mantiene: es el que viaja al guardar. */
+                'codigo'         => isset($aux_codigos[$lote->id]) ? $aux_codigos[$lote->id] : (string) $lote->id,
                 'disponible_kg'  => round($disponible, 2),
                 'disponible_cant'=> $dispCant,
                 /* unidades por kilo del lote: con esto la etapa siguiente sabe

@@ -123,11 +123,16 @@ function renderLotesOrigen() {
         /* data-rot: el rotulo de la columna. En un telefono la tabla se dibuja
            como tarjetas apiladas -ver el CSS de form.blade.php- y la cabecera
            desaparece, asi que cada celda tiene que decir de que es. */
+        /* Se muestra el codigo OT-OP-Lote (p.ej. 3-3-18), que es como el
+           operario ve el lote en la etiqueta y en el resto del modulo. El id
+           suelto solo viaja dentro del onclick: escrito en el texto del
+           enlace, el navegador leeria 3-3-18 como una RESTA. */
+        var aux_cod = lote.codigo || lote.id;
         $tr.append(
             '<td data-rot="Lote"><a class="btn-accion-tabla tooltipsC" style="cursor:pointer;" ' +
-            'title="Ver la etiqueta de este lote" ' +
+            'title="Ver la etiqueta del lote ' + aux_cod + '" ' +
             'onclick="verEtiquetaEtapaConPermiso(' + lote.id + ')">' +
-            '<strong>#' + lote.id + '</strong></a></td>'
+            '<strong>' + aux_cod + '</strong></a></td>'
         );
         $tr.append(
             '<td data-rot="Origen">registrado por ' + (lote.registrado_por || '—') +
@@ -363,7 +368,8 @@ function pintarPieLoteOrigen(sumaProd, sumaScrap) {
         queda  = 0;
     }
 
-    $("#lote-origen-saldo-nro").text('#' + lote.id);
+    /* El mismo codigo OT-OP-Lote que se muestra en la tabla, no el id suelto. */
+    $("#lote-origen-saldo-nro").text(lote.codigo || lote.id);
     $("#lote-origen-saldo-disp").text(MASKLA(disponible, 2));
     $("#lote-origen-saldo-usa").text(MASKLA(usa, 2));
     $("#lote-origen-saldo-queda").text(MASKLA(queda, 2));
