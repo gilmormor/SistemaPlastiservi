@@ -108,6 +108,17 @@ class OtItemProgramacionController extends Controller
     public function aprobar(OpStoreRequest $request, OpDetService $service)
     {
         if ($request->ajax()) {
+            /* Permiso, no solo ajax: esta ruta crea la OP / cierra el item y
+               puede consumir la habilitacion financiera de la nota de venta.
+               Se responde JSON -lo que espera esta pantalla- en vez de
+               abort(403), que el JS no sabe mostrar. */
+            if (!can('listar-programacion-item-ot', false)) {
+                return response()->json([
+                    'id' => 0,
+                    'mensaje' => 'No tiene permiso para realizar esta accion.',
+                    'tipo_alert' => 'error'
+                ]);
+            }
             //dd($request->EtapasProduccion[0]);
             //dd($request);
             //dd($request->otdet_id);
@@ -160,9 +171,10 @@ class OtItemProgramacionController extends Controller
                     'tipo_alert' => 'error'
                 ]);
             }
-            $request1->merge(['deldesbloqueo' => 1]);
-            $request1->request->set('deldesbloqueo', 1);
-            $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
+            /* La habilitacion NO se gasta aqui. Cobranza habilita la NOTA DE
+               VENTA, no un item: consumirla en el primero dejaba bloqueados los
+               demas y habia que pedirla otra vez por cada uno. Se decide despues
+               del commit, cuando ya se sabe si quedo algo pendiente. */
 
             //dd($request);
 
@@ -290,6 +302,30 @@ class OtItemProgramacionController extends Controller
 
                 DB::commit();
 
+                /* Ahora si: la habilitacion se gasta SOLO si con esto ya no queda
+                   nada por programar ni cerrar en esta nota de venta. Va despues
+                   del commit a proposito: antes, lo que se acaba de hacer contaria
+                   como pendiente y no se gastaria nunca. */
+                try {
+                    if(isset($ot->otnotaventa)
+                       and !(new \App\Services\HabilitacionNvService)->quedaPorProgramar($ot->otnotaventa->notaventa_id)){
+                        $request1->merge(['deldesbloqueo' => 1]);
+                        $request1->request->set('deldesbloqueo', 1);
+                        clienteBloqueado($ot->cliente_id,0,$request1);
+                    }
+                } catch (\Throwable $e) {
+                    /* \Throwable y no \Exception: un error fatal de PHP no es
+                       una excepcion y dejaba un 500 sobre algo ya confirmado en
+                       base; al reintentar se duplicaria lo guardado.
+                       Lo guardado ya esta confirmado: si falla el consumo no se le
+                       devuelve un error al usuario -lo haria repetir algo ya hecho-.
+                       Se anota y la habilitacion se conserva; cobranza puede
+                       retirarla a mano desde donde la creo. */
+                    \Log::error('No se pudo consumir la habilitacion de la NV '
+                        . $ot->otnotaventa->notaventa_id . ' al programar el otdet '
+                        . $otdet->id . ': ' . $e->getMessage());
+                }
+
                 return response()->json([
                     'mensaje' => 'Registro guardado con éxito.',
                     'status'  => '0',
@@ -313,6 +349,17 @@ class OtItemProgramacionController extends Controller
     public function cerraropdet(Request $request, OpDetService $service)
     {
         if ($request->ajax()) {
+            /* Permiso, no solo ajax: esta ruta crea la OP / cierra el item y
+               puede consumir la habilitacion financiera de la nota de venta.
+               Se responde JSON -lo que espera esta pantalla- en vez de
+               abort(403), que el JS no sabe mostrar. */
+            if (!can('listar-programacion-item-ot', false)) {
+                return response()->json([
+                    'id' => 0,
+                    'mensaje' => 'No tiene permiso para realizar esta accion.',
+                    'tipo_alert' => 'error'
+                ]);
+            }
             //dd($request->obs);
             $otdet = OtDet::findOrFail($request->otdet_id);
 
@@ -338,6 +385,16 @@ class OtItemProgramacionController extends Controller
             $request1->request->set('modulo_id', 35);
             $request1->merge(['deldesbloqueo' => 0]);
             $request1->request->set('deldesbloqueo', 0);
+            /* La nota de venta, que aqui no se enviaba: el modulo 35 tiene
+               stamodapl = 1, asi que clienteBloqueado() busca la habilitacion
+               POR nota de venta. Sin este dato la buscaba con notaventa_id nulo,
+               no la encontraba nunca, y un cliente al que cobranza SI habia
+               habilitado no podia cerrar la programacion. Mismo patron que
+               aprobar(). */
+            if(isset($ot->otnotaventa)){
+                $request1->merge(['notaventa_id' => $ot->otnotaventa->notaventa_id]);
+                $request1->request->set('notaventa_id', $ot->otnotaventa->notaventa_id);
+            }
             $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
             if(!is_null($clibloq["bloqueo"])){
                 /* return redirect('ot')->with([
@@ -350,9 +407,10 @@ class OtItemProgramacionController extends Controller
                     'tipo_alert' => 'error'
                 ]);
             }
-            $request1->merge(['deldesbloqueo' => 1]);
-            $request1->request->set('deldesbloqueo', 1);
-            $clibloq = clienteBloqueado($ot->cliente_id,0,$request1);
+            /* La habilitacion NO se gasta aqui. Cobranza habilita la NOTA DE
+               VENTA, no un item: consumirla en el primero dejaba bloqueados los
+               demas y habia que pedirla otra vez por cada uno. Se decide despues
+               del commit, cuando ya se sabe si quedo algo pendiente. */
 
 
             DB::beginTransaction();
@@ -372,6 +430,30 @@ class OtItemProgramacionController extends Controller
                 }
 
                 DB::commit();
+
+                /* Ahora si: la habilitacion se gasta SOLO si con esto ya no queda
+                   nada por programar ni cerrar en esta nota de venta. Va despues
+                   del commit a proposito: antes, lo que se acaba de hacer contaria
+                   como pendiente y no se gastaria nunca. */
+                try {
+                    if(isset($ot->otnotaventa)
+                       and !(new \App\Services\HabilitacionNvService)->quedaPorProgramar($ot->otnotaventa->notaventa_id)){
+                        $request1->merge(['deldesbloqueo' => 1]);
+                        $request1->request->set('deldesbloqueo', 1);
+                        clienteBloqueado($ot->cliente_id,0,$request1);
+                    }
+                } catch (\Throwable $e) {
+                    /* \Throwable y no \Exception: un error fatal de PHP no es
+                       una excepcion y dejaba un 500 sobre algo ya confirmado en
+                       base; al reintentar se duplicaria lo guardado.
+                       Lo guardado ya esta confirmado: si falla el consumo no se le
+                       devuelve un error al usuario -lo haria repetir algo ya hecho-.
+                       Se anota y la habilitacion se conserva; cobranza puede
+                       retirarla a mano desde donde la creo. */
+                    \Log::error('No se pudo consumir la habilitacion de la NV '
+                        . $ot->otnotaventa->notaventa_id . ' al cerrar el otdet '
+                        . $otdet->id . ': ' . $e->getMessage());
+                }
 
                 return response()->json([
                     'mensaje' => 'Registro guardado con éxito.',

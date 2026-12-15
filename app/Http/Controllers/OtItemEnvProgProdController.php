@@ -158,13 +158,15 @@ class OtItemEnvProgProdController extends Controller
                    el item que se acaba de enviar contaria como pendiente y la
                    habilitacion no se gastaria nunca. */
                 try {
-                    if(isset($ot->otnotaventa) and !$this->quedaItemPorEnviar($ot->otnotaventa->notaventa_id)){
+                    if(isset($ot->otnotaventa) and !(new \App\Services\HabilitacionNvService)->quedaPorEnviar($ot->otnotaventa->notaventa_id)){
                         $request1->merge(['deldesbloqueo' => 1]);
                         $request1->request->set('deldesbloqueo', 1);
                         clienteBloqueado($ot->cliente_id,0,$request1);
                     }
-                } catch (\Exception $e) {
-                    /* El envio ya quedo guardado: si falla el consumo de la
+                } catch (\Throwable $e) {
+                    /* \Throwable y no \Exception: un error fatal de PHP no es
+                       una excepcion y dejaba un 500 sobre un envio ya guardado.
+                       El envio ya quedo guardado: si falla el consumo de la
                        habilitacion no se le devuelve un error al usuario -lo
                        haria reintentar un envio que ya se hizo-. Se anota y la
                        habilitacion se queda viva; cobranza puede retirarla a
@@ -195,82 +197,6 @@ class OtItemEnvProgProdController extends Controller
 
             
         }
-    }
-
-    /**
-     * Queda algo por enviar a programacion en esta nota de venta?
-     *
-     * Dos cosas cuentan como pendiente:
-     *
-     *   a) Un item que YA esta en una OT viva y no anulada y todavia no se
-     *      envio del todo (sta_envprog <> 2). Se mira el estado del propio
-     *      otdet, que es la misma definicion que usa el listado de esta
-     *      pantalla: no se reconstruye el numero por otro camino.
-     *
-     *   b) Una linea de la nota de venta que requiere fabricacion, todavia no
-     *      tiene OT, y le queda saldo por fabricar. Decidido con el usuario el
-     *      15/12/2026: la habilitacion se conserva hasta que ese item se cree,
-     *      se apruebe y se envie.
-     *
-     * El saldo NO se compara contra notaventadetalle.cant: la OT no se crea con
-     * esa cantidad sino con el saldo (cant + cantext - lo ya solicitado a
-     * despacho, ver otnv/form.blade.php). Comparar contra cant dejaba la
-     * habilitacion viva para siempre en toda linea que ya tuviera solicitud de
-     * despacho -69.476 de 80.493 lineas de la base-, es decir el candado
-     * financiero no volvia a cerrarse nunca. Lo solicitado se lee de
-     * vista_sumsoldespdet, que es de donde lo lee la propia OT: una sola
-     * definicion del numero.
-     *
-     * El enlace linea a linea sale de otdetnvdet, la tabla puente que escribe
-     * OtNvController al crear la OT.
-     */
-    private function quedaItemPorEnviar($notaventa_id)
-    {
-        if (empty($notaventa_id)) {
-            /* Sin nota de venta no se puede comprobar nada: se conserva la
-               habilitacion. Fallar hacia el lado que NO gasta el comodin. */
-            return true;
-        }
-
-        /* a) items ya en una OT, sin terminar de enviar */
-        $aux_enot = \DB::selectOne("
-            SELECT COUNT(*) AS pendientes
-              FROM otdet od
-             INNER JOIN ot          ON ot.id  = od.ot_id      AND ot.deleted_at IS NULL
-             INNER JOIN otnotaventa onv ON onv.ot_id = ot.id  AND onv.deleted_at IS NULL
-             WHERE onv.notaventa_id        = ?
-               AND od.requiere_fabricacion = 1
-               AND (od.sta_envprog IS NULL OR od.sta_envprog <> 2)
-               AND od.deleted_at IS NULL
-               AND NOT EXISTS (SELECT 1 FROM otanul an
-                                WHERE an.ot_id = ot.id AND an.deleted_at IS NULL)
-        ", [$notaventa_id]);
-        if ($aux_enot && $aux_enot->pendientes > 0) {
-            return true;
-        }
-
-        /* b) lineas que requieren fabricacion, sin OT todavia y con saldo */
-        $aux_sinot = \DB::selectOne("
-            SELECT COUNT(*) AS pendientes
-              FROM notaventadetalle nvd
-              LEFT  JOIN notaventadetalleext ext ON ext.notaventadetalle_id = nvd.id
-              LEFT  JOIN vista_sumsoldespdet vsd ON vsd.notaventadetalle_id = nvd.id
-             WHERE nvd.notaventa_id         = ?
-               AND nvd.requiere_fabricacion = 1
-               AND nvd.deleted_at IS NULL
-               AND (nvd.cant + COALESCE(ext.cantext,0) - COALESCE(vsd.cantsoldesp,0)) > 0.001
-               AND NOT EXISTS (
-                     SELECT 1
-                       FROM otdetnvdet odn
-                      INNER JOIN otdet od2       ON od2.id   = odn.otdet_id AND od2.deleted_at IS NULL
-                      INNER JOIN ot ot2          ON ot2.id   = od2.ot_id    AND ot2.deleted_at IS NULL
-                      WHERE odn.notaventadetalle_id = nvd.id
-                        AND odn.deleted_at IS NULL
-                        AND NOT EXISTS (SELECT 1 FROM otanul an2
-                                         WHERE an2.ot_id = ot2.id AND an2.deleted_at IS NULL))
-        ", [$notaventa_id]);
-
-        return $aux_sinot && $aux_sinot->pendientes > 0;
     }
 
     public function calcularPeso(Request $request){
