@@ -122,7 +122,7 @@
         </div>
         <div class="col-xs-6 col-sm-2">
             <label>Lote</label>
-            <input type="text" class="form-control numerico-entero" id="lote_id" placeholder="Ej: 43"/>
+            <input type="text" class="form-control" id="lote_id" placeholder="Ej: 1-1-3" maxlength="30"/>
         </div>
         <div class="col-xs-6 col-sm-2">
             <label>Cód. Producto</label>

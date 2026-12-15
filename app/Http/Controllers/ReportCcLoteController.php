@@ -21,10 +21,12 @@ class ReportCcLoteController extends Controller
     // Sin permiso propio: cualquier usuario autenticado puede consultarlo (ya tiene acceso al despacho).
     public function consultar(Request $request)
     {
-        $loteId = (int)$request->opdetregprod_id;
-        if (!$loteId) {
-            return response('<div class="alert alert-warning">Ingrese un número de lote válido.</div>', 422);
+        $aux_tecleado = $request->input('tecleado') == 1;
+        list($aux_lote, $aux_errLote) = \App\Models\OpDetRegProd::porTexto($request->opdetregprod_id, $aux_tecleado);
+        if (!$aux_lote) {
+            return response('<div class="alert alert-warning">' . e($aux_errLote) . '</div>', 422);
         }
+        $loteId = $aux_lote->id;
 
         $data = $this->obtenerDatos($loteId);
 
@@ -38,7 +40,7 @@ class ReportCcLoteController extends Controller
     public function exportPdf(Request $request)
     {
         can('reporte-cc-lote');
-        $loteId = (int)$request->opdetregprod_id;
+        $loteId = \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id);
         if (!$loteId) {
             abort(422, 'ID de lote requerido.');
         }

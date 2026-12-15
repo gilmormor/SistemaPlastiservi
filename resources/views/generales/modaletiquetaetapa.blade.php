@@ -16,7 +16,7 @@
 {{-- Modal etiqueta de etapa (Reg. Prod.), usado por verEtiquetaEtapaConPermiso() en general.js.
      Requiere solo que la página incluya general.js. --}}
 <div class="modal fade modal-etiqueta" id="modalEtiquetaEtapa" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document" style="width:440px; max-width:95%;">
+    <div class="modal-dialog" role="document" style="width:440px; max-width:calc(100% - 20px);">
         <div class="modal-content" style="border-radius:6px; overflow:hidden;">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>

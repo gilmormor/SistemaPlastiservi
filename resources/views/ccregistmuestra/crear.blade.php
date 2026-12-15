@@ -30,7 +30,7 @@ CC — Nueva Muestra
                 <div class="row" style="background:#f9f9f9; padding:10px; border-radius:4px; margin-bottom:10px;">
                     <div class="col-xs-12 col-sm-2">
                         <strong>Reg. Producción:</strong><br>
-                        <span class="label label-default" style="font-size:14px;">#{{ $reg->id }}</span>
+                        <span class="label label-default" style="font-size:14px;">{{ \App\Models\OpDetRegProd::codigoDeId($reg->id) }}</span>
                     </div>
                     <div class="col-xs-12 col-sm-2">
                         <strong>OP / OT:</strong><br>

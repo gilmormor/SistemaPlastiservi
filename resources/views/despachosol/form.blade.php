@@ -1140,6 +1140,13 @@
                                                             </div>
                                                         </td>
                                                     </tr>
+                                                    {{-- Los codigos de lote, de una vez. codigoDeId() guarda lo
+                                                         que ya consulto, pero la PRIMERA vez de cada lote seria una
+                                                         consulta: con muchos lotes en pantalla eso es un N+1. Aqui se
+                                                         piden todos juntos y el bucle ya los encuentra servidos, sin
+                                                         escribir una segunda definicion del codigo. --}}
+                                                    <?php \App\Models\OpDetRegProd::codigosDeIds(
+                                                            collect($lotesRow)->pluck('opdetregprod_id')->all()); ?>
                                                     {{-- Sub-filas de lotes de producción para trazabilidad granular --}}
                                                     @foreach($lotesRow as $loteRow)
                                                     <?php
@@ -1159,7 +1166,7 @@
                                                             <input type="hidden" name="opdetregprod_nvdet_id[]" value="{{$detalle->id}}"/>
                                                         </td>
                                                         <td colspan="2" style="padding:1px 6px;font-size:10px;text-align:left;vertical-align:middle;">
-                                                            <span style="color:#888;">↳ Lote #{{$loteRow->opdetregprod_id}}</span>
+                                                            <span style="color:#888;">↳ Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</span>
                                                             <span style="color:#bbb;" title="Total producido: {{$loteRow->cant_lote}} | Ya despachado: {{$loteRow->cant_despachada}}">(disp. {{$loteRow->cant_disponible}} un)</span>
                                                             @if($loteBlocked)
                                                                 @if($sinMuestraCC && !$ccVal['rechazado'])
@@ -1168,7 +1175,7 @@
                                                                         title="Alguna etapa de la cadena de producción requiere muestra CC y no la tiene. Etapa(s): {{implode(', ', $ccVal['etapas_problema'])}}">
                                                                         <i class="fa fa-ban"></i> Sin muestra CC requerida
                                                                         <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
-                                                                           style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción #{{$loteRow->opdetregprod_id}}"><i class="fa fa-tag"></i> Lote-{{$loteRow->opdetregprod_id}}</a>
+                                                                           style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
                                                                         &nbsp;<a href="javascript:void(0);" onclick="verDetalleCCLote({{$loteRow->opdetregprod_id}})"
                                                                            style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver todas las etapas y su estado CC para este lote"><i class="fa fa-search"></i> Ver etapas CC</a>
                                                                     </span>
@@ -1183,7 +1190,7 @@
                                                                                style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver PDF muestra CC #{{trim($mId)}}">#{{trim($mId)}}</a>{{ !$loop->last ? ',' : '' }}
                                                                         @endforeach
                                                                         <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
-                                                                           style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción #{{$loteRow->opdetregprod_id}}"><i class="fa fa-tag"></i> Lote-{{$loteRow->opdetregprod_id}}</a>
+                                                                           style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
                                                                     </span>
                                                                 @endif
                                                             @elseif($loteDesbloqueado)
@@ -1197,7 +1204,7 @@
                                                                            style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver PDF muestra CC #{{trim($mId)}}">#{{trim($mId)}}</a>{{ !$loop->last ? ',' : '' }}
                                                                     @endforeach
                                                                     <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
-                                                                       style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción #{{$loteRow->opdetregprod_id}}"><i class="fa fa-tag"></i> Lote-{{$loteRow->opdetregprod_id}}</a>
+                                                                       style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
                                                                 </span>
                                                             @elseif($loteConObs)
                                                                 @php $idsObs = $ccVal['ids_con_obs'] ? explode(', ', $ccVal['ids_con_obs']) : []; @endphp
@@ -1209,7 +1216,7 @@
                                                                            style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver PDF muestra CC #{{trim($mId)}}">#{{trim($mId)}}</a>{{ !$loop->last ? ',' : '' }}
                                                                     @endforeach
                                                                     <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
-                                                                       style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción #{{$loteRow->opdetregprod_id}}"><i class="fa fa-tag"></i> Lote-{{$loteRow->opdetregprod_id}}</a>
+                                                                       style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
                                                                 </span>
                                                             @endif
                                                         </td>

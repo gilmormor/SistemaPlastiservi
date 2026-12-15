@@ -63,7 +63,7 @@ class CcDesbloqueoController extends Controller
         // Filtro: ID lote / reg. prod.
         if ($request->filled('opdetregprod_id')) {
             $where .= " AND odrp.id = ?";
-            $params[] = intval($request->opdetregprod_id);
+            $params[] = \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id, true);
         }
 
         // Filtro: Fecha desde

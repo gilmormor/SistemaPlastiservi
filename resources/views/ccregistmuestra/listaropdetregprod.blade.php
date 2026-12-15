@@ -60,8 +60,8 @@ CC — Buscar Registro de Producción
                                 </div>
                                 <div class="col-xs-12 col-md-2 col-sm-2">
                                     <div class="form-group">
-                                        <label>ID Reg. Prod.:</label>
-                                        <input type="number" class="form-control" name="opdetregprod_id" id="opdetregprod_id" placeholder="Ej: 126">
+                                        <label>Lote:</label>
+                                        <input type="text" class="form-control" name="opdetregprod_id" id="opdetregprod_id" placeholder="Ej: 2-2-16" maxlength="30">
                                     </div>
                                 </div>
                                 <div class="col-xs-12 col-md-3 col-sm-3">
@@ -130,7 +130,7 @@ CC — Buscar Registro de Producción
                     <table class="table display table-condensed table-hover table-bordered" id="tabla-opdetregprod" data-page-length="25">
                         <thead>
                             <tr>
-                                <th class="width70 tooltipsC" title="ID Registro Producción">ID Reg</th>
+                                <th class="width70 tooltipsC" title="Codigo de lote: OT-OP-Lote. Pulse para ver la etiqueta">Lote</th>
                                 <th>Fecha</th>
                                 <th class="tooltipsC" title="Orden de Producción / Orden de Trabajo">OP / OT</th>
                                 <th>Producto</th>
@@ -155,4 +155,6 @@ CC — Buscar Registro de Producción
 </div>
 
 @include('generales.buscarclientebd')
+{{-- El modal donde se abre la etiqueta al pulsar el codigo de lote. --}}
+@include('generales.modaletiquetaetapa')
 @endsection

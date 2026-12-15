@@ -306,11 +306,17 @@ class OpSeguimientoController extends Controller
             $rowsOrig = DB::select("
                 SELECT o.opdetregprod_id        AS reg_id,
                        o.opdetregprod_origen_id AS lote_id,
+                       -- Codigo OT-OP-Lote del lote padre, armado por el SQL del
+                       -- modelo: una sola definicion para toda la aplicacion.
+                       " . \App\Models\OpDetRegProd::sqlCodigo('otd.ot_id', 'od.op_id', 'rp.id') . " AS lote_codigo,
                        o.kg, o.cant,
                        ep.nombre                AS etapa_nombre
                 FROM   opdetregprod_origen o
                 INNER  JOIN opdetregprod rp ON rp.id = o.opdetregprod_origen_id
                 LEFT   JOIN etapaprod    ep ON ep.id = rp.etapaprod_id
+                LEFT   JOIN opdet        od ON od.id = rp.opdet_id
+                LEFT   JOIN op              ON op.id = od.op_id
+                LEFT   JOIN otdet       otd ON otd.id = op.otdet_id
                 WHERE  o.opdetregprod_id IN ($idsStr)
                 ORDER  BY o.opdetregprod_origen_id
             ");
@@ -322,11 +328,18 @@ class OpSeguimientoController extends Controller
             $rowsDest = DB::select("
                 SELECT o.opdetregprod_origen_id AS reg_id,
                        o.opdetregprod_id        AS hijo_id,
+                       -- Codigo del lote HIJO. Sin esto, la misma fila decia
+                       -- \"Viene de: Lote 2-2-13\" y \"Alimenta a: Lote-15\": dos
+                       -- formas del mismo identificador, una al lado de la otra.
+                       " . \App\Models\OpDetRegProd::sqlCodigo('otd.ot_id', 'od.op_id', 'rh.id') . " AS hijo_codigo,
                        o.kg, o.cant,
                        ep.nombre                AS etapa_nombre
                 FROM   opdetregprod_origen o
                 INNER  JOIN opdetregprod rh ON rh.id = o.opdetregprod_id
                 LEFT   JOIN etapaprod    ep ON ep.id = rh.etapaprod_id
+                LEFT   JOIN opdet        od ON od.id = rh.opdet_id
+                LEFT   JOIN op              ON op.id = od.op_id
+                LEFT   JOIN otdet       otd ON otd.id = op.otdet_id
                 WHERE  o.opdetregprod_origen_id IN ($idsStr)
                   AND  ISNULL(rh.deleted_at)
                 ORDER  BY o.opdetregprod_id

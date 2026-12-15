@@ -59,11 +59,16 @@ class EtapaExternaController extends Controller
      * Lanza excepcion con mensaje legible si el lote no sirve, para que el
      * supervisor sepa por que y no quede una pantalla en blanco.
      */
-    private function datosLote($opdetregprod_id)
+    private function datosLote($opdetregprod_id, $aux_exigirCodigo = false)
     {
-        $lote = OpDetRegProd::find($opdetregprod_id);
+        /* porTexto() y NO find(): aqui llega lo que el operario escribio, y
+           desde que la pantalla muestra el codigo OT-OP-Lote eso es lo que
+           copia de la etiqueta. find('2-2-16') no da error -MySQL lo trunca a
+           2- y devolveria OTRO lote, de otro producto y otro cliente, desde el
+           que se imprimen la planilla y las etiquetas de paquete. */
+        list($lote, $aux_error) = OpDetRegProd::porTexto($opdetregprod_id, $aux_exigirCodigo);
         if (!$lote) {
-            throw new \Exception('No existe el lote ' . $opdetregprod_id . '.');
+            throw new \Exception($aux_error);
         }
         /* Solo lotes aprobados: la planilla manda a procesar material real, y un
            registro pendiente o rechazado todavia puede cambiar de cantidad o
@@ -266,7 +271,7 @@ class EtapaExternaController extends Controller
     {
         can('listar-etapa-externa');
         try {
-            $aux_datos = $this->datosLote($id);
+            $aux_datos = $this->datosLote($id, true);
         } catch (\Exception $e) {
             return response()->json(['ok' => false, 'mensaje' => $e->getMessage()]);
         }
@@ -278,6 +283,9 @@ class EtapaExternaController extends Controller
             'ok'    => true,
             'lote'  => [
                 'id'            => $lote->id,
+                /* El codigo OT-OP-Lote lo arma el modelo y viaja ya hecho: el
+                   javascript no conoce la forma del codigo ni tiene por que. */
+                'codigo'        => $lote->codigo,
                 'ot_id'         => $aux_datos['ot']->id,
                 'op_id'         => $aux_datos['op']->id,
                 'opdet_id'      => $aux_datos['opdet']->id,
@@ -295,9 +303,9 @@ class EtapaExternaController extends Controller
             'etapaprod_nombre' => $aux_datos['etapaprod_nombre'],
             'maquinas'         => $this->maquinasEtapa($aux_datos['etapaprod_id']),
             'operarios'        => $this->operariosEtapa($aux_datos['etapaprod_id']),
-            'planillas'        => $this->historialPlanillas($id),
-            'etiquetas'        => $this->historialEtiquetas($id),
-            'destinos'         => $this->destinosLote($id),
+            'planillas'        => $this->historialPlanillas($lote->id),
+            'etiquetas'        => $this->historialEtiquetas($lote->id),
+            'destinos'         => $this->destinosLote($lote->id),
         ]);
     }
 
@@ -350,9 +358,14 @@ class EtapaExternaController extends Controller
         ", [$opdetregprod_id]);
 
         $aux_salida = [];
+        $aux_codigos = \App\Models\OpDetRegProd::codigosDeIds(
+            array_map(function ($d) { return $d->destino_id; }, $aux_definitivos)
+        );
         foreach ($aux_definitivos as $d) {
             $aux_salida[] = [
                 'id'       => $d->destino_id,
+                'codigo'   => isset($aux_codigos[$d->destino_id])
+                                ? $aux_codigos[$d->destino_id] : $d->destino_id,
                 'tipo'     => 'lote',          // registro ya aprobado
                 'etapa'    => $d->etapa,
                 'operario' => $d->operario,
@@ -602,6 +615,12 @@ class EtapaExternaController extends Controller
             ->leftJoin('etapaprod as ep', 'ep.id', '=', 'e.etapaprod_id')
             ->whereNull('e.deleted_at')
             ->select('e.id', 'e.opdetregprod_id', 'e.etapaextplanilla_id', 'e.fecha',
+                     DB::raw("(SELECT " . \App\Models\OpDetRegProd::sqlCodigo('otd.ot_id', 'od.op_id', 'rp.id') . "
+                                 FROM   opdetregprod rp
+                                 LEFT   JOIN opdet od  ON od.id  = rp.opdet_id
+                                 LEFT   JOIN op        ON op.id  = od.op_id
+                                 LEFT   JOIN otdet otd ON otd.id = op.otdet_id
+                                WHERE  rp.id = e.opdetregprod_id) as lote_codigo"),
                      'e.turno', 'e.kilos', 'e.unidades', 'e.cantidad', 'e.obs',
                      'e.created_at', 'm.nombre as maquina', 'o.nombre as operario',
                      'u.nombre as usuario', 'ep.nombre as etapa',
@@ -609,15 +628,20 @@ class EtapaExternaController extends Controller
                         varios cuando el lote se proceso en mas de una vez, por
                         eso van concatenados. Derivado del FIFO entre etapas:
                         el modulo no guarda este dato (ver destinosLote). */
-                     DB::raw("(SELECT GROUP_CONCAT(oo.opdetregprod_id ORDER BY oo.opdetregprod_id SEPARATOR ', ')
+                     DB::raw("(SELECT GROUP_CONCAT(CONCAT(oo.opdetregprod_id, '|',
+                                             " . \App\Models\OpDetRegProd::sqlCodigo('otd2.ot_id', 'od2.op_id', 'rr.id') . ")
+                                             ORDER BY oo.opdetregprod_id SEPARATOR ', ')
                                FROM   opdetregprod_origen oo
                                INNER  JOIN opdetregprod rr ON rr.id = oo.opdetregprod_id
                                                           AND ISNULL(rr.deleted_at)
+                               LEFT   JOIN opdet od2  ON od2.id  = rr.opdet_id
+                               LEFT   JOIN op op2     ON op2.id  = od2.op_id
+                               LEFT   JOIN otdet otd2 ON otd2.id = op2.otdet_id
                                WHERE  oo.opdetregprod_origen_id = e.opdetregprod_id) as destinos"));
 
         // Filtros opcionales de la pantalla
         if (!empty($request->opdetregprod_id)) {
-            $query->where('e.opdetregprod_id', intval($request->opdetregprod_id));
+            $query->where('e.opdetregprod_id', \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id, true));
         }
         /* Las fechas llegan en formato chileno desde el datepicker. Mismo
            tratamiento que usa consultaopdet en el registro de produccion. */

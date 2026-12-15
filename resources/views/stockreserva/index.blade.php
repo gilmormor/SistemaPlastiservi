@@ -49,8 +49,8 @@ Reserva de Stock
                         </div>
                         <div class="col-xs-12 col-md-6">
                             <label for="sr-lote">Lote <small class="text-muted">(opcional)</small></label>
-                            <input type="text" name="opdetregprod_id" id="sr-lote" class="form-control"
-                                   placeholder="N° de lote, si quiere apartar uno en particular">
+                            <input type="text" name="opdetregprod_id" id="sr-lote" class="form-control" maxlength="30"
+                                   placeholder="Lote (ej: 1-1-3), si quiere apartar uno en particular">
                             <small class="text-muted">
                                 El stock que entró por carga de inventario no tiene lote: deje el campo vacío.
                             </small>

@@ -196,8 +196,15 @@ $(document).ready(function () {
     });
 
     // Campos numéricos — solo dígitos
-    $('#opdetregprod_id, #ot_id, #op_id, #notaventa_id').on('input', function () {
+    $('#ot_id, #op_id, #notaventa_id').on('input', function () {
         $(this).val($(this).val().replace(/[^0-9]/g, ''));
+    });
+        /* El codigo de lote lleva separadores: ademas de digitos se admite el
+           guion. Antes este replace lo borraba mientras se escribia y el
+           codigo no se podia teclear. Lo que no cuadre lo rechaza el servidor
+           (OpDetRegProd::porTexto / idDeTexto), que es quien debe decidirlo. */
+    $('#opdetregprod_id').on('input', function () {
+        $(this).val($(this).val().replace(/[^0-9\-]/g, ''));
     });
 
     // Producto — solo dígitos y coma

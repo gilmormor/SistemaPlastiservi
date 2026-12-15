@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OpDetRegProd;
 use App\Models\EtapaProd;
 use App\Models\Producto;
 use App\Models\Seguridad\Usuario;
@@ -144,7 +145,11 @@ class AprobRegProdLoteController extends Controller
            usuario puede tener MAS DE UNA persona -el 99 tiene dos- y el join
            duplicaba la fila del lote, una por cada nombre. */
         $datas = DB::select(
+            /* El codigo de lote lo arma el SQL del modelo, no una concatenacion
+               escrita aqui: asi hay UNA sola definicion de como se forma
+               OT-OP-Lote, la misma que usa la etiqueta y el buscador. */
             "SELECT odrp.id AS lote_id,
+                    " . OpDetRegProd::sqlCodigo('otd.ot_id', 'opdet.op_id', 'odrp.id') . " AS lote_codigo,
                     DATE_FORMAT(odrp.created_at, '%d/%m/%Y %H:%i') AS fecha_txt,
                     odrp.producto_id, odrp.kgprod, odrp.cantprod,
                     odrp.opdet_id, opdet.op_id,
@@ -155,6 +160,8 @@ class AprobRegProdLoteController extends Controller
                FROM opdetregprod odrp
                INNER JOIN etapaprod ep  ON ep.id = odrp.etapaprod_id
                INNER JOIN opdet         ON opdet.id = odrp.opdet_id
+               LEFT  JOIN op            ON op.id  = opdet.op_id
+               LEFT  JOIN otdet otd     ON otd.id = op.otdet_id
                LEFT  JOIN operario oper ON oper.id = odrp.operario_id
                LEFT  JOIN usuario usu   ON usu.id = odrp.aprobusu_id
               WHERE odrp.deleted_at IS NULL

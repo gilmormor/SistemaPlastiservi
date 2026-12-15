@@ -431,7 +431,8 @@ class OpDetRegProdTempAprobSupController extends Controller
                             'resp'              => 1,
                             'tipmen'            => 'success',
                             'mensaje'           => 'Muestra física aprobada.',
-                            'opdetregprod_id'   => $opdetregprod->id,
+                            'opdetregprod_id'     => $opdetregprod->id,
+                            'opdetregprod_codigo' => $opdetregprod->codigo,
                             'es_ultima_etapa'   => 0,
                         ]);
                     }
@@ -896,7 +897,8 @@ class OpDetRegProdTempAprobSupController extends Controller
                 ];
                 // Si se aprobó (no rechazado), incluir id de producción para etiquetas
                 if ($opdetregprodtemp->aprobstatus == 2 && isset($opdetregprod)) {
-                    $respData['opdetregprod_id'] = $opdetregprod->id;
+                    $respData['opdetregprod_id']     = $opdetregprod->id;
+                    $respData['opdetregprod_codigo'] = $opdetregprod->codigo;
                     $respData['es_ultima_etapa'] = $esUltimaEtapa ? 1 : 0;
                 }
                 return response()->json($respData);

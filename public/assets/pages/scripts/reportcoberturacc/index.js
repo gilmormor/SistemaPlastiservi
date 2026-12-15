@@ -47,9 +47,9 @@ $(document).ready(function () {
                 $('td', row).eq(0).html(
                     '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.id + ',\'ver-etiqueta-regprod\')"'
                     + ' data-lote="' + data.id + '"'
-                    + ' title="Ver etiqueta — Lote #' + data.id + '"'
+                    + ' title="Ver etiqueta — Lote ' + (data.lote_codigo || data.id) + '"'
                     + ' style="color:#2980b9;font-weight:600;">'
-                    + '<i class="fa fa-tag"></i> Lote-' + data.id + '</a>'
+                    + '<i class="fa fa-tag"></i> ' + (data.lote_codigo || data.id) + '</a>'
                 );
 
                 // Fecha aprobación

@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-        <meta name="lote-codigo" content="{{ $datos['lote']->codigo }}">
     {{-- Lo lee etiqueta-movil.js para rotular el modal que contiene esta
          etiqueta con el codigo de lote completo en vez de un numero suelto. --}}
-<title>Planilla {{ $datos['etapaprod_nombre'] ?? 'Area' }} — Lote {{ $datos['lote']->codigo }}</title>
+    <meta name="lote-codigo" content="{{ $datos['lote']->codigo }}">
+    <title>Planilla {{ $datos['etapaprod_nombre'] ?? 'Area' }} — Lote {{ $datos['lote']->codigo }}</title>
     <style>
         /* Carta horizontal: el formato en papel que hoy se llena a mano.
            Los margenes y los alto de fila de abajo estan ajustados para que

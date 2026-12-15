@@ -249,6 +249,77 @@ class OpDetRegProd extends Model
        partes corresponden de verdad entre si. Que la OT o la OP no cuadren no
        es un detalle cosmetico: significa que el operario esta mirando otra
        etiqueta, y el registro iria al lote equivocado. */
+    /**
+     * Busca un lote por lo que el usuario escribio, venga como numero o como
+     * codigo OT-OP-Lote.
+     *
+     * EXISTE PARA NO TRUNCAR. Pasarle "2-2-16" a find() o a un WHERE id=... no
+     * da error: MySQL lo convierte a 2 -solo deja un Warning 1292 que nadie
+     * ve- y devuelve OTRO LOTE, de otro producto y otro cliente. Medido en la
+     * base: WHERE id='2-2-16' devuelve el lote 2. Desde ahi se imprimen
+     * planillas y etiquetas de paquete del material equivocado, y en
+     * reasignacion se mueve produccion de un dueño a otro, todo sin un solo
+     * mensaje de error.
+     *
+     * Por eso: si lo escrito lleva separadores se exigen las TRES partes y se
+     * validan cruzadas (porCodigo); si es un numero limpio, se busca por id; y
+     * cualquier otra cosa se rechaza. Nunca se castea a secas.
+     *
+     * Devuelve [$lote, $error]: uno de los dos siempre es null.
+     */
+    public static function porTexto($aux_texto, $aux_exigirCodigo = false)
+    {
+        $aux_texto = trim((string) $aux_texto);
+        if ($aux_texto === '') {
+            return [null, 'Escriba el codigo de lote.'];
+        }
+
+        /* Un numero limpio.
+           En las PANTALLAS DE BUSQUEDA no vale ($aux_exigirCodigo): el lote se
+           pide entero, OT-OP-Lote, para que las tres partes se comprueben entre
+           si. Es el motivo de que el codigo exista: un numero suelto no dice de
+           donde viene y nadie puede notar que se equivoco de lote.
+           Si vale cuando el id lo manda el SISTEMA -un campo oculto, un enlace,
+           un flujo que ya resolvio el lote-, que es donde no hay nada que
+           verificar porque nadie lo escribio. */
+        if (preg_match('/^\d+$/', $aux_texto)) {
+            if ($aux_exigirCodigo) {
+                return [null, 'Escriba el codigo completo del lote: OT' . self::SEP_LOTE
+                            . 'OP' . self::SEP_LOTE . 'Lote (por ejemplo 1' . self::SEP_LOTE
+                            . '1' . self::SEP_LOTE . '3). El numero solo no basta.'];
+            }
+            $aux_lote = self::find((int) $aux_texto);
+            return $aux_lote ? [$aux_lote, null] : [null, 'No existe el lote ' . $aux_texto . '.'];
+        }
+
+        /* Con separadores: tienen que estar las tres partes y tienen que
+           cuadrar entre si. Es la misma puerta que usa el registro por lote. */
+        $aux_partes = self::partesDeCodigo($aux_texto);
+        if ($aux_partes === null) {
+            return [null, 'El codigo "' . $aux_texto . '" no tiene la forma OT' . self::SEP_LOTE
+                        . 'OP' . self::SEP_LOTE . 'Lote.'];
+        }
+        return self::porCodigo($aux_partes['ot'], $aux_partes['op'], $aux_partes['lote']);
+    }
+
+    /**
+     * El id que corresponde a lo que el usuario escribio en un FILTRO.
+     *
+     * Los filtros de las consultas hacen (int) sobre lo escrito, y ese (int)
+     * de "2-2-16" es 2: el reporte saldria con el lote 2 y el usuario creeria
+     * que esta viendo el 16. Aqui se resuelve con la misma puerta que el
+     * resto (porTexto) y:
+     *   - si lo escrito corresponde a un lote, devuelve su id;
+     *   - si no corresponde a ninguno -una OT que no cuadra, basura-, devuelve
+     *     0, que no casa con ninguna fila: el filtro sale vacio.
+     * Vacio es la respuesta honesta; devolver las filas de OTRO lote no.
+     */
+    public static function idDeTexto($aux_texto, $aux_exigirCodigo = false)
+    {
+        list($aux_lote, $aux_error) = self::porTexto($aux_texto, $aux_exigirCodigo);
+        return $aux_lote ? (int) $aux_lote->id : 0;
+    }
+
     public static function porCodigo($aux_ot, $aux_op, $aux_lote)
     {
         /* CADA PARTE TIENE QUE SER UN NUMERO, y se comprueba ANTES de convertir.

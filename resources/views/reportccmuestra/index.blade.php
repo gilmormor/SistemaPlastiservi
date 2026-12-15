@@ -104,8 +104,8 @@ Reporte Muestras CC
                                 </div>
                             </div>
                             <div class="col-xs-12 col-md-4">
-                                <label>Lote / Registro prod. (ID):</label>
-                                <input type="text" name="opdetregprod_id" id="opdetregprod_id" class="form-control" placeholder="Ej: 126" maxlength="10">
+                                <label>Lote:</label>
+                                <input type="text" name="opdetregprod_id" id="opdetregprod_id" class="form-control" placeholder="Ej: 1-1-3" maxlength="30">
                             </div>
                         </div>
 
@@ -232,8 +232,20 @@ Reporte Muestras CC
 @include('generales.verpdf')
 
 {{-- Modal etiqueta de muestra CC --}}
+{{-- En el telefono los dos botones del pie, uno por linea. Misma regla que
+     en generales/modaletiquetaetapa.blade.php, que esta pantalla no incluye. --}}
+<style>
+    @media (max-width: 767px) {
+        .modal-etiqueta-pie .btn {
+            display: block;
+            width: 100%;
+            margin: 0 0 6px 0;
+        }
+    }
+</style>
+
 <div class="modal fade modal-etiqueta" id="modalEtiquetaMuestra" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document" style="width:460px;">
+    <div class="modal-dialog" role="document" style="width:460px; max-width:calc(100% - 20px);">
         <div class="modal-content" style="border-radius:6px; overflow:hidden;">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
@@ -247,7 +259,7 @@ Reporte Muestras CC
                         sandbox="allow-scripts allow-same-origin allow-popups allow-modals">
                 </iframe>
             </div>
-            <div class="modal-footer" style="border-top:1px solid #e8edf3; padding:10px 16px;">
+            <div class="modal-footer modal-etiqueta-pie" style="border-top:1px solid #e8edf3; padding:10px 16px;">
                 <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
                     <i class="fa fa-times"></i> Cerrar
                 </button>

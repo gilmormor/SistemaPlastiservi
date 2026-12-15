@@ -13,7 +13,8 @@ Etapa Externa
         const EXT_IMP_PLANILLA  = "{{ url('etapaexterna/planilla') }}";
         const EXT_IMP_ETIQUETA  = "{{ url('etapaexterna/etiqueta') }}";
     </script>
-    <script src="{{autoVer("assets/pages/scripts/etapaexterna/index.js")}}" type="text/javascript"></script>
+    <script src="{{autoVer("assets/pages/scripts/general.js")}}" type="text/javascript"></script>
+<script src="{{autoVer("assets/pages/scripts/etapaexterna/index.js")}}" type="text/javascript"></script>
 @endsection
 
 @section('contenido')
@@ -32,7 +33,7 @@ Etapa Externa
                         <label for="opdetregprod_id">N° de Lote (registro de producción aprobado)</label>
                         <div class="input-group">
                             <input type="text" id="opdetregprod_id" name="opdetregprod_id"
-                                   class="form-control" maxlength="10" placeholder="Ej: 45" autofocus>
+                                   class="form-control" maxlength="30" placeholder="Ej: 2-2-16" autofocus>
                             <span class="input-group-btn">
                                 <button class="btn btn-primary" type="button" id="btnbuscarlote">
                                     <i class="fa fa-search"></i> Buscar
@@ -104,7 +105,7 @@ Etapa Externa
                 <table class="table table-condensed table-bordered table-hover">
                     <thead>
                         <tr>
-                            <th>Registro</th><th>Etapa</th><th>Operario</th>
+                            <th>Lote</th><th>Etapa</th><th>Operario</th>
                             <th>Kg tomados</th><th>Fecha</th><th>Estado</th>
                         </tr>
                     </thead>
@@ -289,6 +290,10 @@ Etapa Externa
         </div>
     </div>
 </div>
+
+{{-- El modal donde se ve la etiqueta de un lote, con su boton de imprimir.
+     Es el mismo que usan el listado y el resto del modulo. --}}
+@include('generales.modaletiquetaetapa')
 
 {{-- ================================================ IMPRESION DIRECTA --}}
 {{-- El documento se carga aqui y se manda a imprimir de inmediato: la vista

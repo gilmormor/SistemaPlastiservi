@@ -59,9 +59,9 @@ $(document).ready(function () {
             $('td', row).eq(4).html(
                 '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')"'
                 + ' data-lote="' + data.opdetregprod_id + '"'
-                + ' title="Ver etiqueta — Lote de producción #' + data.opdetregprod_id + '"'
+                + ' title="Ver etiqueta — Lote de producción ' + (data.lote_codigo || data.opdetregprod_id) + '"'
                 + ' style="color:#2980b9;font-weight:600;">'
-                + '<i class="fa fa-tag"></i> Lote-' + data.opdetregprod_id + '</a>'
+                + '<i class="fa fa-tag"></i> ' + (data.lote_codigo || data.opdetregprod_id) + '</a>'
             );
 
             // CodProd — con acuerdo técnico si existe, igual que reportproducto

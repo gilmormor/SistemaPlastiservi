@@ -306,6 +306,8 @@
                                                                     <br><span style="color:#999;">Marque arriba la bodega destino</span>
                                                                 </td>
                                                             </tr>
+                                                            <?php \App\Models\OpDetRegProd::codigosDeIds(
+                                                                    collect($lotesRecDisp)->pluck('opdetregprod_id')->all()); ?>
                                                             @foreach($lotesRecDisp as $loteRec)
                                                             <?php $prevRec = $lotesRecPrev[$loteRec->opdetregprod_id] ?? null; ?>
                                                             <tr>
@@ -313,8 +315,8 @@
                                                                     <input type="hidden" name="rec_opdetregprod_id[]"    value="{{$loteRec->opdetregprod_id}}"/>
                                                                     <input type="hidden" name="rec_opdetregprod_odd[]"   value="{{$detalle->id}}"/>
                                                                     <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRec->opdetregprod_id}})"
-                                                                       style="color:#2980b9;font-weight:600;" title="Ver etiqueta — Lote #{{$loteRec->opdetregprod_id}}">
-                                                                        <i class="fa fa-tag"></i> Lote-{{$loteRec->opdetregprod_id}}
+                                                                       style="color:#2980b9;font-weight:600;" title="Ver etiqueta — Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRec->opdetregprod_id)}}">
+                                                                        <i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRec->opdetregprod_id)}}
                                                                     </a>
                                                                     <span style="color:#bbb;">(desp. {{$loteRec->cant}})</span>
                                                                 </td>

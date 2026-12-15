@@ -42,7 +42,7 @@ Reasignar Producción
                         <div class="col-xs-12 col-md-4">
                             <label for="pr-lote">Número de lote</label>
                             <input type="text" name="opdetregprod_id" id="pr-lote" class="form-control"
-                                   placeholder="Ej: 69" maxlength="10" autocomplete="off" autofocus>
+                                   placeholder="Ej: 2-2-16" maxlength="30" autocomplete="off" autofocus>
                         </div>
                     </div>
 

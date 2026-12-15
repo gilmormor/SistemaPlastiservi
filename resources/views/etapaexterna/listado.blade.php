@@ -41,7 +41,7 @@ Trazabilidad Etapa Externa
                     <div class="col-xs-12 col-md-3">
                         <label for="f_opdetregprod_id">N° de Lote</label>
                         <input type="text" id="f_opdetregprod_id" name="f_opdetregprod_id"
-                               class="form-control" maxlength="10">
+                               class="form-control" maxlength="30" placeholder="Ej: 1-1-3">
                     </div>
                     <div class="col-xs-12 col-md-3">
                         <label>&nbsp;</label><br>

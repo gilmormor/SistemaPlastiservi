@@ -29,7 +29,7 @@ CC — Editar Muestra #{{ $muestra->id }}
                 @php $first = $muestra->dets->first(); $reg = $first ? $first->ccparamApsucetapaprod : null; @endphp
                 <div class="row" style="background:#f9f9f9; padding:10px; border-radius:4px; margin-bottom:15px;">
                     <div class="col-xs-2"><strong>Muestra:</strong><br>#{{ $muestra->id }}</div>
-                    <div class="col-xs-2"><strong>Reg. Prod.:</strong><br>#{{ $muestra->opdetregprod_id }}</div>
+                    <div class="col-xs-2"><strong>Reg. Prod.:</strong><br>{{ \App\Models\OpDetRegProd::codigoDeId($muestra->opdetregprod_id) }}</div>
                     <div class="col-xs-3"><strong>Registrado por:</strong><br>{{ $muestra->usuario->nombre ?? '—' }}</div>
                     <div class="col-xs-2"><strong>Fecha:</strong><br>{{ $muestra->fechahora }}</div>
                     <div class="col-xs-3">

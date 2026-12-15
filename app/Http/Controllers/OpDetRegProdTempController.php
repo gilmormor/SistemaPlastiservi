@@ -1399,7 +1399,10 @@ function consultaopdet($request){
     // del opdet de origen. Es la inversa de OpDetRegProdTempOrigen::opdetAnterior().
     $aux_condlote_id = " true";
     if(!empty($request->lote_id)){
-        $aux_lote = intval($request->lote_id); // entero: la consulta se arma concatenando
+        /* Admite el numero de lote o el codigo OT-OP-Lote de la etiqueta.
+           Con intval, "2-2-16" se convertia en 2 y se listaba el item
+           de otro lote, sin decir nada. */
+        $aux_lote = \App\Models\OpDetRegProd::idDeTexto($request->lote_id); // entero: la consulta se arma concatenando
         if($aux_lote > 0){
             $aux_condlote_id = "opdet.id IN (
                 SELECT oc.id

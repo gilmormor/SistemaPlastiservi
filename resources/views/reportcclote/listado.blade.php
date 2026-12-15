@@ -37,7 +37,7 @@ $statusLabel = [
     <tr>
         <td><strong>Producto:</strong> {{$lote->producto_codigo}} — {{$lote->producto_nombre}}</td>
         <td><strong>OP:</strong> {{$lote->op_id}} &nbsp; <strong>OT:</strong> {{$lote->ot_id}}</td>
-        <td><strong>Lote consultado:</strong> #{{$loteId}}</td>
+        <td><strong>Lote consultado:</strong> {{\App\Models\OpDetRegProd::codigoDeId($loteId)}}</td>
         <td style="text-align:right;"><strong>Fecha:</strong> {{\Carbon\Carbon::now()->format('d/m/Y H:i')}}</td>
     </tr>
 </table>
@@ -89,7 +89,7 @@ $statusLabel = [
                 </td>
                 @endif
                 <td>
-                    #{{$loteRow['id']}}
+                    {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}
                     @if($loteRow['es_lote_consultado']) <span class="lbl lbl-info">consulta</span> @endif
                 </td>
                 <td style="text-align:right;">

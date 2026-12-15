@@ -44,6 +44,7 @@ class CcRegistMuestraController extends Controller
                 ccm.sta_env_obs,
                 ccm.observacion,
                 odrp.id          AS opdetregprod_id,
+                " . OpDetRegProd::sqlCodigo('ot.id', 'op.id', 'odrp.id') . " AS lote_codigo,
                 odrp.kgprod,
                 odrp.cantprod,
                 um.nombre        AS unidadmedidasal_nombre,
@@ -616,7 +617,9 @@ class CcRegistMuestraController extends Controller
 
         if ($opdetregprod_id) {
             $where .= " AND odrp.id = ?";
-            $params[] = $opdetregprod_id;
+            /* Acepta el numero o el codigo OT-OP-Lote. Un codigo que no cuadra
+               sale vacio, nunca con las filas de otro lote. */
+            $params[] = OpDetRegProd::idDeTexto($opdetregprod_id, true);
         }
         if ($fechad) {
             $where .= " AND DATE(odrp.created_at) >= ?";
@@ -657,6 +660,7 @@ class CcRegistMuestraController extends Controller
         $sql = "
             SELECT
                 odrp.id,
+                " . OpDetRegProd::sqlCodigo('ot.id', 'op.id', 'odrp.id') . " AS lote_codigo,
                 odrp.es_muestra,
                 odrp.created_at,
                 odrp.kgprod,

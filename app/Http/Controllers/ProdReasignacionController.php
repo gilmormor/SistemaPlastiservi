@@ -57,9 +57,12 @@ class ProdReasignacionController extends Controller
     {
         can('listar-prod-reasignacion');
 
-        $lote = OpDetRegProd::find((int) $id);
+        /* porTexto() y NO (int): el (int) de '2-2-16' es 2, y esta pantalla
+           MUEVE produccion de un dueño a otro. Reasignar el lote equivocado no
+           da ningun error, solo deja el material donde no va. */
+        list($lote, $aux_error) = OpDetRegProd::porTexto($id, true);
         if (!$lote) {
-            return response()->json(['ok' => false, 'mensaje' => 'No existe el lote ' . $id . '.']);
+            return response()->json(['ok' => false, 'mensaje' => $aux_error]);
         }
         if ($lote->aprobstatus != 2) {
             return response()->json(['ok' => false, 'mensaje' => 'El lote ' . $lote->id . ' todavía no está aprobado.']);
@@ -140,6 +143,9 @@ class ProdReasignacionController extends Controller
         return response()->json([
             'ok'            => true,
             'lote_id'       => $lote->id,
+            /* Codigo OT-OP-Lote, armado por el modelo: el front no tiene
+               que saber como se forma. */
+            'lote_codigo'       => $lote->codigo,
             'producto_id'   => $lote->producto_id,
             'producto'      => $aux_prod['nombre'] ?? ('Prod. ' . $lote->producto_id),
             'cant'          => (float) $aux_mov->cant,
@@ -264,10 +270,10 @@ class ProdReasignacionController extends Controller
     {
         can('crear-prod-reasignacion');
 
-        $aux_lote_id = (int) $request->input('opdetregprod_id');
-        $lote = OpDetRegProd::find($aux_lote_id);
+        $aux_lote_txt = $request->input('opdetregprod_id');
+        list($lote, $aux_errLote) = OpDetRegProd::porTexto($aux_lote_txt, true);
         if (!$lote) {
-            return $this->volver('No existe el lote ' . $aux_lote_id . '.');
+            return $this->volver($aux_errLote);
         }
 
         /* Cantidad a reasignar. Puede ser una parte del lote: de 600 unidades,
@@ -461,7 +467,7 @@ class ProdReasignacionController extends Controller
 
         return response()->json([
             'ok'       => true,
-            'lote'     => $aux_reasig->opdetregprod_id,
+            'lote'     => \App\Models\OpDetRegProd::codigoDeId($aux_reasig->opdetregprod_id),
             'total'    => round($aux_filas->sum('cant'), 2),
             'detalles' => $aux_filas,
         ]);
@@ -521,6 +527,15 @@ class ProdReasignacionController extends Controller
            primera se da por consumida antes que la segunda. */
         $aux_tomado = [];
         $aux_lotes  = $datas->pluck('opdetregprod_id')->unique()->filter()->all();
+
+        /* El codigo OT-OP-Lote de cada fila, todos en una consulta. La columna
+           del listado mostraba el id suelto. */
+        $aux_codigos = OpDetRegProd::codigosDeIds($aux_lotes);
+        foreach ($datas as $aux_fila) {
+            $aux_fila->lote_codigo = isset($aux_codigos[$aux_fila->opdetregprod_id])
+                                   ? $aux_codigos[$aux_fila->opdetregprod_id]
+                                   : $aux_fila->opdetregprod_id;
+        }
         if (count($aux_lotes)) {
             $aux_desp = DB::table('despachosoldet_opdetregprod as dsop')
                 ->join('despachosoldet as dsd', 'dsd.id', '=', 'dsop.despachosoldet_id')

@@ -76,9 +76,9 @@ $(document).ready(function () {
                     $('td', row).eq(1).html(
                         '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')"'
                         + ' data-lote="' + data.opdetregprod_id + '"'
-                        + ' title="Ver etiqueta — Lote de producción #' + data.opdetregprod_id + '"'
+                        + ' title="Ver etiqueta — Lote de producción ' + (data.lote_codigo || data.opdetregprod_id) + '"'
                         + ' style="color:#2980b9;font-weight:600;">'
-                        + '<i class="fa fa-tag"></i> Lote-' + data.opdetregprod_id + '</a>'
+                        + '<i class="fa fa-tag"></i> ' + (data.lote_codigo || data.opdetregprod_id) + '</a>'
                     );
                 } else {
                     $('td', row).eq(1).html('<span class="text-muted">—</span>');
@@ -243,8 +243,12 @@ $(document).ready(function () {
     });
 
     // Lote — solo dígitos
+            /* El codigo de lote lleva separadores: ademas de digitos se admite el
+           guion. Antes este replace lo borraba mientras se escribia y el
+           codigo no se podia teclear. Lo que no cuadre lo rechaza el servidor
+           (OpDetRegProd::porTexto / idDeTexto), que es quien debe decidirlo. */
     $('#opdetregprod_id').on('input', function () {
-        $(this).val($(this).val().replace(/[^0-9]/g, ''));
+        $(this).val($(this).val().replace(/[^0-9\-]/g, ''));
     });
 
     // Validación RUT: solo números y K

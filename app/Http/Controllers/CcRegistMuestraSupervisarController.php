@@ -32,6 +32,7 @@ class CcRegistMuestraSupervisarController extends Controller
                 ccm.sta_env,
                 ccm.observacion,
                 odrp.id          AS opdetregprod_id,
+                " . \App\Models\OpDetRegProd::sqlCodigo('ot.id', 'op.id', 'odrp.id') . " AS lote_codigo,
                 odrp.kgprod,
                 ep.nombre        AS etapaprod_nombre,
                 prod.glosa       AS producto_nombre,

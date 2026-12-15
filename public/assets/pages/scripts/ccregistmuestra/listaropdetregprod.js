@@ -17,7 +17,9 @@ $(document).ready(function () {
     }
 
     // Bloquear caracteres no numéricos en los filtros de ID entero (e, +, -, .)
-    var selectoresEntero = '#opdetregprod_id, #op_id, #ot_id';
+    // OJO: #opdetregprod_id NO va aqui. Ahora acepta el codigo OT-OP-Lote, que
+    // lleva guiones: en esta lista el guion se borraria al escribirlo.
+    var selectoresEntero = '#op_id, #ot_id';
     $(document).on('keydown', selectoresEntero, function (e) {
         var teclasBloqueadas = ['e', 'E', '+', '-', '.', ','];
         if (teclasBloqueadas.indexOf(e.key) !== -1) {
@@ -128,7 +130,14 @@ function consultar() {
                         ? '<br><span class="label" style="background:#e65100;color:#fff;font-size:10px;padding:2px 5px;">'
                           + '<i class="fa fa-flask"></i> MUESTRA CC</span>'
                         : '';
-                    return d + badge;
+                    /* Solo el codigo OT-OP-Lote, y clicable: abre la etiqueta
+                       del registro, igual que los chips del resto del modulo. */
+                    var aux_cod = row.lote_codigo || d;
+                    return '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso('
+                         + d + ',\'ver-etiqueta-regprod\')" data-lote="' + d + '"'
+                         + ' title="Ver etiqueta — Lote de producción ' + aux_cod + '"'
+                         + ' style="color:#2980b9;font-weight:600;cursor:pointer;">'
+                         + '<i class="fa fa-tag"></i> ' + aux_cod + '</a>' + badge;
                 }},
                 { data: 'created_at', render: function(d){ return d ? d.substring(0,16).replace('T',' ') : '—'; } },
                 { data: null, render: function(d){ return 'OP ' + d.op_id + ' / OT ' + d.ot_id; } },

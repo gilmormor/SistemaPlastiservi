@@ -99,7 +99,7 @@ CC — Desbloqueo de Muestras
                         <div class="col-xs-12 col-md-12" style="margin-top:8px;">
                             <div class="col-xs-12 col-md-3">
                                 <label>ID Lote / Reg. Prod.:</label>
-                                <input type="text" id="opdetregprod_id" class="form-control" placeholder="Ej: 123" maxlength="10">
+                                <input type="text" id="opdetregprod_id" class="form-control" placeholder="Ej: 1-1-3" maxlength="30">
                             </div>
                             <div class="col-xs-12 col-md-3">
                                 <label>N° OT:</label>

@@ -144,7 +144,7 @@ class ReportccMuestraController extends Controller
         }
         if ($request->opdetregprod_id) {
             $where[]  = "ccm.opdetregprod_id = ?";
-            $params[] = (int)$request->opdetregprod_id;
+            $params[] = \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id, true);
         }
         // Filtro anulado: 1=solo anulados, 0=solo no anulados, vacío=todos
         if ($request->anulado === '1') {
@@ -170,6 +170,7 @@ class ReportccMuestraController extends Controller
                 ccm.sta_env_obs,
                 ccm.observacion,
                 odrp.id          AS opdetregprod_id,
+                " . \App\Models\OpDetRegProd::sqlCodigo('ot.id', 'op.id', 'odrp.id') . " AS lote_codigo,
                 odrp.kgprod,
                 odrp.cantprod,
                 odrp.sucursal_id,

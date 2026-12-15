@@ -40,6 +40,7 @@ class TrazabilidadLoteService
         foreach ($filas as $f) {
             $result[] = [
                 'lote_id'      => $f->lote_id,
+                'lote_codigo'  => \App\Models\OpDetRegProd::codigoDeId($f->lote_id),
                 'kg'           => $f->kg,
                 'cant'         => $f->cant,
                 'etapa_nombre' => $f->etapa_nombre,
@@ -80,6 +81,7 @@ class TrazabilidadLoteService
         foreach ($filas as $f) {
             $result[] = [
                 'lote_id'      => $f->lote_id,
+                'lote_codigo'  => \App\Models\OpDetRegProd::codigoDeId($f->lote_id),
                 'kg'           => $f->kg,
                 'cant'         => $f->cant,
                 'etapa_nombre' => $f->etapa_nombre,

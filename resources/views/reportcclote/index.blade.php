@@ -23,8 +23,11 @@ Reporte CC por Lote
     $(document).ready(function () {
         function consultarLote() {
             var loteId = $('#inp-lote-id').val().trim();
-            if (!loteId || isNaN(loteId)) {
-                Biblioteca.notificaciones('Ingrese un número de lote válido.', 'Reporte CC', 'error');
+            /* Vale el numero o el codigo OT-OP-Lote. NO se usa isNaN: isNaN('1-1-3')
+               es true y rechazaba el codigo aqui mismo. Si lo escrito no
+               corresponde a ningun lote lo dice el servidor, que es quien lo sabe. */
+            if (!loteId) {
+                Biblioteca.notificaciones('Ingrese un número de lote.', 'Reporte CC', 'error');
                 return;
             }
             $('#div-resultado').hide();
@@ -33,7 +36,7 @@ Reporte CC por Lote
 
             $.ajax({
                 url  : '/reportcclote/consultar',
-                data : { opdetregprod_id: loteId },
+                data : { opdetregprod_id: loteId, tecleado: 1 },
                 type : 'GET',
                 success: function (html) {
                     $('#div-cargando').hide();
@@ -54,7 +57,9 @@ Reporte CC por Lote
             if (e.which === 13) consultarLote();
         });
         $('#inp-lote-id').on('input', function () {
-            $(this).val($(this).val().replace(/[^0-9]/g, ''));
+            /* Digitos y el separador del codigo. Antes el guion se borraba al
+               escribirlo y el codigo no se podia teclear. */
+            $(this).val($(this).val().replace(/[^0-9\-]/g, ''));
         });
     });
     </script>
@@ -107,9 +112,9 @@ Reporte CC por Lote
             <div class="box-body">
                 <div class="row">
                     <div class="col-xs-12 col-md-4">
-                        <label>N° de Lote / Registro de Producción:</label>
+                        <label>Lote:</label>
                         <div class="input-group">
-                            <input type="text" id="inp-lote-id" class="form-control" placeholder="Ej: 131" maxlength="10"
+                            <input type="text" id="inp-lote-id" class="form-control" placeholder="Ej: 1-1-3" maxlength="30"
                                    style="font-size:16px;" autofocus>
                             <span class="input-group-btn">
                                 <button id="btn-consultar-lote" class="btn btn-success" type="button">

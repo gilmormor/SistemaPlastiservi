@@ -88,8 +88,8 @@ $statusLabel = [
                 @endif
                 <td>
                     <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow['id']}},'ver-etiqueta-regprod','modalCcLote')"
-                       style="color:#2980b9;font-weight:600;" title="Ver etiqueta lote #{{$loteRow['id']}}">
-                        <i class="fa fa-tag"></i> #{{$loteRow['id']}}
+                       style="color:#2980b9;font-weight:600;" title="Ver etiqueta — Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}">
+                        <i class="fa fa-tag"></i> {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}
                     </a>
                     @if($loteRow['es_lote_consultado'])
                         <span class="label label-info" style="font-size:9px;">consultado</span>

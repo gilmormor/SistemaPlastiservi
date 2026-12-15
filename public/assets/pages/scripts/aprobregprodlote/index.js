@@ -234,7 +234,7 @@ function cargarUltimos() {
                 /* Lo aprobado por uno mismo se marca: la pregunta que resuelve
                    este bloque es "cual acabo de aprobar yo". */
                 h += '<tr' + (f.es_mio == 1 ? ' style="background:#f4fbf4;"' : '') + '>'
-                   + '<td><strong>#' + f.lote_id + '</strong></td>'
+                   + '<td><strong>' + (f.lote_codigo || f.lote_id) + '</strong></td>'
                    + '<td>' + (f.fecha_txt || '') + '</td>'
                    + '<td>' + (f.etapaprod_nombre || '') + '</td>'
                    + '<td>' + f.producto_id + '</td>'
@@ -245,7 +245,7 @@ function cargarUltimos() {
                    + '<td>' + (f.aprobo_nombre || ('usuario ' + f.aprobusu_id))
                    + (f.es_mio == 1 ? ' <span class="label label-success" style="font-size:10px;">yo</span>' : '')
                    + '</td>'
-                   + '<td><a class="btn-accion-tabla btn-sm tooltipsC" title="Ver etiqueta del lote ' + f.lote_id + '"'
+                   + '<td><a class="btn-accion-tabla btn-sm tooltipsC" title="Ver etiqueta del lote ' + (f.lote_codigo || f.lote_id) + '"'
                    + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-regprod\')">'
                    + '<i class="fa fa-fw fa-tag"></i></a></td>'
                    + '</tr>';
@@ -642,8 +642,9 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                        es el dato que hace falta despues y, si se cierra el
                        aviso, queda igual en "Ultimos aprobados". */
                     swal({
-                        title  : 'Aprobado — lote #' + respuesta.opdetregprod_id,
-                        text   : 'Quedó registrado como lote N° ' + respuesta.opdetregprod_id
+                        title  : 'Aprobado — lote ' + (respuesta.opdetregprod_codigo || respuesta.opdetregprod_id),
+                        text   : 'Quedó registrado como lote '
+                               + (respuesta.opdetregprod_codigo || respuesta.opdetregprod_id)
                                + '. ¿Desea ver la etiqueta?',
                         icon   : 'success',
                         buttons: { cancel: 'No', confirm: 'Ver etiqueta' }

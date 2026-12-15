@@ -132,7 +132,7 @@ OP Det
                                         <label for="lote_id">Lote:</label>
                                     </div>
                                     <div class="col-xs-12 col-md-8 col-sm-8">
-                                        <input type="text" name="lote_id" id="lote_id" class="form-control" value="{{old('lote_id')}}" maxlength="10" placeholder="Ej: 49"/>
+                                        <input type="text" name="lote_id" id="lote_id" class="form-control" value="{{old('lote_id')}}" maxlength="30" placeholder="Ej: 1-1-3"/>
                                     </div>
                                 </div>
                             </div>

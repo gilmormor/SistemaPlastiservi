@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-        <meta name="lote-codigo" content="{{ $datos['lote']->codigo }}">
     {{-- Lo lee etiqueta-movil.js para rotular el modal que contiene esta
          etiqueta con el codigo de lote completo en vez de un numero suelto. --}}
-<title>Etiquetas paquete — Tirada {{ $etiqueta->id }} / Lote {{ $datos['lote']->codigo }}</title>
+    <meta name="lote-codigo" content="{{ $datos['lote']->codigo }}">
+    <title>Etiquetas paquete — Tirada {{ $etiqueta->id }} / Lote {{ $datos['lote']->codigo }}</title>
     <style>
         /* Misma medida fisica que las demas etiquetas del modulo: 10.4 x 5.08 cm
            (impresora termica). */

@@ -37,11 +37,11 @@ $(document).ready(function () {
                (verEtiquetaEtapaConPermiso de general.js, permiso
                ver-etiqueta-regprod), el mismo que usan las otras pantallas. */
             {
-                data: 'opdetregprod_id',
-                render: function (d, type) {
+                data: 'lote_codigo',
+                render: function (d, type, row) {
                     if (type === 'sort' || type === 'type') { return d; }
                     if (type === 'filter') { return String(d); }
-                    return enlaceEtiquetaLote(d);
+                    return enlaceEtiquetaLote(row.opdetregprod_id, d);
                 }
             },
             /* Lotes que se produjeron con este material. Vacio = todavia no se
@@ -59,7 +59,10 @@ $(document).ready(function () {
                     var aux_sal = [];
                     $.each(String(d).split(','), function (i, v) {
                         v = $.trim(v);
-                        if (v !== '') { aux_sal.push(enlaceEtiquetaLote(v)); }
+                        if (v === '') { return; }
+                        /* Cada uno viene como id|codigo (ver la consulta). */
+                        var aux_par = v.split('|');
+                        aux_sal.push(enlaceEtiquetaLote(aux_par[0], aux_par[1]));
                     });
                     return aux_sal.join(', ');
                 }
@@ -139,12 +142,15 @@ $(document).ready(function () {
  * Enlace al modal de la etiqueta de un lote. Se usa en dos columnas -el lote
  * de la tirada y los registros que lo consumieron-, por eso va aparte.
  */
-function enlaceEtiquetaLote(id) {
-    return '<a href="javascript:;" title="Ver la etiqueta del lote ' + id + '" '
+function enlaceEtiquetaLote(id, codigo) {
+    var aux_txt = codigo || id;
+    return '<a href="javascript:;" title="Ver la etiqueta del lote ' + aux_txt + '" '
          /* Sin segundo parametro: general.js ya usa 'ver-etiqueta-regprod'
-            como permiso por defecto. */
-         + 'onclick="verEtiquetaEtapaConPermiso(' + id + ')">#'
-         + id + '</a>';
+            como permiso por defecto.
+            El onclick lleva el ID, no el codigo: "...(2-2-9)" lo evaluaba el
+            navegador como una resta y la etiqueta no abria. */
+         + 'onclick="verEtiquetaEtapaConPermiso(' + id + ')">'
+         + aux_txt + '</a>';
 }
 
 /**

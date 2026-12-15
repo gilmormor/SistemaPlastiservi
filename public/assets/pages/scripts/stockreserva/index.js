@@ -63,8 +63,15 @@ $(document).ready(function () {
     });
 
     /* Solo digitos en los campos de id */
-    $('#producto_idPxP, #sr-lote, #sr-nvdet').on('input', function () {
+    $('#producto_idPxP, #sr-nvdet').on('input', function () {
         $(this).val($(this).val().replace(/[^0-9]/g, ''));
+    });
+        /* El codigo de lote lleva separadores: ademas de digitos se admite el
+           guion. Antes este replace lo borraba mientras se escribia y el
+           codigo no se podia teclear. Lo que no cuadre lo rechaza el servidor
+           (OpDetRegProd::porTexto / idDeTexto), que es quien debe decidirlo. */
+    $('#sr-lote').on('input', function () {
+        $(this).val($(this).val().replace(/[^0-9\-]/g, ''));
     });
 
     /* Elegir bodega */
@@ -365,7 +372,8 @@ function cargarTabla() {
             /* Del 2 en adelante: la columna CodProd corrio los indices uno. */
             $('td', row).eq(1).attr('style', 'text-align:center');
 
-            $('td', row).eq(4).html(data.opdetregprod_id ? '#' + data.opdetregprod_id : '—');
+            $('td', row).eq(4).html(data.opdetregprod_id
+                ? (data.lote_codigo || data.opdetregprod_id) : '—');
             $('td', row).eq(4).attr('style', 'text-align:center');
 
             $('td', row).eq(5).attr('style', 'text-align:right');

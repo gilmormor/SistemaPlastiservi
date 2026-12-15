@@ -301,6 +301,11 @@
                                             [$detalle->despachosoldet_id]
                                         );
                                     }
+                                    /* Los codigos de lote, todos de una vez: en el bucle de abajo
+                                       cada uno seria una consulta la primera vez. Ver codigosDeIds(). */
+                                    \App\Models\OpDetRegProd::codigosDeIds(
+                                        collect($lotesAsigDetEdit)->pluck('opdetregprod_id')->all());
+
                                     $ccLotesBloqueadosDetEdit  = [];
                                     $totalCantBloqueadaDetEdit = 0;
                                     foreach ($lotesAsigDetEdit as $la) {
@@ -532,13 +537,13 @@
                                                                     @foreach($aux_cc_bloq_lotes_e as $blInfo)
                                                                         @if(!empty($blInfo['sin_muestra']))
                                                                             <br><span class="label label-danger tooltipsC" style="font-size:9px;display:inline-block;margin-top:2px;white-space:normal;"
-                                                                                title="Lote #{{$blInfo['opdetregprod_id']}}: {{$blInfo['cant']}} un. bloqueadas — etapa requiere muestra CC y no tiene ninguna. Contacte a CC. Máx a despachar: {{$aux_stockvalorig_e}}.">
-                                                                                <i class="fa fa-ban"></i> L#{{$blInfo['opdetregprod_id']}}: -{{$blInfo['cant']}} sin muestra CC
+                                                                                title="Lote {{\App\Models\OpDetRegProd::codigoDeId($blInfo['opdetregprod_id'])}}: {{$blInfo['cant']}} un. bloqueadas — etapa requiere muestra CC y no tiene ninguna. Contacte a CC. Máx a despachar: {{$aux_stockvalorig_e}}.">
+                                                                                <i class="fa fa-ban"></i> L {{\App\Models\OpDetRegProd::codigoDeId($blInfo['opdetregprod_id'])}}: -{{$blInfo['cant']}} sin muestra CC
                                                                             </span>
                                                                         @else
                                                                             <br><span class="label label-danger tooltipsC" style="font-size:9px;display:inline-block;margin-top:2px;white-space:normal;"
-                                                                                title="Lote #{{$blInfo['opdetregprod_id']}}: {{$blInfo['cant']}} un. bloqueadas — muestra CC rechazada sin desbloquear. Máx a despachar: {{$aux_stockvalorig_e}}.">
-                                                                                <i class="fa fa-lock"></i> L#{{$blInfo['opdetregprod_id']}}: -{{$blInfo['cant']}} bl. <?php
+                                                                                title="Lote {{\App\Models\OpDetRegProd::codigoDeId($blInfo['opdetregprod_id'])}}: {{$blInfo['cant']}} un. bloqueadas — muestra CC rechazada sin desbloquear. Máx a despachar: {{$aux_stockvalorig_e}}.">
+                                                                                <i class="fa fa-lock"></i> L {{\App\Models\OpDetRegProd::codigoDeId($blInfo['opdetregprod_id'])}}: -{{$blInfo['cant']}} bl. <?php
                                                                                     $mIds = array_map('trim', explode(',', $blInfo['ids_bloqueados']));
                                                                                     $mLinks = [];
                                                                                     foreach ($mIds as $mId) {
@@ -558,6 +563,7 @@
                                                                         foreach ($lotesAsigDetEdit as $aux_lo) {
                                                                             $aux_origenEdit[] = [
                                                                                 'lote' => $aux_lo->opdetregprod_id,
+                                                                                'lote_codigo' => \App\Models\OpDetRegProd::codigoDeId($aux_lo->opdetregprod_id),
                                                                                 'cant' => (float) $aux_lo->cant,
                                                                             ];
                                                                         }

@@ -143,6 +143,12 @@ class StockReservaController extends Controller
                libera, pero el resto si. */
             $d->puede_liberar = (($d->estado == 'Vigente' or $d->estado == 'Vencida'
                                   or $d->estado == 'Usada en parte') and $d->saldo > 0) ? 1 : 0;
+
+            /* La columna mostraba el id suelto. codigoDeId() guarda lo ya
+               consultado, asi que un lote repetido no vuelve a la base. */
+            $d->lote_codigo = $d->opdetregprod_id
+                            ? OpDetRegProd::codigoDeId($d->opdetregprod_id)
+                            : null;
         }
 
         return datatables($datas)->toJson();
@@ -233,10 +239,11 @@ class StockReservaController extends Controller
            reservar un lote que esta en otro lado descontaria stock que no
            corresponde. */
         $aux_lote_id = $request->input('opdetregprod_id') ?: null;
+        $lote        = null;
         if ($aux_lote_id) {
-            $lote = OpDetRegProd::find((int) $aux_lote_id);
+            list($lote, $aux_errLote) = OpDetRegProd::porTexto($aux_lote_id, true);
             if (!$lote) {
-                return $this->volver('No existe el lote ' . $aux_lote_id . '.');
+                return $this->volver($aux_errLote);
             }
         }
 
@@ -253,7 +260,7 @@ class StockReservaController extends Controller
         try {
             StockReserva::create([
                 'invbodegaproducto_id' => $aux_ibp_id,
-                'opdetregprod_id'      => $aux_lote_id,
+                'opdetregprod_id'      => $lote ? $lote->id : null,
                 'cliente_id'           => $aux_cliente_id,
                 'notaventadetalle_id'  => $aux_nvdet_id,
                 'cant'                 => $aux_cant,

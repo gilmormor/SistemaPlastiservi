@@ -393,8 +393,8 @@ function renderItem(it) {
                    raices.length + ' lotes de inicio</span>';
     } else {
         etiqueta = '<a href="javascript:void(0)" onclick="verEtiquetaEtapa(' + it.lote_id + ')" ' +
-                'title="Ver etiqueta — Lote de producción #' + it.lote_id + '" class="lote-tag" style="color:#fff;">' +
-                '<i class="fa fa-tag"></i> Lote-' + it.lote_id +
+                'title="Ver etiqueta — Lote de producción ' + (it.lote_codigo || it.lote_id) + '" class="lote-tag" style="color:#fff;">' +
+                '<i class="fa fa-tag"></i> Lote ' + (it.lote_codigo || it.lote_id) +
             '</a>';
     }
 
@@ -427,6 +427,10 @@ function aplanarArbolLotes(nodos, campoHijos) {
             if (!porLote[n.lote_id]) {
                 porLote[n.lote_id] = {
                     lote_id: n.lote_id, kg: 0,
+                    /* El codigo OT-OP-Lote viaja con el nodo: sin copiarlo aqui,
+                       la cadena mostraba "Lote 3" en vez de "Lote 1-1-3". */
+                    lote_codigo: n.lote_codigo,
+                    es_temp: n.es_temp, rechazado: n.rechazado, estado: n.estado,
                     etapa_nombre: n.etapa_nombre,
                     despacho: n.despacho || []
                 };
@@ -470,6 +474,8 @@ function renderCadenaLotes(it) {
     abiertos++;
     html += filaLote({
         lote_id:      it.lote_id,
+        /* Mismo motivo: el nodo se arma a mano y hay que pasarle el codigo. */
+        lote_codigo:  it.lote_codigo,
         kg:           it.kgprod,
         etapa_nombre: it.etapa_nombre,
         despacho:     aux_tiene_destinos ? [] : (it.despacho || [])
@@ -510,7 +516,7 @@ function filaLote(o, esActual) {
     if (o.es_temp) {
         html = '<div class="trz-tree-node">' +
             '<span class="trz-chip ' + (o.rechazado ? 'red' : 'orange') + '" ' +
-                'title="Registro de producción N° ' + o.lote_id + ' — ' + o.estado + '">' +
+                'title="Registro de producción ' + (o.lote_codigo || o.lote_id) + ' — ' + o.estado + '">' +
                 '<i class="fa fa-hourglass-half"></i> Reg-' + o.lote_id +
             '</span>' +
             '<span style="font-size:11px; color:#8a99aa;">' + (o.etapa_nombre || '—') +
@@ -523,9 +529,9 @@ function filaLote(o, esActual) {
 
     html = '<div class="trz-tree-node' + (esActual ? ' trz-actual' : '') + '">' +
         '<a href="javascript:void(0)" onclick="verEtiquetaEtapa(' + o.lote_id + ')" ' +
-            'data-lote="' + o.lote_id + '" title="Ver etiqueta — Lote de producción #' + o.lote_id + '" ' +
+            'data-lote="' + o.lote_id + '" title="Ver etiqueta — Lote de producción ' + (o.lote_codigo || o.lote_id) + '" ' +
             'class="trz-chip ' + (esActual ? 'blue' : 'gray') + '" style="cursor:pointer;">' +
-            '<i class="fa fa-tag"></i> Lote-' + o.lote_id + (esActual ? ' (consultado)' : '') +
+            '<i class="fa fa-tag"></i> Lote ' + (o.lote_codigo || o.lote_id) + (esActual ? ' (consultado)' : '') +
         '</a>' +
         '<span style="font-size:11px; color:#8a99aa;">' + (o.etapa_nombre || '—') + ' &nbsp;·&nbsp; ' + MASKLA(o.kg, 2) + ' kg</span>' +
     '</div>';

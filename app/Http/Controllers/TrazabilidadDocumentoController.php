@@ -79,7 +79,11 @@ class TrazabilidadDocumentoController extends Controller
 
         if (!empty($request->lote_id)) {
             $usoAlgunFiltro = true;
-            $sets[] = [intval($request->lote_id)];
+            list($aux_loteFiltro, $aux_errLote) = \App\Models\OpDetRegProd::porTexto($request->lote_id, true);
+            if (!$aux_loteFiltro) {
+                return response()->json(['error' => $aux_errLote], 422);
+            }
+            $sets[] = [(int) $aux_loteFiltro->id];
         }
 
         if (!$usoAlgunFiltro) {
@@ -613,6 +617,9 @@ class TrazabilidadDocumentoController extends Controller
 
         return [
             'lote_id'         => $lote->id,
+            /* Codigo OT-OP-Lote, armado por el modelo: el front no tiene
+               que saber como se forma. */
+            'lote_codigo'         => $lote->codigo,
             'producto_id'     => $lote->producto_id,
             'producto_nombre' => $productoData['nombre'] ?? ('Prod. ' . $lote->producto_id),
             'kgprod'          => $lote->kgprod,

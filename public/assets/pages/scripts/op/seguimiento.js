@@ -367,8 +367,8 @@ function renderTrazEtapas(r) {
             // data-lote habilita el efecto spotlight de cadena (hover)
             inner += ' <span class="seg-chip" data-lote="' + o.lote_id + '" ' +
                      'style="font-size:10px; background:#eaf0f6; color:#34495e; border:1px solid #aab7c4;" ' +
-                     'title="Lote de producción #' + o.lote_id + ' — Etapa: ' + (o.etapa_nombre || '—') + '">' +
-                     '<i class="fa fa-tag"></i> Lote-' + o.lote_id +
+                     'title="Lote de producción ' + (o.lote_codigo || o.lote_id) + ' — Etapa: ' + (o.etapa_nombre || '—') + '">' +
+                     '<i class="fa fa-tag"></i> Lote ' + (o.lote_codigo || o.lote_id) +
                      ' &nbsp;' + MASKLA(o.kg, 2) + ' kg</span>';
         });
         inner += '</div>';
@@ -381,8 +381,8 @@ function renderTrazEtapas(r) {
             // data-lote habilita el efecto spotlight de cadena (hover)
             inner += ' <span class="seg-chip" data-lote="' + d.hijo_id + '" ' +
                      'style="font-size:10px; background:#eafaf1; color:#1e8449; border:1px solid #82e0aa;" ' +
-                     'title="Lote de producción #' + d.hijo_id + ' — Etapa: ' + (d.etapa_nombre || '—') + '">' +
-                     '<i class="fa fa-tag"></i> Lote-' + d.hijo_id +
+                     'title="Lote de producción ' + (d.hijo_codigo || d.hijo_id) + ' — Etapa: ' + (d.etapa_nombre || '—') + '">' +
+                     '<i class="fa fa-tag"></i> Lote ' + (d.hijo_codigo || d.hijo_id) +
                      ' &nbsp;' + MASKLA(d.kg, 2) + ' kg</span>';
         });
         inner += '</div>';

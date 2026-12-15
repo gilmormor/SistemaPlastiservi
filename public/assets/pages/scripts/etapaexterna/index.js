@@ -157,7 +157,13 @@ function limpiarPantalla() {
 function pintarLote(resp) {
     var l = resp.lote;
 
-    $('#lbl_lote').text('#' + l.id);
+    /* Codigo completo OT-OP-Lote. El || deja el numero a secas si una
+       respuesta antigua todavia no trae el campo. */
+    $('#lbl_lote').html(
+        '<a href="javascript:;" title="Ver la etiqueta del lote ' + (l.codigo || l.id) + '"'
+      + ' onclick="verEtiquetaEtapaConPermiso(' + l.id + ')"'
+      + ' style="color:#2980b9;cursor:pointer;">'
+      + '<i class="fa fa-tag"></i> ' + (l.codigo || l.id) + '</a>');
     $('#lbl_cliente').text(l.cliente);
     $('#lbl_producto').text('id ' + l.producto_id + ' — ' + l.producto);
     $('#lbl_materiaprima').text(l.materiaprima);
@@ -195,7 +201,11 @@ function pintarHistorial(resp) {
     } else {
         $.each(resp.destinos, function (i, d) {
             var aux_etiq = (d.tipo === 'lote')
-                ? '<span class="label label-success">Lote #' + d.id + '</span>'
+                ? '<a href="javascript:;" class="label label-success"'
+                  + ' title="Ver la etiqueta del lote ' + (d.codigo || d.id) + '"'
+                  + ' onclick="verEtiquetaEtapaConPermiso(' + d.id + ')"'
+                  + ' style="color:#fff;cursor:pointer;">'
+                  + '<i class="fa fa-tag"></i> ' + (d.codigo || d.id) + '</a>'
                 : '<span class="label label-default">Registro temp #' + d.id + '</span>';
             var aux_est = (d.estado === 'Aprobado')
                 ? '<span class="text-green">' + d.estado + '</span>'

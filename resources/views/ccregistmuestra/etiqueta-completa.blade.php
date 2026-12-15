@@ -195,7 +195,7 @@
                 </tr>
                 <tr>
                     <td>Lote prod.:</td>
-                    <td>#{{ $muestra->opdetregprod_id }}</td>
+                    <td>{{ \App\Models\OpDetRegProd::codigoDeId($muestra->opdetregprod_id) }}</td>
                 </tr>
                 <tr>
                     <td>Fecha muestra:</td>

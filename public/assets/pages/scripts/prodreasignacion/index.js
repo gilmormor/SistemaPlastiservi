@@ -22,8 +22,12 @@ $(document).ready(function () {
 
     /* Solo digitos. Va en input -corrige a medida que escribe- pero no dispara
        ninguna consulta. */
+            /* El codigo de lote lleva separadores: ademas de digitos se admite el
+           guion. Antes este replace lo borraba mientras se escribia y el
+           codigo no se podia teclear. Lo que no cuadre lo rechaza el servidor
+           (OpDetRegProd::porTexto / idDeTexto), que es quien debe decidirlo. */
     $('#pr-lote').on('input', function () {
-        $(this).val($(this).val().replace(/[^0-9]/g, ''));
+        $(this).val($(this).val().replace(/[^0-9\-]/g, ''));
     });
 
     /* La consulta se dispara al SALIR del campo, no al teclear: escribiendo "66"
@@ -127,7 +131,7 @@ function consultarLote(id) {
                 return;
             }
             $('#pr-error').hide();
-            $('#pr-f-lote').html('<strong>#' + resp.lote_id + '</strong>');
+            $('#pr-f-lote').html('<strong>' + (resp.lote_codigo || resp.lote_id) + '</strong>');
             /* El codigo delante del nombre: es como se identifica el producto en
                el resto del sistema y lo que la gente tiene a mano. */
             $('#pr-f-producto').html('<strong>' + resp.producto_id + '</strong> &mdash; ' + resp.producto);
@@ -294,7 +298,7 @@ function cargarTabla() {
         'order': [[0, 'desc']],
         'columns': [
             { data: 'id' },
-            { data: 'opdetregprod_id' },
+            { data: 'lote_codigo' },
             { data: 'producto_id' },
             { data: 'producto_nombre' },
             { data: 'bodegas' },
@@ -309,7 +313,7 @@ function cargarTabla() {
         ],
         'language': { 'url': 'https://cdn.datatables.net/plug-ins/1.10.20/i18n/Spanish.json' },
         'createdRow': function (row, data) {
-            $('td', row).eq(1).html('<strong>#' + data.opdetregprod_id + '</strong>');
+            $('td', row).eq(1).html('<strong>' + (data.lote_codigo || data.opdetregprod_id) + '</strong>');
             $('td', row).eq(1).attr('style', 'text-align:center');
 
             $('td', row).eq(2).attr('style', 'text-align:center');
@@ -397,7 +401,8 @@ $(document).on('click', '.pr-ver-sd', function () {
                 swal({ title: 'Atencion', text: resp.mensaje || 'No se pudo consultar.', type: 'warning' });
                 return;
             }
-            $('#pr-sd-titulo').text('Lote #' + resp.lote + ' — solicitudes de despacho');
+            /* resp.lote ya viene como codigo OT-OP-Lote: la almohadilla sobra. */
+            $('#pr-sd-titulo').text('Lote ' + resp.lote + ' — solicitudes de despacho');
 
             if (!resp.detalles.length) {
                 $('#pr-sd-body').html('<p class="text-muted">Todavia no hay solicitudes de despacho ' +

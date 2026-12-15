@@ -126,6 +126,7 @@ class ReportCoberturaccController extends Controller
         return DB::select("
             SELECT
                 odrp.id,
+                " . \App\Models\OpDetRegProd::sqlCodigo('ot.id', 'op.id', 'odrp.id') . " AS lote_codigo,
                 odrp.kgprod,
                 odrp.cantprod,
                 odrp.aprobfechahora,
