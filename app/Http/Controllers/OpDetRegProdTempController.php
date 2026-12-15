@@ -527,8 +527,13 @@ public function etapaprod()
         $aux_exceso = $this->excesoPermitido($request->input('maquina_id'));
 
         $disponiblePorLote = [];
+        /* Codigo OT-OP-Lote de cada lote, para nombrarlo en los mensajes de
+           error igual que lo ve el operario en la tabla. Viene ya resuelto en
+           lotesDisponibles(): no se vuelve a calcular aqui. */
+        $aux_codigoPorLote = [];
         foreach ($lotesDisponibles as $l) {
             $disponiblePorLote[$l['id']] = $l['disponible_kg'];
+            $aux_codigoPorLote[$l['id']] = isset($l['codigo']) ? $l['codigo'] : (string) $l['id'];
         }
 
         $selecciones = [];
@@ -547,7 +552,8 @@ public function etapaprod()
                lote siguiente, que ya estaba en el deposito. Con margen 0 esto
                es exactamente la validacion de siempre. */
             if (($kg + $scrap) - $disponiblePorLote[$loteId] > $aux_exceso + 0.01) {
-                throw new \Exception('Los kg (producción + scrap) asignados al lote #'.$loteId.' superan su saldo disponible'
+                $aux_cod = isset($aux_codigoPorLote[$loteId]) ? $aux_codigoPorLote[$loteId] : $loteId;
+                throw new \Exception('Los kg (producción + scrap) asignados al lote '.$aux_cod.' superan su saldo disponible'
                     . ($aux_exceso > 0
                         ? ' incluso con el margen de ' . number_format($aux_exceso, 2, ',', '.') . ' kg de esta máquina.'
                         : '.'));
