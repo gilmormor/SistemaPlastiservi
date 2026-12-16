@@ -95,18 +95,13 @@ class OpDetRegProdTempOrigen extends Model
         foreach ($lotes as $lote) {
             if ($restanteKg <= 0) break;
 
-            // Consumos definitivos del lote (hijos ya aprobados)
-            $consumidoDef = (float) OpDetRegProdOrigen::where('opdetregprod_origen_id', $lote->id)
-                ->sum('kg');
-
-            // Reservas de otros temps vigentes (no eliminados, no aprobados aún)
-            $reservadoTmp = (float) self::where('opdetregprod_id', $lote->id)
-                ->whereHas('opdetregprodtemp', function ($q) {
-                    $q->whereNull('deleted_at')->where('aprobstatus', '!=', 2);
-                })
-                ->sum('kg');
-
-            $disponible = max((float) $lote->kgprod - $consumidoDef - $reservadoTmp, 0);
+            /* Era la TERCERA copia del mismo calculo -consumos definitivos mas
+               reservas de temps vigentes-, escrita aqui palabra por palabra. Se
+               llama al unico sitio que lo define, para que el FIFO y lo que el
+               operario ve en pantalla no puedan contar distinto. Sin
+               $excludeTempId porque unas lineas mas arriba ya se borraron las
+               reservas previas de este temp: no hay nada propio que excluir. */
+            $disponible = self::saldoDeLote($lote)['disponible'];
             if ($disponible <= 0) continue;
 
             $tomarKg = min($disponible, $restanteKg);
@@ -147,14 +142,122 @@ class OpDetRegProdTempOrigen extends Model
     }
 
     /**
-     * Lista los lotes (opdetregprod) de la etapa anterior con saldo disponible,
-     * para que el operario elija manualmente de cuál(es) viene su registro.
-     * Mismo cálculo de "disponible" que asignarFifo(), pero sin asignar nada.
-     *
-     * $excludeTempId: al editar un registro existente, se excluye su propia
-     * reserva vigente del cálculo de "reservado", para que sus lotes ya
-     * asignados vuelvan a aparecer con su saldo completo (se re-crean al guardar).
+     * Las reservas que todavia pesan sobre un lote: las de registros vivos que
+     * aun no aprueba el supervisor. Devuelve el BUILDER, no el total, porque
+     * hay dos usos -sumar los kg y listar quien los tiene- y escribir la
+     * condicion dos veces es pedir que un dia dejen de cuadrar entre si: el
+     * texto diria "apartado por 300 kg" y el desglose sumaria otra cosa.
      */
+    public static function reservasVigentes($opdetregprod_id, $excludeTempId = null)
+    {
+        $aux_query = self::where('opdetregprod_id', $opdetregprod_id)
+            ->whereHas('opdetregprodtemp', function ($q) {
+                $q->whereNull('deleted_at')->where('aprobstatus', '!=', 2);
+            });
+        if ($excludeTempId) {
+            $aux_query->where('opdetregprodtemp_id', '!=', $excludeTempId);
+        }
+        return $aux_query;
+    }
+
+    /**
+     * Saldo de UN lote: lo que produjo, menos lo que ya consumieron los
+     * registros aprobados, menos lo que tienen apartado los registros que aun
+     * esperan al supervisor. Vive aqui, en un solo sitio, porque lo usan dos
+     * caminos que tienen que contar igual: la lista de lotes disponibles y el
+     * mensaje que explica por que un lote no esta en ella.
+     *
+     * $excludeTempId: al EDITAR un registro, su propia reserva no cuenta (se
+     * re-crea al guardar), igual que en lotesDisponibles().
+     */
+    public static function saldoDeLote($lote, $excludeTempId = null)
+    {
+        $aux_consumido = (float) OpDetRegProdOrigen::where('opdetregprod_origen_id', $lote->id)->sum('kg');
+        $aux_reservado = (float) self::reservasVigentes($lote->id, $excludeTempId)->sum('kg');
+
+        return [
+            'kgprod'     => (float) $lote->kgprod,
+            'consumido'  => $aux_consumido,
+            'reservado'  => $aux_reservado,
+            'disponible' => max((float) $lote->kgprod - $aux_consumido - $aux_reservado, 0),
+        ];
+    }
+
+    /**
+     * Por que un lote no se puede tomar, dicho en palabras y con los numeros.
+     * Devuelve cadena vacia si SI se puede tomar.
+     *
+     * Antes el operario recibia "El lote X no esta disponible" a secas y no
+     * tenia como saber si el lote estaba agotado o si otro compañero lo tenia
+     * apartado con un registro sin aprobar. Un usuario perdio un dia entero
+     * por eso.
+     */
+    public static function motivoNoDisponible($lote, $excludeTempId = null)
+    {
+        $aux_s = self::saldoDeLote($lote, $excludeTempId);
+        /* round(,2) y no el valor crudo: es EXACTAMENTE la misma puerta que usa
+           lotesDisponibles() para dejar un lote fuera de la lista. Con el valor
+           crudo, un lote con 0,004 kg quedaba fuera de la lista pero aqui daba
+           "si esta disponible", y el operario terminaba leyendo que su lote no
+           era de esa etapa, lo cual era falso. */
+        if (round($aux_s['disponible'], 2) > 0) {
+            return '';
+        }
+
+        $aux_num = function ($n) { return number_format($n, 2, ',', '.'); };
+
+        /* Un lote que nunca tuvo kilos no esta "procesado por completo": no se
+           puede repartir en kg lo que se conto solo en unidades. Decirle al
+           operario que se consumieron 0,00 de 0,00 kg seria mentirle, y este
+           mensaje existe justamente para que deje de pasar eso. */
+        if ($aux_s['kgprod'] <= 0) {
+            return 'no tiene kilos registrados en la etapa anterior, así que no hay'
+                 . ' material que repartir. Consulte con el supervisor.';
+        }
+
+        /* Agotado: se lo llevaron registros YA aprobados. No hay vuelta atras
+           por pantalla; el lote dio todo lo que tenia. */
+        if ($aux_s['reservado'] <= 0) {
+            return 'ya fue procesado por completo: de ' . $aux_num($aux_s['kgprod'])
+                 . ' kg producidos se consumieron ' . $aux_num($aux_s['consumido'])
+                 . ' kg y no le queda saldo.';
+        }
+
+        /* Apartado: hay registros esperando al supervisor. Esto SE DESHACE solo
+           -al aprobarlos, corregirlos o eliminarlos-, asi que se dice quien lo
+           tiene y en que estado, que es lo que el operario necesita para saber
+           a quien preguntar. */
+        $aux_pend = self::reservasVigentes($lote->id, $excludeTempId);
+
+        $aux_quien = [];
+        foreach ($aux_pend->with('opdetregprodtemp.usuario')->get() as $aux_r) {
+            $aux_t = $aux_r->opdetregprodtemp;
+            if (!$aux_t) { continue; }
+            /* aprobstatus: null/0 = registrado sin enviar; 1 = esperando al
+               supervisor; 3 = rechazado, el operario tiene que corregirlo. */
+            if ($aux_t->aprobstatus == 1)      { $aux_est = 'esperando aprobación'; }
+            /* Rechazado se dice como "pendiente de corregir": al operario que
+               pregunta le basta saber a quien acudir, y no hace falta airear a
+               media planta que a un compañero le rechazaron su registro. */
+            elseif ($aux_t->aprobstatus == 3)  { $aux_est = 'pendiente de corregir'; }
+            else                               { $aux_est = 'registrado, sin enviar a aprobación'; }
+
+            $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por '
+                         . (optional($aux_t->usuario)->nombre ?: 'otro usuario')
+                         . ' (' . $aux_est . ')';
+        }
+
+        $aux_txt = 'está apartado por ' . $aux_num($aux_s['reservado'])
+                 . ' kg en registros que todavía no aprueba el supervisor';
+        if (count($aux_quien)) {
+            $aux_txt .= ': ' . implode('; ', $aux_quien);
+        }
+        if ($aux_s['consumido'] > 0) {
+            $aux_txt .= '. Ya se le habían consumido ' . $aux_num($aux_s['consumido']) . ' kg';
+        }
+        return $aux_txt . '.';
+    }
+
     public static function lotesDisponibles(OpDet $opdet, $excludeTempId = null)
     {
         $opdetAnterior = self::opdetAnterior($opdet);
@@ -171,18 +274,10 @@ class OpDetRegProdTempOrigen extends Model
         $aux_codigos = OpDetRegProd::codigosDeIds($lotes->pluck('id')->all());
 
         return $lotes->map(function ($lote) use ($excludeTempId, $aux_codigos) {
-            $consumidoDef = (float) OpDetRegProdOrigen::where('opdetregprod_origen_id', $lote->id)->sum('kg');
-
-            $reservadoQuery = self::where('opdetregprod_id', $lote->id)
-                ->whereHas('opdetregprodtemp', function ($q) {
-                    $q->whereNull('deleted_at')->where('aprobstatus', '!=', 2);
-                });
-            if ($excludeTempId) {
-                $reservadoQuery->where('opdetregprodtemp_id', '!=', $excludeTempId);
-            }
-            $reservadoTmp = (float) $reservadoQuery->sum('kg');
-
-            $disponible = max((float) $lote->kgprod - $consumidoDef - $reservadoTmp, 0);
+            /* Una sola definicion del saldo: la misma que usa el diagnostico de
+               por que un lote NO aparece en esta lista (ver saldoDeLote). */
+            $aux_saldo  = self::saldoDeLote($lote, $excludeTempId);
+            $disponible = $aux_saldo['disponible'];
 
             /* Cuantas unidades representan esos kg, en la UM con que el lote
                salio de su etapa. Es solo informativo: el reparto entre lotes

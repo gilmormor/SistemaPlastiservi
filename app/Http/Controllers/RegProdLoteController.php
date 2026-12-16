@@ -594,14 +594,33 @@ class RegProdLoteController extends Controller
         }
 
         /* Que quede material. Un lote se procesa en varias tandas, asi que lo
-           unico que se exige es que no este agotado. */
+           unico que se exige es que no este agotado.
+
+           Si no queda saldo se dice POR QUE: lotesDisponibles() ya descarta los
+           lotes sin saldo, asi que aqui solo se sabia que el lote "no estaba" y
+           el operario no tenia como distinguir un lote agotado de uno que otro
+           compañero tiene apartado con un registro sin aprobar. */
         $aux_disp = OpDetRegProdTempOrigen::lotesDisponibles($aux_siguiente)
             ->firstWhere('id', $lote->id);
-        if (!$aux_disp) {
-            return $this->volver('El lote ' . $lote->codigo . ' no está disponible para ' . $aux_etapa_nom . '.');
-        }
-        if ((float) $aux_disp['disponible_kg'] <= 0) {
-            return $this->volver('El lote ' . $lote->codigo . ' ya fue procesado por completo: no le queda saldo.');
+        if (!$aux_disp or (float) $aux_disp['disponible_kg'] <= 0) {
+            /* Que el lote no este en la lista puede ser por falta de saldo o
+               porque la lista es de OTRA etapa anterior. Se comprueba de frente
+               en vez de deducirlo por descarte: una OP con dos etapas del mismo
+               orden puede hacer que opdetAnterior() devuelva una distinta de la
+               del lote, y entonces el operario leeria un motivo que no es. */
+            $aux_ant = OpDetRegProdTempOrigen::opdetAnterior($aux_siguiente);
+            if (!$aux_ant or $aux_ant->id != $opdetOrigen->id) {
+                return $this->volver('El lote ' . $lote->codigo . ' no viene de la etapa que alimenta a '
+                    . $aux_etapa_nom . '. Consulte con el supervisor: puede ser la configuración'
+                    . ' de las etapas de esa orden de producción, no la etiqueta.');
+            }
+            $aux_motivo = OpDetRegProdTempOrigen::motivoNoDisponible($lote);
+            if ($aux_motivo === '') {
+                /* Red de seguridad: si llega aqui es que las dos puertas -la de
+                   la lista y la del motivo- dejaron de contar igual. */
+                $aux_motivo = 'no está disponible para ' . $aux_etapa_nom . '.';
+            }
+            return $this->volver('El lote ' . $lote->codigo . ' ' . $aux_motivo);
         }
 
         /* Se deja todo listo y se entrega a la pantalla de registro. Son las
