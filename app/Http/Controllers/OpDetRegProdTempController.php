@@ -8,6 +8,7 @@ use App\Models\EtapaProd;
 use App\Models\EtapaProdCampo;
 use App\Models\AreaProduccionSucEtapaProd;
 use App\Models\OpDet;
+use App\Models\OpDetRegProd;   // para nombrar el lote en los mensajes de error
 use App\Models\OpDetRegProdTemp;
 use App\Models\OpDetRegProdTempCampoVal;
 use App\Models\OpDetRegProdTempMaq;
@@ -509,7 +510,8 @@ public function etapaprod()
 
     private function validarSeleccionLotes(Request $request, OpDet $opdet, $kgprodReq, $kgscrapReq, $excluirTempId = null)
     {
-        if (!OpDetRegProdTempOrigen::opdetAnterior($opdet)) {
+        $aux_opdetAnt = OpDetRegProdTempOrigen::opdetAnterior($opdet);
+        if (!$aux_opdetAnt) {
             return null; // primera etapa: sin origen que elegir (futuro módulo MP)
         }
 
@@ -541,11 +543,49 @@ public function etapaprod()
         $totalScrap = 0.0;
         $totalExceso = 0.0;   // kg producidos sin respaldo en los lotes de origen
         foreach ($seleccion as $idx => $loteId) {
+            /* El id viene del formulario: se normaliza antes de usarlo como
+               clave y de buscarlo. Un "5.0" o un " 5" no casarian con las
+               claves de $disponiblePorLote -que son enteros- pero MySQL si los
+               castea, y un array manipulado haria que find() devolviera una
+               coleccion y reventara mas abajo. */
+            if (is_array($loteId)) {
+                throw new \Exception('La selección de lotes no es válida. Vuelva a cargar la pantalla.');
+            }
+            $loteId = (int) $loteId;
+
             $kg = isset($seleccionKg[$idx]) ? (float) str_replace(',', '.', $seleccionKg[$idx]) : 0;
             $scrap = isset($seleccionScrap[$idx]) ? (float) str_replace(',', '.', $seleccionScrap[$idx]) : 0;
             if ($kg <= 0 && $scrap <= 0) continue;
             if (!array_key_exists($loteId, $disponiblePorLote)) {
-                throw new \Exception('Uno de los lotes seleccionados ya no está disponible. Vuelva a intentar.');
+                /* "Ya no está disponible" no le decia al operario que paso ni
+                   que hacer: entre que abrio la pantalla y guardo, otro pudo
+                   llevarse el lote. Se dice el motivo con la misma definicion
+                   que usa el resto del modulo, y con el codigo del lote, no
+                   con el id suelto.
+
+                   excluirTempId importa: al EDITAR un registro, sus propias
+                   reservas no cuentan como ajenas. */
+                /* Acotado a la etapa que alimenta a esta: sin eso, cambiando
+                   el id en el formulario se podrian leer por el mensaje de
+                   error los kilos y los operarios de CUALQUIER lote del
+                   sistema, de otra OT o de otra sucursal. Lo que no sea de
+                   aqui recibe el texto generico, que no revela nada. */
+                $aux_lote = OpDetRegProd::where('id', $loteId)
+                    ->where('opdet_id', $aux_opdetAnt->id)
+                    ->first();
+                if (!$aux_lote) {
+                    throw new \Exception('Uno de los lotes seleccionados ya no está disponible para esta etapa.'
+                        . ' Vuelva a cargar la pantalla para ver los lotes que puede tomar.');
+                }
+
+                $aux_motivo = OpDetRegProdTempOrigen::motivoNoDisponible($aux_lote, $excluirTempId);
+                if ($aux_motivo === '') {
+                    /* Sin motivo de saldo: o el lote no es de la etapa que
+                       alimenta a esta, o es una muestra. */
+                    $aux_motivo = 'ya no está disponible para esta etapa. Vuelva a cargar la pantalla'
+                                . ' para ver los lotes que puede tomar.';
+                }
+                throw new \Exception('El lote ' . $aux_lote->codigo . ' ' . $aux_motivo);
             }
             /* El margen de la maquina se aplica al lote: el operario puede
                asignarle mas de lo que le queda porque esos kilos salieron del
