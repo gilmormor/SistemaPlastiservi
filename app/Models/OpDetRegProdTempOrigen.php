@@ -216,7 +216,8 @@ class OpDetRegProdTempOrigen extends Model
 
         $aux_quien = [];
         foreach (self::reservasVigentes($lote->id, $excludeTempId)
-                     ->with('opdetregprodtemp.usuario')->get() as $aux_r) {
+                     ->with(['opdetregprodtemp.usuario', 'opdetregprodtemp.operario'])
+                     ->get() as $aux_r) {
             $aux_t = $aux_r->opdetregprodtemp;
             if (!$aux_t) { continue; }
             /* aprobstatus: null/0 = registrado sin enviar; 1 = esperando al
@@ -228,8 +229,22 @@ class OpDetRegProdTempOrigen extends Model
             elseif ($aux_t->aprobstatus == 3)  { $aux_est = 'pendiente de corregir'; }
             else                               { $aux_est = 'registrado, sin enviar a aprobación'; }
 
-            $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por '
-                         . (optional($aux_t->usuario)->nombre ?: 'otro usuario')
+            /* Primero el OPERARIO, que es quien responde del registro: a la
+               maquina se entra con un usuario compartido por turno -"mezclas",
+               "extrusion"-, asi que el nombre del usuario no dice quien fue.
+               El usuario se deja detras, que sirve para saber desde donde se
+               registro, y solo si aporta algo distinto del operario. */
+            $aux_oper = optional($aux_t->operario)->nombre;
+            $aux_usu  = optional($aux_t->usuario)->nombre;
+            if ($aux_oper and $aux_usu and $aux_oper != $aux_usu) {
+                /* Con guion y no entre parentesis: detras va el estado, que
+                   ya los usa, y dos parentesis seguidos se leen mal. */
+                $aux_nom = $aux_oper . ' — usuario ' . $aux_usu;
+            } else {
+                $aux_nom = $aux_oper ?: ($aux_usu ?: 'otro operario');
+            }
+
+            $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por ' . $aux_nom
                          . ' (' . $aux_est . ')';
         }
         return $aux_quien;

@@ -62,6 +62,26 @@ class OpDetRegProdTemp extends Model
         return $this->belongsTo(Usuario::class);
     }
 
+    /**
+     * Operario que hizo el registro.
+     *
+     * No es lo mismo que el usuario: a una maquina se entra con un usuario
+     * compartido por turno -"extrusion", "mezclas"- y quien responde del
+     * registro es el operario que se identifica dentro. Para decir quien tiene
+     * un lote apartado hace falta el operario, no el usuario.
+     */
+    public function operario()
+    {
+        /* withTrashed: Operario usa SoftDeletes, asi que sin esto un operario
+           dado de baja dejaria el nombre vacio y el texto caeria al usuario
+           -el compartido del turno-, que es justo lo que se quiere evitar. El
+           historial tiene que seguir diciendo quien hizo el registro. Ademas
+           las otras dos pantallas que lo nombran (aprobacion del supervisor y
+           etapa externa) leen por SQL crudo y si lo muestran: sin esto darian
+           respuestas distintas para el mismo registro. */
+        return $this->belongsTo(Operario::class)->withTrashed();
+    }
+
     // Valores de campos adicionales ingresados en este registro temporal
     public function campovalues()
     {
