@@ -17,7 +17,9 @@ class TrazabilidadLoteService
     /**
      * Cadena de lotes de origen (hacia atrás), recursiva. Puede ramificarse si
      * un lote consumió de más de un lote de la etapa anterior.
-     * Retorna: [ ['lote_id'=>, 'kg'=>, 'cant'=>, 'origenes'=>[...]], ... ]
+     * Retorna: [ ['lote_id'=>, 'kgprod'=>, 'cantprod'=>, 'kg'=>, 'cant'=>,
+     *             'origenes'=>[...]], ... ]
+     * kgprod/cantprod son del LOTE; kg/cant son del vinculo con el lote vecino.
      */
     public static function origenesLote($opdetregprod_id, array &$visitados = [])
     {
@@ -26,7 +28,8 @@ class TrazabilidadLoteService
         $visitados[$opdetregprod_id] = true;
 
         $filas = DB::select("
-            SELECT o.opdetregprod_origen_id AS lote_id, o.kg, o.cant, ep.nombre AS etapa_nombre
+            SELECT o.opdetregprod_origen_id AS lote_id, o.kg, o.cant,
+                   rp.kgprod, rp.cantprod, ep.nombre AS etapa_nombre
             FROM   opdetregprod_origen o
             INNER  JOIN opdetregprod rp ON rp.id = o.opdetregprod_origen_id
             INNER  JOIN opdet od ON od.id = rp.opdet_id
@@ -41,8 +44,21 @@ class TrazabilidadLoteService
             $result[] = [
                 'lote_id'      => $f->lote_id,
                 'lote_codigo'  => \App\Models\OpDetRegProd::codigoDeId($f->lote_id),
+                /* kg/cant son los del VINCULO con el lote vecino -lo que uno
+                   tomo del otro-, no los del lote. Pintarlos pegados al lote era
+                   el bug: el mismo lote salia con una cifra distinta segun se
+                   entrara por el principio o por el final de la cadena (3-3-17
+                   decia 100 kg por la guia y 309 por la nota de venta; produjo
+                   309). Se dejan en el payload porque dicen cuanto de este lote
+                   fue a cada rama -la merma entre etapas-, pero HOY NO LOS PINTA
+                   NADIE: quien quiera mostrarlos debe rotularlos como consumo,
+                   nunca como produccion del lote. */
                 'kg'           => $f->kg,
                 'cant'         => $f->cant,
+                /* Lo que el lote produjo: su propio dato, el mismo que lleva
+                   impreso la etiqueta, se entre por donde se entre. */
+                'kgprod'       => $f->kgprod,
+                'cantprod'     => $f->cantprod,
                 'etapa_nombre' => $f->etapa_nombre,
                 'origenes'     => self::origenesLote($f->lote_id, $visitados),
             ];
@@ -58,7 +74,9 @@ class TrazabilidadLoteService
      * en particular aún no fue despachado, poblado si sí — así el despacho
      * queda ligado al lote final real, no forzado en el lote consultado si
      * este es intermedio.
-     * Retorna: [ ['lote_id'=>, 'kg'=>, 'cant'=>, 'despacho'=>[...], 'destinos'=>[...]], ... ]
+     * Retorna: [ ['lote_id'=>, 'kgprod'=>, 'cantprod'=>, 'kg'=>, 'cant'=>,
+     *             'despacho'=>[...], 'destinos'=>[...]], ... ]
+     * kgprod/cantprod son del LOTE; kg/cant son del vinculo con el lote vecino.
      */
     public static function destinosLote($opdetregprod_id, array &$visitados = [])
     {
@@ -67,7 +85,8 @@ class TrazabilidadLoteService
         $visitados[$opdetregprod_id] = true;
 
         $filas = DB::select("
-            SELECT o.opdetregprod_id AS lote_id, o.kg, o.cant, ep.nombre AS etapa_nombre
+            SELECT o.opdetregprod_id AS lote_id, o.kg, o.cant,
+                   rh.kgprod, rh.cantprod, ep.nombre AS etapa_nombre
             FROM   opdetregprod_origen o
             INNER  JOIN opdetregprod rh ON rh.id = o.opdetregprod_id
             INNER  JOIN opdet od ON od.id = rh.opdet_id
@@ -82,8 +101,12 @@ class TrazabilidadLoteService
             $result[] = [
                 'lote_id'      => $f->lote_id,
                 'lote_codigo'  => \App\Models\OpDetRegProd::codigoDeId($f->lote_id),
+                /* Ver la nota de origenesLote(): kg es el vinculo, kgprod es
+                   lo que produjo el lote. La cadena pinta kgprod. */
                 'kg'           => $f->kg,
                 'cant'         => $f->cant,
+                'kgprod'       => $f->kgprod,
+                'cantprod'     => $f->cantprod,
                 'etapa_nombre' => $f->etapa_nombre,
                 'despacho'     => self::trazaDespacho($f->lote_id),
                 'destinos'     => self::destinosLote($f->lote_id, $visitados),
@@ -102,6 +125,7 @@ class TrazabilidadLoteService
            Son hojas del arbol: de un temp no cuelga nada hasta que se aprueba. */
         $temps = DB::select("
             SELECT t.opdetregprodtemp_id AS temp_id, t.kg, t.cant,
+                   tmp.kgprod, tmp.cantprod,
                    tmp.aprobstatus, ep.nombre AS etapa_nombre
             FROM   opdetregprodtemp_origen t
             INNER  JOIN opdetregprodtemp tmp ON tmp.id = t.opdetregprodtemp_id
@@ -130,6 +154,9 @@ class TrazabilidadLoteService
                 'lote_id'      => $t->temp_id,
                 'kg'           => $t->kg,
                 'cant'         => $t->cant,
+                /* Lo registrado en este temp, aunque todavia no sea lote. */
+                'kgprod'       => $t->kgprod,
+                'cantprod'     => $t->cantprod,
                 'etapa_nombre' => $t->etapa_nombre,
                 'es_temp'      => true,            // todavia no es lote
                 'estado'       => $aux_estado,

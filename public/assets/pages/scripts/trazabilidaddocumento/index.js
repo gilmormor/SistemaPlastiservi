@@ -419,14 +419,24 @@ function renderItem(it) {
 
 // Aplana el árbol (puede ramificarse, ej. un lote consumido de 2 lotes previos
 // que a su vez vienen de un mismo lote más antiguo) en una lista única de
-// lotes, sumando kg si el mismo lote aparece más de una vez en el árbol.
+// lotes.
+//
+// NO se suma nada: lo que se muestra es kgprod, la producción del propio lote,
+// que es suya y no cambia porque el lote aparezca en dos ramas. Antes se
+// acumulaba el kg del VINCULO con el lote vecino, y eso hacía que el mismo lote
+// saliera con una cifra distinta según se entrara a la consulta por el
+// principio o por el final de la cadena (medido: 3-3-17 decía 100 kg entrando
+// por la guía y 309 kg entrando por la nota de venta; produjo 309).
 function aplanarArbolLotes(nodos, campoHijos) {
     var porLote = {};
     (function recorrer(lista) {
         (lista || []).forEach(function (n) {
             if (!porLote[n.lote_id]) {
                 porLote[n.lote_id] = {
-                    lote_id: n.lote_id, kg: 0,
+                    lote_id: n.lote_id,
+                    /* La produccion del lote, tal cual: es la misma que lleva
+                       impresa su etiqueta. */
+                    kgprod: parseFloat(n.kgprod) || 0,
                     /* El codigo OT-OP-Lote viaja con el nodo: sin copiarlo aqui,
                        la cadena mostraba "Lote 3" en vez de "Lote 1-1-3". */
                     lote_codigo: n.lote_codigo,
@@ -435,7 +445,6 @@ function aplanarArbolLotes(nodos, campoHijos) {
                     despacho: n.despacho || []
                 };
             }
-            porLote[n.lote_id].kg += parseFloat(n.kg) || 0;
             recorrer(n[campoHijos]);
         });
     })(nodos);
@@ -476,7 +485,7 @@ function renderCadenaLotes(it) {
         lote_id:      it.lote_id,
         /* Mismo motivo: el nodo se arma a mano y hay que pasarle el codigo. */
         lote_codigo:  it.lote_codigo,
-        kg:           it.kgprod,
+        kgprod:       it.kgprod,
         etapa_nombre: it.etapa_nombre,
         despacho:     aux_tiene_destinos ? [] : (it.despacho || [])
     }, true);
@@ -520,7 +529,7 @@ function filaLote(o, esActual) {
                 '<i class="fa fa-hourglass-half"></i> Reg-' + o.lote_id +
             '</span>' +
             '<span style="font-size:11px; color:#8a99aa;">' + (o.etapa_nombre || '—') +
-                ' &nbsp;·&nbsp; ' + MASKLA(o.kg, 2) + ' kg &nbsp;·&nbsp; ' +
+                ' &nbsp;·&nbsp; ' + MASKLA(o.kgprod || 0, 2) + ' kg &nbsp;·&nbsp; ' +
                 '<em style="color:' + (o.rechazado ? '#a93226' : '#b7600a') + ';">' + o.estado + '</em>' +
             '</span>' +
         '</div>';
@@ -533,7 +542,8 @@ function filaLote(o, esActual) {
             'class="trz-chip ' + (esActual ? 'blue' : 'gray') + '" style="cursor:pointer;">' +
             '<i class="fa fa-tag"></i> Lote ' + (o.lote_codigo || o.lote_id) + (esActual ? ' (consultado)' : '') +
         '</a>' +
-        '<span style="font-size:11px; color:#8a99aa;">' + (o.etapa_nombre || '—') + ' &nbsp;·&nbsp; ' + MASKLA(o.kg, 2) + ' kg</span>' +
+        /* kgprod y no kg: lo que produjo el lote, no lo que se tomo de el. */
+        '<span style="font-size:11px; color:#8a99aa;">' + (o.etapa_nombre || '—') + ' &nbsp;·&nbsp; ' + MASKLA(o.kgprod || 0, 2) + ' kg</span>' +
     '</div>';
     if (o.despacho && o.despacho.length) {
         /* El titulo va fuera del arbol: dentro recibiria un conector propio,
