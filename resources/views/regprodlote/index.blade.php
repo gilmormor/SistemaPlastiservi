@@ -134,10 +134,23 @@ Registrar Producción por Lote
                                 <tr><th style="width:38%;">Lote</th><td id="rpl-lote"></td></tr>
                                 <tr><th>Producto</th><td id="rpl-producto"></td></tr>
                                 <tr><th>Producción del lote</th><td id="rpl-kg"></td></tr>
+                                {{-- Lo que queda de verdad. Sin estas filas el operario
+                                     leia solo la produccion del lote y se enteraba de que
+                                     no quedaba material al volver rebotado de la pantalla
+                                     siguiente, ya desde la maquina. Las dos de arriba se
+                                     ocultan cuando valen cero: una tabla con "0,00 kg" en
+                                     todo se lee peor que una tabla corta. --}}
+                                <tr id="rpl-fila-consumido"><th>Ya procesado</th><td id="rpl-consumido"></td></tr>
+                                <tr id="rpl-fila-apartado"><th>Pendiente de aprobar</th><td id="rpl-apartado"></td></tr>
+                                <tr id="rpl-fila-disponible"><th>Disponible para procesar</th><td id="rpl-disponible"></td></tr>
                                 <tr><th>Viene de</th><td id="rpl-origen"></td></tr>
                                 <tr><th>Continúa en</th><td id="rpl-destino"></td></tr>
                             </table>
                             </div>
+                            {{-- El mismo aviso que hoy recibe al rebotar, pero ANTES de
+                                 salir de esta pantalla. Rojo si no queda nada, amarillo
+                                 si queda pero hay algo apartado. --}}
+                            <div id="rpl-aviso" class="alert" style="display:none; margin-top:10px;"></div>
                         </div>
                         <div id="rpl-error" class="alert alert-danger" style="display:none;"></div>
                     </div>

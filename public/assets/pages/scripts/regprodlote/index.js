@@ -148,6 +148,9 @@ function propagarSeparador($campo) {
 function ocultarFicha() {
     $('#rpl-ficha').hide();
     $('#rpl-error').hide();
+    /* Tambien el aviso de saldo: si no, al cambiar de lote se queda en pantalla
+       el "no queda material" del anterior. */
+    $('#rpl-aviso').hide();
     RPL_LOTE_VISTO = null;
 }
 
@@ -189,15 +192,21 @@ function consultarLote() {
             $('#rpl-kg').text(resp.kgprod + ' kg');
             $('#rpl-origen').text(resp.etapaorigen + (resp.op_id ? ' — OP-' + resp.op_id : ''));
 
+            pintarSaldoLote(resp);
+
             /* Si no tiene acceso a la etapa siguiente se avisa aqui mismo, en
                vez de dejar que pulse Continuar para que el servidor lo rechace. */
             if (!resp.etapadest) {
                 $('#rpl-destino').html('<span class="text-red">Última etapa: no hay etapa siguiente</span>');
             } else if (!resp.acceso) {
-                $('#rpl-destino').html('<span class="text-red">' + resp.etapadest +
-                                       ' — usted no tiene acceso a esta etapa</span>');
+                /* .text() y no html: el nombre de la etapa sale del maestro
+                   etapaprod, o sea de la base, igual que el del usuario. */
+                $('#rpl-destino').empty().append(
+                    $('<span></span>').addClass('text-red')
+                        .text(resp.etapadest + ' — usted no tiene acceso a esta etapa'));
             } else {
-                $('#rpl-destino').html('<strong class="text-green">' + resp.etapadest + '</strong>');
+                $('#rpl-destino').empty().append(
+                    $('<strong></strong>').addClass('text-green').text(resp.etapadest));
             }
             $('#rpl-ficha').show();
         },
@@ -205,4 +214,76 @@ function consultarLote() {
             ocultarFicha();
         }
     });
+}
+
+/* CUANTO QUEDA DEL LOTE, en la ficha de confirmacion.
+   La tabla mostraba solo lo que el lote produjo -"309,00 kg"- y el operario
+   daba por hecho que tenia esos 309 para trabajar. Si el lote estaba agotado o
+   apartado por un compañero, se enteraba al volver rebotado de la pantalla
+   siguiente, ya desde la maquina. Los numeros los calcula el servidor, los
+   mismos que usa ese rebote: aqui no se vuelve a contar nada. */
+function pintarSaldoLote(resp) {
+    var $aviso = $('#rpl-aviso').hide().removeClass('alert-danger alert-warning');
+
+    /* Sin acceso a la etapa el servidor no manda estos datos -incluyen el
+       nombre de quien tiene el lote apartado-. La ficha queda como antes. */
+    if (resp.disponible === null || resp.disponible === undefined) {
+        $('#rpl-fila-consumido, #rpl-fila-apartado, #rpl-fila-disponible').hide();
+        /* Salvo que haya un impedimento que no es de saldo -una muestra, o un
+           lote que no viene de esa etapa-: eso se avisa aqui y no al rebotar. */
+        if (resp.bloqueo) {
+            $aviso.addClass('alert-danger')
+                  .empty()
+                  .append($('<strong></strong>').text('No se puede procesar este lote. '))
+                  .append(document.createTextNode('El lote ' + resp.codigo + ' ' + resp.bloqueo))
+                  .show();
+            RPL_LOTE_VISTO = null;   /* igual que arriba: no dejar continuar */
+        }
+        return;
+    }
+
+    /* Las dos primeras solo cuando dicen algo: una tabla llena de "0,00 kg" se
+       lee peor que una tabla corta. El disponible va siempre, que es el dato
+       que el operario viene a buscar. Quien decide es el servidor, que ya sabe
+       la respuesta: aqui no se reinterpreta "1.234,56" para saberlo. */
+    $('#rpl-consumido').text(resp.consumido + ' kg');
+    $('#rpl-fila-consumido').toggle(!!resp.hay_consumo);
+
+    /* El detalle lleva el NOMBRE de un usuario, que sale de la base: se arma
+       con .text() linea por linea y no concatenando html. Un nombre con
+       etiquetas dentro -<img src=x onerror=...>- se ejecutaria en el navegador
+       del operario que consulte un lote apartado por esa persona. */
+    var $apartado = $('#rpl-apartado').empty().text(resp.apartado + ' kg');
+    if (resp.detalle && resp.detalle.length) {
+        var $det = $('<span></span>').css({ 'font-size': '11px', color: '#8a6d3b' });
+        $.each(resp.detalle, function (i, linea) {
+            if (i) { $det.append('<br>'); }
+            $det.append(document.createTextNode(linea));
+        });
+        $apartado.append('<br>').append($det);
+    }
+    $('#rpl-fila-apartado').toggle(!!resp.hay_apartado);
+
+    $('#rpl-disponible').empty().append(
+        $('<strong></strong>').addClass(resp.hay_saldo ? 'text-green' : 'text-red')
+                              .text(resp.disponible + ' kg'));
+    $('#rpl-fila-disponible').show();
+
+    if (!resp.hay_saldo) {
+        $aviso.addClass('alert-danger')
+              .html('<strong>No queda material en este lote.</strong> No se puede registrar producción contra él.')
+              .show();
+        /* Que el Enter no continue sobre un lote que no sirve: sin esto la
+           pantalla avisaba pero dejaba pasar igual, y el operario que no lee
+           el aviso termina en el mismo rebote de antes. */
+        RPL_LOTE_VISTO = null;
+    } else if (resp.hay_apartado) {
+        /* Queda saldo pero menos del que dice la produccion del lote: hasta
+           ahora este caso no avisaba nada y el operario descubria el tope al
+           guardar. */
+        $aviso.addClass('alert-warning')
+              .html('Parte de este lote está apartada por registros sin aprobar. Usted puede procesar hasta <strong>'
+                    + resp.disponible + ' kg</strong>.')
+              .show();
+    }
 }

@@ -562,9 +562,6 @@ class RegProdLoteController extends Controller
         if ($lote->aprobstatus != 2) {
             return $this->volver('El lote ' . $lote->codigo . ' todavía no está aprobado por el supervisor.');
         }
-        if ($lote->es_muestra) {
-            return $this->volver('El lote ' . $lote->codigo . ' es una muestra física y no se procesa.');
-        }
 
         $opdetOrigen = $lote->opdet;
         if (!$opdetOrigen || !$opdetOrigen->op) {
@@ -600,20 +597,14 @@ class RegProdLoteController extends Controller
            lotes sin saldo, asi que aqui solo se sabia que el lote "no estaba" y
            el operario no tenia como distinguir un lote agotado de uno que otro
            compañero tiene apartado con un registro sin aprobar. */
+        $aux_bloqueo = $this->bloqueoDeLote($lote, $opdetOrigen, $aux_siguiente, $aux_etapa_nom);
+        if ($aux_bloqueo !== '') {
+            return $this->volver('El lote ' . $lote->codigo . ' ' . $aux_bloqueo);
+        }
+
         $aux_disp = OpDetRegProdTempOrigen::lotesDisponibles($aux_siguiente)
             ->firstWhere('id', $lote->id);
         if (!$aux_disp or (float) $aux_disp['disponible_kg'] <= 0) {
-            /* Que el lote no este en la lista puede ser por falta de saldo o
-               porque la lista es de OTRA etapa anterior. Se comprueba de frente
-               en vez de deducirlo por descarte: una OP con dos etapas del mismo
-               orden puede hacer que opdetAnterior() devuelva una distinta de la
-               del lote, y entonces el operario leeria un motivo que no es. */
-            $aux_ant = OpDetRegProdTempOrigen::opdetAnterior($aux_siguiente);
-            if (!$aux_ant or $aux_ant->id != $opdetOrigen->id) {
-                return $this->volver('El lote ' . $lote->codigo . ' no viene de la etapa que alimenta a '
-                    . $aux_etapa_nom . '. Consulte con el supervisor: puede ser la configuración'
-                    . ' de las etapas de esa orden de producción, no la etiqueta.');
-            }
             $aux_motivo = OpDetRegProdTempOrigen::motivoNoDisponible($lote);
             if ($aux_motivo === '') {
                 /* Red de seguridad: si llega aqui es que las dos puertas -la de
@@ -684,6 +675,33 @@ class RegProdLoteController extends Controller
             return response()->json(['ok' => false, 'mensaje' => $aux_errCod]);
         }
 
+        /* CUANTO QUEDA DE VERDAD. La ficha mostraba solo lo que el lote produjo,
+           y el operario leia "309,00 kg" dando por hecho que tenia 309 para
+           trabajar: se enteraba de que no quedaba nada al volver rebotado de la
+           pantalla siguiente, despues de ir a la maquina. Son los mismos
+           numeros que usa el rebote -saldoDeLote()-, no una segunda cuenta.
+
+           Solo si el usuario tiene acceso a esa etapa: estos datos incluyen el
+           nombre del compañero que tiene el lote apartado, y la pantalla ya
+           distingue ese caso. Sin acceso, la ficha queda como estaba. */
+        $aux_saldo   = null;
+        $aux_detalle = [];
+        $aux_bloqueo = '';
+        if ($aux_acceso and $aux_siguiente) {
+            /* Las mismas guardas que aplica el paso siguiente, para no pintar
+               en verde un lote que va a rebotar. */
+            $aux_bloqueo = $this->bloqueoDeLote($lote, $opdetOrigen, $aux_siguiente, $aux_etapa_nom);
+            if ($aux_bloqueo === '') {
+                $aux_saldo = OpDetRegProdTempOrigen::saldoDeLote($lote);
+                /* El desglose solo si hay algo apartado: en el caso normal no
+                   hay nada que listar y son consultas de mas. */
+                if ($aux_saldo['reservado'] > 0) {
+                    $aux_detalle = OpDetRegProdTempOrigen::detalleReservas($lote);
+                }
+            }
+        }
+        $aux_fmt = function ($n) { return number_format($n, 2, ',', '.'); };
+
         return response()->json([
             'ok'          => true,
             'lote_id'     => $lote->id,
@@ -696,7 +714,47 @@ class RegProdLoteController extends Controller
             'op_id'       => $opdetOrigen->op_id ?? null,
             'etapadest'   => $aux_etapa_nom,
             'acceso'      => $aux_acceso,
+            /* null cuando no hay acceso: el js entiende eso como "no mostrar". */
+            'consumido'   => $aux_saldo ? $aux_fmt($aux_saldo['consumido'])  : null,
+            'apartado'    => $aux_saldo ? $aux_fmt($aux_saldo['reservado'])  : null,
+            'disponible'  => $aux_saldo ? $aux_fmt($aux_saldo['disponible']) : null,
+            /* Booleanos ya resueltos aqui: el js no tiene que reinterpretar
+               "1.234,56" para saber si hay algo que mostrar. */
+            'hay_saldo'   => $aux_saldo ? (round($aux_saldo['disponible'], 2) > 0) : null,
+            'hay_consumo' => $aux_saldo ? ($aux_saldo['consumido'] > 0) : false,
+            'hay_apartado'=> $aux_saldo ? ($aux_saldo['reservado']  > 0) : false,
+            'detalle'     => $aux_detalle,
+            /* Lo que impide procesarlo al margen del saldo (muestra, o lote de
+               otra etapa): el js lo pinta en rojo igual que la falta de saldo. */
+            'bloqueo'     => $aux_bloqueo,
         ]);
+    }
+
+    /**
+     * Lo que impide procesar un lote AL MARGEN del saldo: que sea una muestra, o
+     * que no venga de la etapa que alimenta a la siguiente. Devuelve '' si nada
+     * lo impide.
+     *
+     * Lo usan los dos caminos -la ficha que avisa antes de continuar y el que
+     * rechaza al continuar- para que no puedan decir cosas distintas: sin esto
+     * la ficha pintaba "Disponible 209,00 kg" en verde y el paso siguiente
+     * rebotaba al operario, que es justo lo que se queria evitar.
+     */
+    private function bloqueoDeLote($lote, $opdetOrigen, $aux_siguiente, $aux_etapa_nom)
+    {
+        if ($lote->es_muestra) {
+            return 'es una muestra física y no se procesa.';
+        }
+        /* Una OP con dos etapas del mismo orden puede hacer que opdetAnterior()
+           devuelva una distinta de la del lote: entonces el lote no sale en la
+           lista de esa etapa y el motivo que se deduciria no seria el real. */
+        $aux_ant = OpDetRegProdTempOrigen::opdetAnterior($aux_siguiente);
+        if (!$aux_ant or $aux_ant->id != $opdetOrigen->id) {
+            return 'no viene de la etapa que alimenta a ' . $aux_etapa_nom
+                 . '. Consulte con el supervisor: puede ser la configuración de las'
+                 . ' etapas de esa orden de producción, no la etiqueta.';
+        }
+        return '';
     }
 
     /**

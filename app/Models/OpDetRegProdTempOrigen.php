@@ -202,6 +202,40 @@ class OpDetRegProdTempOrigen extends Model
     }
 
     /**
+     * Quien tiene apartado un lote y en que estado, una frase por registro.
+     * Devuelve [] si no hay nada apartado.
+     *
+     * Vive aparte de motivoNoDisponible() porque la ficha de confirmacion de
+     * regprodlote lo muestra TAMBIEN cuando queda saldo -para que el operario
+     * sepa con cuanto cuenta antes de ir a la maquina-, y ese metodo solo habla
+     * cuando ya no queda nada.
+     */
+    public static function detalleReservas($lote, $excludeTempId = null)
+    {
+        $aux_num = function ($n) { return number_format($n, 2, ',', '.'); };
+
+        $aux_quien = [];
+        foreach (self::reservasVigentes($lote->id, $excludeTempId)
+                     ->with('opdetregprodtemp.usuario')->get() as $aux_r) {
+            $aux_t = $aux_r->opdetregprodtemp;
+            if (!$aux_t) { continue; }
+            /* aprobstatus: null/0 = registrado sin enviar; 1 = esperando al
+               supervisor; 3 = rechazado, el operario tiene que corregirlo. */
+            if ($aux_t->aprobstatus == 1)      { $aux_est = 'esperando aprobación'; }
+            /* Rechazado se dice como "pendiente de corregir": al operario que
+               pregunta le basta saber a quien acudir, y no hace falta airear a
+               media planta que a un compañero le rechazaron su registro. */
+            elseif ($aux_t->aprobstatus == 3)  { $aux_est = 'pendiente de corregir'; }
+            else                               { $aux_est = 'registrado, sin enviar a aprobación'; }
+
+            $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por '
+                         . (optional($aux_t->usuario)->nombre ?: 'otro usuario')
+                         . ' (' . $aux_est . ')';
+        }
+        return $aux_quien;
+    }
+
+    /**
      * Por que un lote no se puede tomar, dicho en palabras y con los numeros.
      * Devuelve cadena vacia si SI se puede tomar.
      *
@@ -245,25 +279,7 @@ class OpDetRegProdTempOrigen extends Model
            -al aprobarlos, corregirlos o eliminarlos-, asi que se dice quien lo
            tiene y en que estado, que es lo que el operario necesita para saber
            a quien preguntar. */
-        $aux_pend = self::reservasVigentes($lote->id, $excludeTempId);
-
-        $aux_quien = [];
-        foreach ($aux_pend->with('opdetregprodtemp.usuario')->get() as $aux_r) {
-            $aux_t = $aux_r->opdetregprodtemp;
-            if (!$aux_t) { continue; }
-            /* aprobstatus: null/0 = registrado sin enviar; 1 = esperando al
-               supervisor; 3 = rechazado, el operario tiene que corregirlo. */
-            if ($aux_t->aprobstatus == 1)      { $aux_est = 'esperando aprobación'; }
-            /* Rechazado se dice como "pendiente de corregir": al operario que
-               pregunta le basta saber a quien acudir, y no hace falta airear a
-               media planta que a un compañero le rechazaron su registro. */
-            elseif ($aux_t->aprobstatus == 3)  { $aux_est = 'pendiente de corregir'; }
-            else                               { $aux_est = 'registrado, sin enviar a aprobación'; }
-
-            $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por '
-                         . (optional($aux_t->usuario)->nombre ?: 'otro usuario')
-                         . ' (' . $aux_est . ')';
-        }
+        $aux_quien = self::detalleReservas($lote, $excludeTempId);
 
         $aux_txt = 'está apartado por ' . $aux_num($aux_s['reservado'])
                  . ' kg en registros que todavía no aprueba el supervisor';
