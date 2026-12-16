@@ -1176,7 +1176,7 @@
                                                                         <i class="fa fa-ban"></i> Sin muestra CC requerida
                                                                         <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
                                                                            style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
-                                                                        &nbsp;<a href="javascript:void(0);" onclick="verDetalleCCLote({{$loteRow->opdetregprod_id}})"
+                                                                        &nbsp;<a href="javascript:void(0);" onclick="verDetalleCCLote({{$loteRow->opdetregprod_id}}, '{{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}')"
                                                                            style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver todas las etapas y su estado CC para este lote"><i class="fa fa-search"></i> Ver etapas CC</a>
                                                                     </span>
                                                                 @else
@@ -1553,61 +1553,6 @@
 
 @include('generales.modalpdf')
 
-{{-- Modal CC por Lote — muestra cobertura de etapas para un lote específico --}}
-<div class="modal fade" id="modalCcLote" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document" style="width:90%;max-width:900px;">
-        <div class="modal-content" style="border-radius:6px;">
-            <div class="modal-header" style="background:#d9534f;color:#fff;border-radius:6px 6px 0 0;">
-                <button type="button" class="close" data-dismiss="modal" style="color:#fff;opacity:1;"><span>&times;</span></button>
-                <h4 class="modal-title" style="font-size:14px;">
-                    <i class="fa fa-search"></i>&nbsp; Cobertura CC — Lote <span id="modalCcLoteId"></span>
-                </h4>
-            </div>
-            <div class="modal-body" id="modalCcLoteBody" style="padding:12px;max-height:70vh;overflow-y:auto;">
-                <div class="text-center" style="padding:30px;">
-                    <i class="fa fa-spinner fa-spin fa-2x"></i><br>
-                    <span style="color:#888;">Cargando...</span>
-                </div>
-            </div>
-            <div class="modal-footer" style="padding:8px 16px;">
-                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
-                    <i class="fa fa-times"></i> Cerrar
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-<script>
-function verDetalleCCLote(loteId) {
-    $('#modalCcLoteId').text('#' + loteId);
-    $('#modalCcLoteBody').html('<div class="text-center" style="padding:30px;"><i class="fa fa-spinner fa-spin fa-2x"></i><br><span style="color:#888;">Cargando...</span></div>');
-    $('#modalCcLote').modal('show');
-    $.ajax({
-        url  : '/reportcclote/consultar',
-        data : { opdetregprod_id: loteId },
-        type : 'GET',
-        success: function (html) {
-            $('#modalCcLoteBody').html(html);
-            $('[data-toggle="tooltip"], .tooltipsC').tooltip();
-        },
-        error: function (xhr) {
-            $('#modalCcLoteBody').html('<div class="alert alert-danger">' + (xhr.responseText || 'Error al cargar datos.') + '</div>');
-        }
-    });
-}
-
-// Muestra el PDF de reportcclote en el modal global myModalpdf, ocultando el
-// modal de detalle CC (modalCcLote) y restaurándolo al cerrar el PDF (mismo
-// patrón que genpdfOD/genpdfSD en general.js).
-function verPdfCcLote(url, aux_venmodant = "modalCcLote") {
-    $("#venmodant").val("");
-    if (aux_venmodant != "") {
-        $("#" + aux_venmodant).modal('hide');
-        $("#venmodant").val(aux_venmodant);
-    }
-    $('#contpdf').attr('src', url);
-    $("#myModalpdf").modal('show');
-}
-</script>
+@include('despachosol.modalcclote')
 
 @include('generales.modaletiquetaetapa')

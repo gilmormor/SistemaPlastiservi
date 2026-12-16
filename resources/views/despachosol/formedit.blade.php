@@ -1302,7 +1302,7 @@
                                                                         <i class="fa fa-ban"></i> Sin muestra CC requerida
                                                                         <a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso({{$loteRow->opdetregprod_id}})"
                                                                            style="color:#fff;font-weight:600;cursor:pointer;" title="Ver etiqueta — Lote de producción {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}"><i class="fa fa-tag"></i> Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}</a>
-                                                                        &nbsp;<a href="javascript:void(0);" onclick="verDetalleCCLote({{$loteRow->opdetregprod_id}})"
+                                                                        &nbsp;<a href="javascript:void(0);" onclick="verDetalleCCLote({{$loteRow->opdetregprod_id}}, '{{\App\Models\OpDetRegProd::codigoDeId($loteRow->opdetregprod_id)}}')"
                                                                            style="color:#fff;text-decoration:underline;cursor:pointer;" title="Ver todas las etapas y su estado CC para este lote"><i class="fa fa-search"></i> Ver etapas CC</a>
                                                                     </span>
                                                                 @else
@@ -1684,3 +1684,11 @@
 </div>
 
 @include('generales.modalpdf')
+
+{{-- Los dos modales que esta pantalla ya invocaba sin tenerlos: el enlace
+     "Ver etapas CC" llamaba a una funcion inexistente y el de la etiqueta
+     abria un modal que no estaba en el DOM. Son los mismos que usa la
+     pantalla de crear. --}}
+@include('despachosol.modalcclote')
+
+@include('generales.modaletiquetaetapa')
