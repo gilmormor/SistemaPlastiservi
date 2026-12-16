@@ -43,7 +43,8 @@ class OpDetRegProdTempOrigen extends Model
      *  - FIFO: lote aprobado más antiguo primero (id ASC; la regla de aprobación
      *    ASC garantiza que id menor = aprobado antes).
      *  - saldo lote = kgprod − consumos definitivos − reservas de temps vigentes
-     *    (no eliminados y aprobstatus != 2; los status 2 ya tienen fila definitiva).
+     *    (ver reservasVigentes(): no eliminados y aun sin aprobar, NULL incluido;
+     *    los aprobados ya tienen su fila definitiva y cuentan como consumo).
      *  - Primera etapa (sin etapa anterior): no asigna nada.
      *  - Si los lotes no cubren kgent (ej. datos históricos sin detalle), asigna
      *    lo que alcance y el resto queda sin origen. NUNCA lanza excepción:
@@ -152,7 +153,24 @@ class OpDetRegProdTempOrigen extends Model
     {
         $aux_query = self::where('opdetregprod_id', $opdetregprod_id)
             ->whereHas('opdetregprodtemp', function ($q) {
-                $q->whereNull('deleted_at')->where('aprobstatus', '!=', 2);
+                /* El NULL hay que nombrarlo: en MySQL `aprobstatus != 2` es
+                   NULL -o sea, falso- cuando el campo esta en NULL.
+
+                   Y en NULL nace TODO registro: la columna es nullable sin
+                   default, ningun formulario la envia y create($request->all())
+                   no la fija; se queda asi hasta que enviaraprob() la pone en 1.
+                   Con el != 2 a secas, entonces, NINGUN registro sin enviar
+                   apartaba nada: el operario A registraba el lote entero, no lo
+                   enviaba, y el operario B lo veia con saldo completo. Los dos
+                   consumian el mismo material.
+
+                   El resto del proyecto ya cuenta asi -la trazabilidad y los
+                   destinos del lote incluyen los NULL-, de modo que esa pantalla
+                   mostraba el lote consumido mientras esta lo daba libre. */
+                $q->whereNull('deleted_at')
+                  ->where(function ($q2) {
+                      $q2->whereNull('aprobstatus')->orWhere('aprobstatus', '<>', 2);
+                  });
             });
         if ($excludeTempId) {
             $aux_query->where('opdetregprodtemp_id', '!=', $excludeTempId);
