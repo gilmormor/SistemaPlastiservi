@@ -120,7 +120,12 @@ class OpSeguimientoController extends Controller
                 FROM   opdetregprodtemp t
                 INNER  JOIN opdet opd2 ON opd2.id = t.opdet_id
                 WHERE  ISNULL(t.deleted_at)
-                  AND  t.aprobstatus != 2
+                  -- En MySQL un != 2 es FALSO cuando el campo es NULL, y todo
+                  -- registro nace con NULL hasta que se envia a aprobacion: el
+                  -- filtro dejaba fuera justo los que cuenta cnt_noenviados,
+                  -- que por eso siempre daba 0. Las otras dos consultas de
+                  -- este mismo controlador ya lo hacian asi.
+                  AND  (t.aprobstatus IS NULL OR t.aprobstatus != 2)
                 GROUP  BY opd2.op_id
             ) PEND_OP ON PEND_OP.op_id = op.id
 
@@ -147,7 +152,8 @@ class OpSeguimientoController extends Controller
     /**
      * Detalle por etapa de una OP (para el child row del DataTable).
      * Devuelve cada opdet con sus registros individuales de producción:
-     *   - opdetregprodtemp: pendientes (aprobstatus 0/1/3)
+     *   - opdetregprodtemp: pendientes (aprobstatus NULL/0/1/3; NULL es el
+     *     estado con el que nace un registro, antes de enviarlo a aprobacion)
      *   - opdetregprod: aprobados (aprobstatus 2)
      * GET /op/{op_id}/etapas-detalle
      */
