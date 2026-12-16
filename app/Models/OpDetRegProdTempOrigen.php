@@ -202,6 +202,34 @@ class OpDetRegProdTempOrigen extends Model
     }
 
     /**
+     * Nombre de quien hizo un registro de produccion, temporal o definitivo.
+     *
+     * Primero el OPERARIO, que es quien responde: a la maquina se entra con un
+     * usuario compartido por turno -"mezclas", "extrusion"-, asi que el nombre
+     * del usuario no dice quien fue. El usuario va detras, que sirve para saber
+     * desde donde se registro, y solo si aporta algo distinto.
+     *
+     * Una sola definicion para las dos pantallas que lo muestran: el desglose
+     * de lo apartado y el selector de lotes de origen.
+     *
+     * Espera un registro de produccion -OpDetRegProdTemp u OpDetRegProd- con
+     * las relaciones usuario() y operario(). Devuelve null si no hay ninguno
+     * de los dos nombres: el llamador decide que poner en su lugar.
+     */
+    public static function quienRegistro($registro)
+    {
+        $aux_oper = optional($registro->operario)->nombre;
+        $aux_usu  = optional($registro->usuario)->nombre;
+
+        if ($aux_oper and $aux_usu and $aux_oper != $aux_usu) {
+            /* Con guion y no entre parentesis: detras puede ir el estado, que
+               ya los usa, y dos parentesis seguidos se leen mal. */
+            return $aux_oper . ' — usuario ' . $aux_usu;
+        }
+        return $aux_oper ?: ($aux_usu ?: null);
+    }
+
+    /**
      * Quien tiene apartado un lote y en que estado, una frase por registro.
      * Devuelve [] si no hay nada apartado.
      *
@@ -229,20 +257,7 @@ class OpDetRegProdTempOrigen extends Model
             elseif ($aux_t->aprobstatus == 3)  { $aux_est = 'pendiente de corregir'; }
             else                               { $aux_est = 'registrado, sin enviar a aprobación'; }
 
-            /* Primero el OPERARIO, que es quien responde del registro: a la
-               maquina se entra con un usuario compartido por turno -"mezclas",
-               "extrusion"-, asi que el nombre del usuario no dice quien fue.
-               El usuario se deja detras, que sirve para saber desde donde se
-               registro, y solo si aporta algo distinto del operario. */
-            $aux_oper = optional($aux_t->operario)->nombre;
-            $aux_usu  = optional($aux_t->usuario)->nombre;
-            if ($aux_oper and $aux_usu and $aux_oper != $aux_usu) {
-                /* Con guion y no entre parentesis: detras va el estado, que
-                   ya los usa, y dos parentesis seguidos se leen mal. */
-                $aux_nom = $aux_oper . ' — usuario ' . $aux_usu;
-            } else {
-                $aux_nom = $aux_oper ?: ($aux_usu ?: 'otro operario');
-            }
+            $aux_nom = self::quienRegistro($aux_t) ?: 'otro operario';
 
             $aux_quien[] = $aux_num((float) $aux_r->kg) . ' kg por ' . $aux_nom
                          . ' (' . $aux_est . ')';
@@ -315,6 +330,9 @@ class OpDetRegProdTempOrigen extends Model
         $lotes = OpDetRegProd::where('opdet_id', $opdetAnterior->id)
             ->where('es_muestra', 0)
             ->whereNull('deleted_at')
+            /* Las dos de una vez: la lista nombra a quien registro cada lote y
+               sin esto se consultaba una por lote y por relacion. */
+            ->with(['usuario', 'operario'])
             ->orderBy('id', 'asc')
             ->get();
 
@@ -373,7 +391,9 @@ class OpDetRegProdTempOrigen extends Model
                 'disponible_unid'  => $dispUnid,
                 'unid_por_kg_cont' => $unidPorKgCont,
                 'um_cont_nombre'   => $umCont ? $umCont->nombre : null,
-                'registrado_por' => optional($lote->usuario)->nombre,
+                /* El operario, no el usuario del turno: misma definicion que
+                   usa el desglose de lo apartado. */
+                'registrado_por' => self::quienRegistro($lote),
                 'fecha_hora'     => $lote->aprobfechahora ? date('d/m/Y H:i', strtotime($lote->aprobfechahora)) : ($lote->created_at ? $lote->created_at->format('d/m/Y H:i') : null),
             ];
         })->filter(function ($l) {

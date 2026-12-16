@@ -64,6 +64,19 @@ class OpDetRegProd extends Model
     {
         return $this->belongsTo(Usuario::class);
     }
+    /**
+     * Operario que hizo el registro.
+     *
+     * Igual que en OpDetRegProdTemp: a la maquina se entra con un usuario
+     * compartido por turno, asi que quien responde del lote es el operario.
+     * withTrashed porque Operario usa SoftDeletes y un operario dado de baja
+     * dejaria el nombre vacio en registros ya hechos.
+     */
+    public function operario()
+    {
+        return $this->belongsTo(Operario::class)->withTrashed();
+    }
+
     //RELACION UM entrada
     public function unidadmedidaent()
     {

@@ -134,26 +134,37 @@ function renderLotesOrigen() {
             'onclick="verEtiquetaEtapaConPermiso(' + lote.id + ')">' +
             '<strong>' + aux_cod + '</strong></a></td>'
         );
-        $tr.append(
-            '<td data-rot="Origen">registrado por ' + (lote.registrado_por || '—') +
-            '<br><span style="color:#888;font-size:11px;">aprobado ' + (lote.fecha_hora || '—') + '</span></td>'
-        );
+        /* El nombre sale de la base -operario y usuario- y entra como TEXTO,
+           no concatenado en html: un nombre con etiquetas dentro se ejecutaria
+           en el navegador de quien consulte el lote. */
+        var $tdOrigen = $('<td data-rot="Origen"></td>')
+            .text('registrado por ' + (lote.registrado_por || '—'));
+        $tdOrigen.append('<br>').append(
+            $('<span></span>').css({ color: '#888', 'font-size': '11px' })
+                .text('aprobado ' + (lote.fecha_hora || '—')));
+        $tr.append($tdOrigen);
         /* Junto a los kg se muestra cuantas unidades llegaron de la etapa
            anterior, en su propia UM. Informativo: se reparte en kg. */
-        var textoDisp = MASKLA(lote.disponible_kg, 2) + ' kg';
+        /* El nombre de la unidad de medida tambien sale de la base -maestro
+           editable desde pantalla-, asi que esta celda se arma con .text()
+           igual que la de origen y no concatenando html. */
+        var $tdDisp = $('<td data-rot="Pendientes" class="text-right lote-origen-disponible-cell"></td>')
+            .text(MASKLA(lote.disponible_kg, 2) + ' kg');
 
         /* Si la etapa anterior conto unidades aparte, se muestran esas: son
            el dato real. disponible_cant sale de cantprod/kgprod, que en una
            etapa que salio en kilos vale 1 y mostraria los kilos otra vez. */
+        var aux_sub = null;
         if (lote.disponible_unid !== null && lote.disponible_unid !== undefined) {
-            textoDisp += '<br><span style="color:#777;font-size:11px;">' +
-                         MASKLA(lote.disponible_unid, 2) + ' ' +
-                         (lote.um_cont_nombre || 'unid') + '</span>';
+            aux_sub = MASKLA(lote.disponible_unid, 2) + ' ' + (lote.um_cont_nombre || 'unid');
         } else if (lote.um_nombre && String(lote.um_nombre).toLowerCase() !== 'kgs') {
-            textoDisp += '<br><span style="color:#777;font-size:11px;">' +
-                         MASKLA(lote.disponible_cant, 2) + ' ' + lote.um_nombre + '</span>';
+            aux_sub = MASKLA(lote.disponible_cant, 2) + ' ' + lote.um_nombre;
         }
-        $tr.append('<td data-rot="Pendientes" class="text-right lote-origen-disponible-cell">' + textoDisp + '</td>');
+        if (aux_sub !== null) {
+            $tdDisp.append('<br>').append(
+                $('<span></span>').css({ color: '#777', 'font-size': '11px' }).text(aux_sub));
+        }
+        $tr.append($tdDisp);
 
         // Estos inputs usan el plugin jquery.numeric configurado con "." como
         // decimal (numeric('.')); su formato de VISUALIZACIÓN es por lo tanto
