@@ -82,7 +82,7 @@ class TablasMaestrasModuloProduccionSeeder extends Seeder
         /* ---------------------------------------------------------- operario */
         $this->cargar('operario', [], [
             ['id' => 1, 'nombre' => 'Pato', 'desc' => 'Pato', 'activo' => 0, 'usuario_id' => 1],
-            ['id' => 2, 'nombre' => 'Luis Zu�iga', 'desc' => 'Luis Zu�iga', 'activo' => 1, 'usuario_id' => 1],
+            ['id' => 2, 'nombre' => 'Luis Zúñiga', 'desc' => 'Luis Zúñiga', 'activo' => 1, 'usuario_id' => 1],
             ['id' => 3, 'nombre' => 'Carlos Marileo', 'desc' => 'Carlos Marileo', 'activo' => 1, 'usuario_id' => 1],
             ['id' => 4, 'nombre' => 'Gonzalo Campos', 'desc' => 'Prepadador de Mezclas', 'activo' => 1, 'usuario_id' => 1],
             ['id' => 5, 'nombre' => 'Operario Mezclado', 'desc' => 'Operario Mezclado', 'activo' => 1, 'usuario_id' => 1],
@@ -320,10 +320,10 @@ class TablasMaestrasModuloProduccionSeeder extends Seeder
             ['id' => 6, 'nombre' => 'bloqueo', 'etiqueta' => 'Bloqueo', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 6],
             ['id' => 7, 'nombre' => 'resistencia_sello', 'etiqueta' => 'Resistencia Sello', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 7],
             ['id' => 8, 'nombre' => 'calidad_impresion', 'etiqueta' => 'Calidad Impresion', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 8],
-            ['id' => 9, 'nombre' => 'particulas_extra�as', 'etiqueta' => 'Particulas Extra�as', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 9],
-            ['id' => 10, 'nombre' => 'pigmentacion', 'etiqueta' => 'Pigmentaci�n', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 10],
+            ['id' => 9, 'nombre' => 'particulas_extranas', 'etiqueta' => 'Partículas Extrañas', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 9],
+            ['id' => 10, 'nombre' => 'pigmentacion', 'etiqueta' => 'Pigmentación', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 10],
             ['id' => 11, 'nombre' => 'tratado', 'etiqueta' => 'Tratado', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 11],
-            ['id' => 12, 'nombre' => 'aromas_extra�os', 'etiqueta' => 'Aromas Extra�os', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 12],
+            ['id' => 12, 'nombre' => 'aromas_extranos', 'etiqueta' => 'Aromas Extraños', 'tipo' => 'boolean', 'unidad' => null, 'decimales' => 2, 'orden' => 12],
         ]);
         /* ---------------------------------------------------------- ccparam_apsucetapaprod */
         $this->cargar('ccparam_apsucetapaprod', [], [
