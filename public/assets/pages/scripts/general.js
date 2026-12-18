@@ -1632,7 +1632,9 @@ function genpdfCC(id, aux_venmodant, aux_slug) { // GENERAR PDF Muestra Control 
         success: function (respuesta) {
             if (respuesta.resp) {
                 $("#venmodant").val("");
-                if (aux_venmodant !== "") {
+                // Se ignora si ese modal no existe en la pantalla (mismo criterio que
+                // verEtiquetaEtapaConPermiso): asi no queda un #venmodant imposible de restaurar.
+                if (aux_venmodant !== "" && $("#" + aux_venmodant).length) {
                     $("#" + aux_venmodant).modal('hide');
                     $("#venmodant").val(aux_venmodant);
                 }

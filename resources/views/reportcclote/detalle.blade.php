@@ -115,7 +115,7 @@ $statusLabel = [
                     @else
                         @foreach($loteRow['muestras'] as $m)
                             @if(!$m->anulado)
-                                <a href="javascript:void(0);" onclick="genpdfCC({{$m->id}})"
+                                <a href="javascript:void(0);" onclick="genpdfCC({{$m->id}},'modalCcLote')"
                                    title="Ver PDF muestra #{{$m->id}}" style="font-weight:600;">#{{$m->id}}</a>
                             @else
                                 <span style="color:#aaa;text-decoration:line-through;">#{{$m->id}}</span>
