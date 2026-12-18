@@ -13,4 +13,12 @@ npm-debug.log
 yarn-error.log
 CLAUDE.md
 plastiservi.mwb
-plastiservi.mwb.bak.claude/settings.local.json
+plastiservi.mwb.bak
+.claude/settings.local.json
+.claude/settings1.json
+
+# Manuales de usuario: las capturas llevan datos reales de clientes (RUT,
+# direcciones, contactos, precios) y el repositorio es publico.
+# Mantener fuera del control de versiones hasta que el repositorio sea privado.
+/docs/manual-produccion
+/docs/manual-despacho
