@@ -1,6 +1,6 @@
 @extends("theme.$theme.layout")
 @section('titulo')
-Trazabilidad Etapa Externa
+Trazabilidad Proceso Intermedio
 @endsection
 
 @section("scripts")
@@ -22,7 +22,7 @@ Trazabilidad Etapa Externa
 
         <div class="box box-primary">
             <div class="box-header with-border">
-                <h3 class="box-title">Etiquetas impresas — Proceso Externo</h3>
+                <h3 class="box-title">Etiquetas impresas — Proceso Intermedio</h3>
             </div>
             <div class="box-body">
                 {{-- Se listan las tiradas de etiquetas: son el registro mas fino
@@ -92,7 +92,7 @@ Trazabilidad Etapa Externa
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
                 <h4 class="modal-title" style="font-size:14px;">
-                    <i class="fa fa-file-text-o"></i>&nbsp; Planilla Proceso Externo
+                    <i class="fa fa-file-text-o"></i>&nbsp; Planilla Proceso Intermedio
                     &mdash; N&deg; <span id="verPlanillaId"></span>
                 </h4>
             </div>

@@ -1,6 +1,6 @@
 @extends("theme.$theme.layout")
 @section('titulo')
-Etapa Externa
+Proceso Intermedio
 @endsection
 
 @section("scripts")
@@ -25,7 +25,7 @@ Etapa Externa
         {{-- ============================================ BUSQUEDA DEL LOTE --}}
         <div class="box box-primary">
             <div class="box-header with-border">
-                <h3 class="box-title">Planilla y Etiquetas — Proceso Externo</h3>
+                <h3 class="box-title">Planilla y Etiquetas — Proceso Intermedio</h3>
             </div>
             <div class="box-body">
                 <div class="row">

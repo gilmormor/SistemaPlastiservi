@@ -100,9 +100,10 @@ class EtapaExternaController extends Controller
             }
         }
 
-        /* Si el lote es de la ultima etapa no hay siguiente que deducir. No se
-           bloquea: se devuelve etapa nula y la pantalla pide elegirla a mano,
-           asi un caso de borde no deja el modulo inutilizable. */
+        /* Si el lote es de la ultima etapa no hay siguiente que deducir. La planilla
+           y las etiquetas son de un proceso INTERMEDIO -van entre dos etapas-, asi
+           que en ese caso no corresponde emitirlas: la etapa queda nula y los tres
+           puntos de entrada (buscar, guardar planilla, guardar etiqueta) lo rechazan. */
         $etapaprod_id     = null;
         $etapaprod_nombre = null;
         if ($aux_siguiente) {
@@ -282,6 +283,16 @@ class EtapaExternaController extends Controller
         $lote  = $aux_datos['lote'];
         $otdet = $aux_datos['otdet'];
 
+        // Sin etapa siguiente no hay proceso intermedio que documentar.
+        if (empty($aux_datos['etapaprod_id'])) {
+            return response()->json([
+                'ok'      => false,
+                'mensaje' => 'El lote ' . $lote->codigo . ' es de la última etapa ('
+                             . $aux_datos['etapaorigen_nombre'] . '): no tiene etapa siguiente, '
+                             . 'así que no corresponde planilla ni etiquetas de proceso intermedio.',
+            ]);
+        }
+
         return response()->json([
             'ok'    => true,
             'lote'  => [
@@ -450,6 +461,11 @@ class EtapaExternaController extends Controller
             return response()->json(['ok' => false, 'mensaje' => $e->getMessage()]);
         }
 
+        if (empty($aux_datos['etapaprod_id'])) {
+            return response()->json(['ok' => false, 'mensaje' => 'El lote '
+                . $aux_datos['lote']->codigo . ' es de la última etapa: no corresponde planilla de proceso intermedio.']);
+        }
+
         DB::beginTransaction();
         try {
             $this->guardarFormaEmbalar($aux_datos['otdet'], $aux_datos['ot'], $request->formaembalar);
@@ -497,9 +513,14 @@ class EtapaExternaController extends Controller
         ]);
 
         try {
-            $this->datosLote($request->opdetregprod_id);   // valida el lote
+            $aux_datos = $this->datosLote($request->opdetregprod_id);   // valida el lote
         } catch (\Exception $e) {
             return response()->json(['ok' => false, 'mensaje' => $e->getMessage()]);
+        }
+
+        if (empty($aux_datos['etapaprod_id'])) {
+            return response()->json(['ok' => false, 'mensaje' => 'El lote '
+                . $aux_datos['lote']->codigo . ' es de la última etapa: no corresponde etiquetas de proceso intermedio.']);
         }
 
         /* La fecha llega en formato chileno (DD/MM/AAAA) desde el datepicker.
