@@ -72,3 +72,54 @@ mysqldump -u USUARIO -p BASE rol usuario usuario_rol persona personaetapaprod > 
 
 El mismo procedimiento, cambiando la carpeta del sitio. Allá el rol **Etapas de Produccion**
 probablemente no exista todavía: el seeder lo crea.
+
+---
+
+# Comprobar si hay que corregir nombres y acentos
+
+El renombre a **Proceso Intermedio** y las letras acentuadas de los parámetros de
+calidad viajan en los seeders, pero los seeders **solo insertan lo que falta**: en una
+base ya sembrada no corrigen nada. La de marcha blanca del servidor se sembró el
+30/11/2026, así que probablemente haga falta corregirla a mano.
+
+## 1. Comprobar (no cambia nada)
+
+En la sesión SSH, dentro de la carpeta del sitio de marcha blanca:
+
+```bash
+cd ~/RUTA_DEL_SITIO_PLZ
+
+BD=$(grep '^DB_DATABASE=' .env | cut -d= -f2 | tr -d '"'"'"' ')
+US=$(grep '^DB_USERNAME=' .env | cut -d= -f2 | tr -d '"'"'"' ')
+echo "Base: $BD   Usuario: $US"
+
+mysql -u "$US" -p "$BD" --default-character-set=utf8mb4 -e "
+SELECT 'menu' t, id, nombre FROM menu WHERE url LIKE 'etapaexterna%'
+UNION ALL
+SELECT 'permiso', id, nombre FROM permiso WHERE slug LIKE '%-etapa-externa';
+SELECT id, nombre, etiqueta FROM ccparam WHERE id IN (9,10,12);
+SELECT id, nombre FROM operario WHERE id = 2;"
+```
+
+Cómo leer el resultado:
+
+- **Sin filas de menú ni de permiso** → la base no tiene sembrado este módulo. No hay
+  nada que corregir: el seeder insertará con el nombre nuevo.
+- **Filas que dicen "Etapa Externa"** → hay que corregir.
+- **Filas que ya dicen "Proceso Intermedio"** → ya está corregido, no hacer nada.
+- En `ccparam`, si se ve un signo de interrogación o un rombo dentro de
+  «Part?culas» o «Pigmentaci?n», el texto está dañado y hay que corregirlo.
+
+## 2. Corregir (solo si el paso 1 mostró los nombres viejos)
+
+Subir `docs/updates-proceso-intermedio.sql` a la carpeta personal del servidor y:
+
+```bash
+mysql -u "$US" -p "$BD" --default-character-set=utf8mb4 < ~/updates-proceso-intermedio.sql
+```
+
+Después repetir el comando del paso 1: debe mostrar los nombres nuevos y los acentos
+correctos. Los UPDATE se pueden repetir sin consecuencias.
+
+**Importante:** usar siempre `--default-character-set=utf8mb4`. Sin eso, los acentos
+entran dañados otra vez y el problema se repite.

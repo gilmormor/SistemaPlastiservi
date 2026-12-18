@@ -1,7 +1,7 @@
 # Correo — Inicio de Marcha Blanca (lunes 21/12/2026)
 
 **Para:** todos los usuarios involucrados
-**Asunto:** Lunes 21 de diciembre comienza la marcha blanca — cómo ingresar y qué tener presente
+**Asunto:** Lunes 21 de diciembre comenzamos la marcha blanca del sistema
 
 ---
 
@@ -16,42 +16,41 @@ El sistema de marcha blanca está disponible en:
 **https://plz.plastiservi.cl**
 
 Cada uno ingresa con **su mismo usuario y su misma clave** de siempre. No hay que solicitar
-credenciales nuevas ni registrarse: quienes ya tienen acceso al sistema lo usan tal cual.
+credenciales nuevas ni registrarse. Si alguien no logra ingresar, por favor avíseme y lo revisamos.
 
-Si alguien no logra ingresar, por favor avíseme y lo revisamos.
-
-## Lo más importante: son dos sistemas distintos
+## Cómo saber en cuál de los dos sistemas está
 
 Durante la marcha blanca vamos a tener **dos sistemas funcionando al mismo tiempo**:
 
-| | Para qué sirve |
-|---|---|
-| **El sistema de siempre** | Es el sistema **real**. Todo lo que se hace ahí es válido: documentos, inventario, despachos. |
-| **plz.plastiservi.cl** (marcha blanca) | Es para **practicar y probar**. Nada de lo que se haga ahí afecta la operación. |
+| Sistema | Dirección | Para qué sirve |
+|---|---|---|
+| **Real** | pl.plastiservi.cl | Es el sistema de siempre. Todo lo que se hace ahí es válido: documentos, inventario, despachos. |
+| **Marcha blanca** | plz.plastiservi.cl | Es para practicar. Nada de lo que se haga ahí afecta la operación. |
 
-**Le pido máxima atención a este punto:** antes de registrar cualquier cosa, confirme en qué
-sistema está. Es fácil confundirse, sobre todo si quedan las dos ventanas abiertas en el navegador.
+**La forma más rápida de distinguirlos es mirar el logo.** El sistema de marcha blanca lleva un
+logo con **fondo blanco y letras negras que dice MARCHAS BLANCAS**. Si ve ese logo, está en la
+marcha blanca. Si no lo ve, está en el sistema real.
 
-Dos consecuencias de equivocarse, y ninguna es menor:
+También puede confirmarlo en la barra de direcciones del navegador: **plz**.plastiservi.cl es la
+marcha blanca. Pero lo más visual, y lo que les pido que miren, es el logo.
 
-- **Trabajar en marcha blanca creyendo que es el sistema real:** el trabajo no queda registrado en
-  la operación. Documentos, movimientos de inventario y despachos reales que nunca ocurrieron.
-- **Trabajar en el sistema real creyendo que es la marcha blanca:** se generan documentos
-  verdaderos, con las consecuencias que eso implica.
+Les pido máxima atención a este punto, porque equivocarse tiene consecuencias en los dos sentidos:
 
-**Mi recomendación:** mientras dure la marcha blanca, cada vez que vaya a registrar algo, mire
-primero la dirección en la barra del navegador. Si dice **plz.plastiservi.cl**, está en la marcha
-blanca.
+- Trabajar en **marcha blanca** creyendo que es el sistema real: ese trabajo no queda registrado en
+  la operación.
+- Trabajar en el **sistema real** creyendo que es la marcha blanca: se generan documentos
+  verdaderos.
 
 ## Qué se espera de esta etapa
 
-La marcha blanca es para **usar el sistema de verdad, con calma, y encontrar lo que falte**. Es el
-momento de equivocarse sin costo. Les pido que:
+La marcha blanca es para **usar el sistema y familiarizarse con él antes de la puesta en marcha**.
+Les pido que recorran su parte del proceso completa, de principio a fin, y que **avisen cualquier
+cosa que no funcione o que arroje un error**.
 
-- Recorran su parte del proceso completa, de principio a fin.
-- Avisen cualquier cosa que no entiendan, que no encuentren o que no funcione como esperaban.
-- Informen también lo que les resulte incómodo, aunque funcione: esta es la oportunidad de
-  corregirlo.
+## Módulo de Producción: 4 de enero de 2027
+
+Les informo además que el **Módulo de Producción entra en marcha el lunes 4 de enero de 2027**.
+Estas semanas de marcha blanca son la preparación para esa fecha.
 
 Cualquier duda, quedo a disposición.
 
