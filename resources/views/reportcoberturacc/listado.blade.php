@@ -81,7 +81,7 @@
                 <tr @if(!$d->con_muestra) style="background-color:#fff3f3;" @endif>
                     <td style="text-align:center;">{{$d->id}}</td>
                     <td style="text-align:center; font-size:10px;">
-                        {{$d->aprobfechahora ? substr($d->aprobfechahora, 0, 16) : '—'}}
+                        {{ $d->aprobfechahora ? date('d/m/Y H:i', strtotime($d->aprobfechahora)) : '—' }}
                     </td>
                     <td style="text-align:center; font-size:10px;">OT{{$d->ot_id}}/OP{{$d->op_id}}</td>
                     <td style="font-size:10px;">{{$d->producto_nombre}}</td>

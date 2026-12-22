@@ -9,6 +9,7 @@ use App\Models\Sucursal;
 use Barryvdh\DomPDF\Facade as PDF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class ReportCoberturaccController extends Controller
 {
@@ -16,7 +17,9 @@ class ReportCoberturaccController extends Controller
     {
         can('reporte-cobertura-cc');
 
-        $etapaprods = EtapaProd::orderBy('nombre')->get();
+        // Solo las etapas medibles: una etapa sin parametros CC no se puede
+        // cubrir, asi que ofrecerla en el filtro no devuelve nunca nada.
+        $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
 
         $operarios = DB::select("
             SELECT DISTINCT op.id, op.nombre
@@ -88,17 +91,35 @@ class ReportCoberturaccController extends Controller
      */
     private function consultaSql(Request $request)
     {
-        $where  = ["odrp.aprobstatus = 2", "odrp.deleted_at IS NULL"];
+        /* Solo los lotes de etapas con parametros CC configurados, igual que el
+           select de etapa. Una etapa sin parametros no admite muestra, asi que
+           contarla como "sin cobertura" ensucia el porcentaje con lotes que
+           nunca se pudieron medir. Se entra por opdet.apsucetapaprod_id, la
+           misma llave con la que se buscan los parametros al registrar, y con
+           EXISTS y no un JOIN porque una etapa tiene varios parametros. */
+        $where  = [
+            "odrp.aprobstatus = 2",
+            "odrp.deleted_at IS NULL",
+            "EXISTS (SELECT 1 FROM ccparam_apsucetapaprod cpa
+                      WHERE cpa.apsucetapaprod_id = opdet.apsucetapaprod_id
+                        AND cpa.deleted_at IS NULL)",
+        ];
         $params = [];
         $having = [];
 
+        /* La fecha llega del datepicker en formato chileno (dd/mm/aaaa). Hay que
+           convertirla: concatenarla tal cual daba '01/12/2026 00:00:00', que MySQL
+           no entiende -avisa "Incorrect datetime value"- y el filtro no filtraba
+           nada. Mismo criterio que ReportccMuestraController y CcDesbloqueoController. */
         if ($request->fecha_desde) {
             $where[]  = "odrp.aprobfechahora >= ?";
-            $params[] = $request->fecha_desde . ' 00:00:00';
+            $params[] = Carbon::createFromFormat('d/m/Y', $request->fecha_desde)
+                            ->startOfDay()->format('Y-m-d H:i:s');
         }
         if ($request->fecha_hasta) {
             $where[]  = "odrp.aprobfechahora <= ?";
-            $params[] = $request->fecha_hasta . ' 23:59:59';
+            $params[] = Carbon::createFromFormat('d/m/Y', $request->fecha_hasta)
+                            ->endOfDay()->format('Y-m-d H:i:s');
         }
         if ($request->etapaprod_id) {
             $where[]  = "odrp.etapaprod_id = ?";

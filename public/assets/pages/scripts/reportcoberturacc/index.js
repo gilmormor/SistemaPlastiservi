@@ -8,7 +8,9 @@ $(document).ready(function () {
         language  : 'es',
         format    : 'dd/mm/yyyy',
         autoclose : true,
-        todayHighlight: true
+        todayHighlight: true,
+        // El input es readonly: sin este boton no hay forma de quitar la fecha.
+        clearBtn  : true
     });
 
     var tabla = null;
@@ -53,7 +55,7 @@ $(document).ready(function () {
                 );
 
                 // Fecha aprobación
-                $('td', row).eq(1).html(data.aprobfechahora ? data.aprobfechahora.substring(0, 16) : '—');
+                $('td', row).eq(1).html(fechaHoraCL(data.aprobfechahora));
 
                 // OT / OP
                 $('td', row).eq(2).html('OT ' + data.ot_id + ' / OP ' + data.op_id);
@@ -164,7 +166,7 @@ $(document).ready(function () {
                 rows.forEach(function (d) {
                     datos.push([
                         d.id,
-                        d.aprobfechahora ? d.aprobfechahora.substring(0, 16) : '',
+                        d.aprobfechahora ? fechaHoraCL(d.aprobfechahora) : '',
                         d.ot_id,
                         d.op_id,
                         d.producto_nombre,
@@ -210,3 +212,13 @@ $(document).ready(function () {
         });
     };
 });
+
+/* Las fechas llegan de MySQL como "aaaa-mm-dd hh:mm:ss". En pantalla se muestran
+   en formato chileno con la hora en 24 horas: dd/mm/aaaa hh:mm. */
+function fechaHoraCL(valor) {
+    if (!valor) { return '\u2014'; }
+    var aux = String(valor).split(' ');
+    var f   = aux[0].split('-');
+    if (f.length !== 3) { return valor; }
+    return f[2] + '/' + f[1] + '/' + f[0] + (aux[1] ? ' ' + aux[1].substring(0, 5) : '');
+}
