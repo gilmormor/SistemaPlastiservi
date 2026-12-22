@@ -143,6 +143,7 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             ['Ver Muestra CC', 'ver-ccregistmuestra'],
             ['Liberar Muestra CC', 'liberar-ccregistmuestra'],
             ['Anular Muestra CC', 'anular-ccregistmuestra'],
+            ['Trazabilidad Documento', 'trazabilidad-documento'],
         ];
 
         foreach ($permisos as [$nombre, $slug]) {
