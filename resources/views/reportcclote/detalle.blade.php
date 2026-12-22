@@ -16,8 +16,8 @@ $statusLabel = [
         <tr>
             <th style="font-size:11px;padding:2px 8px;">Producto:</th>
             <td style="font-size:11px;padding:2px 8px;"><strong>{{$lote->producto_codigo}} — {{$lote->producto_nombre}}</strong></td>
-            <th style="font-size:11px;padding:2px 8px;">OP / OT:</th>
-            <td style="font-size:11px;padding:2px 8px;">OP {{$lote->op_id}} / OT {{$lote->ot_id}}</td>
+            <th style="font-size:11px;padding:2px 8px;">OT / OP:</th>
+            <td style="font-size:11px;padding:2px 8px;">OT {{$lote->ot_id}} / OP {{$lote->op_id}}</td>
         </tr>
     </table>
     @if($sinAcuerdo)
@@ -151,6 +151,13 @@ $statusLabel = [
                     @elseif($cs === 'rechazado')
                         <span class="label label-danger" style="font-size:10px;white-space:normal;">
                             <i class="fa fa-times"></i> Rechazado CC
+                        </span>
+                    {{-- Rechazo autorizado desde ccdesbloqueo: no bloquea el despacho,
+                         pero tampoco es un "Aprobado": lleva etiqueta propia. --}}
+                    @elseif($cs === 'desbloqueado')
+                        <span class="label label-warning" style="font-size:10px;white-space:normal;"
+                              title="Muestra rechazada con desbloqueo autorizado: no bloquea el despacho">
+                            <i class="fa fa-unlock-alt"></i> Desbloqueado
                         </span>
                     @elseif($cs === 'sin_muestra')
                         <span class="label label-danger" style="font-size:10px;white-space:normal;">

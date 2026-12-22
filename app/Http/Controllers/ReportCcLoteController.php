@@ -214,17 +214,27 @@ class ReportCcLoteController extends Controller
 
     private function buildLoteRow($lr, array $ccPorLote, int $loteId, bool $requiereCc): array
     {
-        $muestras       = $ccPorLote[$lr->id] ?? [];
-        $tieneValida    = false;
-        $tieneRechazado = false;
+        $muestras          = $ccPorLote[$lr->id] ?? [];
+        $tieneValida       = false;
+        $tieneRechazado    = false;
+        $tieneDesbloqueado = false;
         foreach ($muestras as $m) {
+            if ($m->anulado) continue;
             // status: 1=aprobado, 2=aprobado c/obs, 5=sin parámetros (auto-aprobado)
-            if (!$m->anulado && in_array($m->status, [1, 2, 5]) && $m->sta_env == 2) $tieneValida    = true;
-            if (!$m->anulado && $m->status == 3)                                      $tieneRechazado = true;
+            if (in_array($m->status, [1, 2, 5]) && $m->sta_env == 2) $tieneValida = true;
+            if ($m->status == 3) {
+                // Un rechazo desbloqueado no es un rechazo a efectos del despacho:
+                // la consulta ya traía el campo pero no se estaba usando, y el modal
+                // mostraba "Rechazado CC" aunque el lote tuviera su desbloqueo.
+                // Mismo criterio que CcValidacion::verificarCadenaDespacho().
+                if ($m->desbloqueado) $tieneDesbloqueado = true;
+                else                  $tieneRechazado    = true;
+            }
         }
 
         if (!$requiereCc)            $ccStatus = 'no_requiere';
         elseif ($tieneRechazado)     $ccStatus = 'rechazado';
+        elseif ($tieneDesbloqueado)  $ccStatus = 'desbloqueado';
         elseif ($tieneValida)        $ccStatus = 'ok';
         elseif (!empty($muestras))   $ccStatus = 'pendiente_sup';
         else                         $ccStatus = 'sin_muestra';

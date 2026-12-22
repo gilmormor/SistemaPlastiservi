@@ -122,6 +122,9 @@ $statusLabel = [
                         <span class="lbl lbl-ok">✓ Aprobado</span>
                     @elseif($cs === 'rechazado')
                         <span class="lbl lbl-danger">✗ Rechazado</span>
+                    {{-- Rechazo con desbloqueo autorizado: no bloquea el despacho --}}
+                    @elseif($cs === 'desbloqueado')
+                        <span class="lbl lbl-warning">* Desbloqueado</span>
                     @elseif($cs === 'sin_muestra')
                         <span class="lbl lbl-danger">! Falta muestra</span>
                     @elseif($cs === 'pendiente_sup')

@@ -193,13 +193,19 @@ class CcValidacion
                 $resultado['bloqueado']         = true;
                 $resultado['rechazado']         = true;
                 $resultado['etapas_problema'][] = $lote->etapa_nombre;
+            } elseif ($tieneDesbloqueado) {
+                // El desbloqueo cubre la etapa. Se evalúa ANTES que la falta de muestra
+                // porque una muestra rechazada nunca cuenta como "válida": si se mirara
+                // $tieneValida primero, el lote caía en "falta muestra" y el desbloqueo
+                // no servía de nada (bug: el lote 2-2-8 quedaba bloqueado con su
+                // desbloqueo ya registrado). Es una autorización explícita, con usuario
+                // y motivo en ccregistmuestra_desbloqueo.
+                $resultado['desbloqueado'] = true;
             } elseif (!$tieneValida) {
                 // No hay ninguna muestra válida (puede que no haya ninguna muestra)
                 $resultado['bloqueado']         = true;
                 $resultado['sin_muestra']       = true;
                 $resultado['etapas_problema'][] = $lote->etapa_nombre;
-            } elseif ($tieneDesbloqueado) {
-                $resultado['desbloqueado'] = true;
             }
 
             if ($tieneConObs) {
