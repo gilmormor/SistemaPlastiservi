@@ -13,6 +13,8 @@ use Carbon\Carbon;
 
 class ReportCoberturaccController extends Controller
 {
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
     public function index()
     {
         can('reporte-cobertura-cc');
@@ -97,14 +99,19 @@ class ReportCoberturaccController extends Controller
            nunca se pudieron medir. Se entra por opdet.apsucetapaprod_id, la
            misma llave con la que se buscan los parametros al registrar, y con
            EXISTS y no un JOIN porque una etapa tiene varios parametros. */
+        /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
+           permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
+           esto el porcentaje saldria sobre lotes de todas las sucursales. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id');
         $where  = [
             "odrp.aprobstatus = 2",
             "odrp.deleted_at IS NULL",
+            $aux_sqlSuc,
             "EXISTS (SELECT 1 FROM ccparam_apsucetapaprod cpa
                       WHERE cpa.apsucetapaprod_id = opdet.apsucetapaprod_id
                         AND cpa.deleted_at IS NULL)",
         ];
-        $params = [];
+        $params = $aux_paramsSuc;
         $having = [];
 
         /* La fecha llega del datepicker en formato chileno (dd/mm/aaaa). Hay que

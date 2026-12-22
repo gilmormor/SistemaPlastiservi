@@ -148,12 +148,20 @@ class UsuariosEtapasProduccionSeeder extends Seeder
             );
         }
 
+        // La sucursal, una sola vez: dentro del bucle eran seis consultas iguales.
+        $sucursalId = DB::table('sucursal')->whereNull('deleted_at')
+                        ->where('nombre', self::SUCURSAL)->value('id');
+        if (!$sucursalId) {
+            $this->command->error("No existe la sucursal '" . self::SUCURSAL . "': los usuarios nuevos quedaran sin sucursal y no veran nada en las pantallas de CC.");
+        }
+
         foreach (self::USUARIOS as $login => $datos) {
             list($nombre, $apellido, $etapa) = $datos;
 
             // 3. El usuario. Si ya existe, no se toca (puede ser una persona real).
             $usuarioId = DB::table('usuario')->whereNull('deleted_at')
                            ->where('usuario', $login)->value('id');
+            $usuarioEsNuevo = !$usuarioId; // para no tocar la sucursal de uno que ya existia
 
             if (!$usuarioId) {
                 if (!$hash) {
@@ -185,6 +193,32 @@ class UsuariosEtapasProduccionSeeder extends Seeder
                     'created_at' => $ahora, 'updated_at' => $ahora,
                 ]);
                 $this->command->info("  + rol 'Etapas de Produccion' asignado a '$login'.");
+            }
+
+            // 4b. La sucursal del usuario. Sin ella las pantallas de CC no le
+            // muestran nada: desde 2026-12-22 acotan SIEMPRE lo que listan a las
+            // sucursales del usuario. Los seis usuarios de etapa nacieron sin
+            // ninguna asignada y hubo que ponérsela a mano.
+            // Solo al usuario que acaba de nacer: a uno que ya existia no se le
+            // toca, por lo mismo que el paso 3 no lo toca (puede ser una persona
+            // real), y porque sucursal_usuario la lee TODO el ERP, no solo CC:
+            // anadirsela le abriria Santa Ester en todos los modulos. Si le falta,
+            // se avisa y lo decide quien ejecuta el seeder.
+            if ($sucursalId) {
+                $tieneSuc = DB::table('sucursal_usuario')->whereNull('deleted_at')
+                              ->where('usuario_id', $usuarioId)
+                              ->where('sucursal_id', $sucursalId)->exists();
+                if ($tieneSuc) {
+                    // ya la tiene: nada que hacer
+                } elseif ($usuarioEsNuevo) {
+                    DB::table('sucursal_usuario')->insert([
+                        'usuario_id' => $usuarioId, 'sucursal_id' => $sucursalId,
+                        'created_at' => $ahora, 'updated_at' => $ahora,
+                    ]);
+                    $this->command->info("  + sucursal '" . self::SUCURSAL . "' asignada a '$login'.");
+                } else {
+                    $this->command->warn("  ! '$login' ya existía y NO tiene la sucursal '" . self::SUCURSAL . "'. No se le toca: asignarla a mano si corresponde, o no vera nada en las pantallas de CC.");
+                }
             }
 
             // 5. La persona. Sin ella el usuario entra, pero el sistema no sabe qué etapa es la suya.

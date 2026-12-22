@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class CcRegistMuestraSupervisarController extends Controller
 {
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
     /**
      * Pantalla del supervisor: lista muestras con sta_env=1 pendientes de revisión.
      */
@@ -23,6 +25,10 @@ class CcRegistMuestraSupervisarController extends Controller
     public function page()
     {
         can('supervisar-ccregistmuestra');
+        /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
+           permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
+           esto cualquiera supervisaria las muestras de todas las sucursales. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id');
         $datas = DB::select("
             SELECT
                 ccm.id,
@@ -57,9 +63,10 @@ class CcRegistMuestraSupervisarController extends Controller
             LEFT  JOIN notaventa   nv       ON nv.id = otnv.notaventa_id AND nv.deleted_at IS NULL
             LEFT  JOIN acuerdotecnico at    ON at.producto_id = odrp.producto_id
             WHERE  ccm.deleted_at IS NULL
+              AND  {$aux_sqlSuc}
               AND  ccm.sta_env = 1
             ORDER  BY ccm.id ASC
-        ");
+        ", $aux_paramsSuc);
         return datatables()->collection(collect($datas))->toJson();
     }
 

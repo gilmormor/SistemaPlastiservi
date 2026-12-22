@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class CcDesbloqueoController extends Controller
 {
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
     /**
      * Listado de muestras CC rechazadas — gestión de desbloqueos.
      * R5: pasa máquinas y etapaprods para los selects de filtro.
@@ -47,9 +49,14 @@ class CcDesbloqueoController extends Controller
     {
         can('listar-cc-muestra-desbloqueo');
 
-        $params = [];
+        /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
+           permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
+           esto cualquiera desbloquearia muestras de otras sucursales. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id');
+        $params = $aux_paramsSuc;
         $where  = "
             WHERE  ccm.deleted_at IS NULL
+              AND  {$aux_sqlSuc}
               AND  ccm.status   = 3
               AND  ccm.sta_env  = 2
               AND  anul.id IS NULL

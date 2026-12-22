@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 class CcRegistMuestraController extends Controller
 {
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
     /**
      * Listado principal de muestras CC registradas.
      */
@@ -33,6 +35,10 @@ class CcRegistMuestraController extends Controller
     public function ccregistmuestrapage()
     {
         can('listar-ccregistmuestra');
+        /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
+           permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
+           esto cualquiera veria los lotes de todas las sucursales. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id');
         $datas = DB::select("
             SELECT
                 ccm.id,
@@ -87,10 +93,11 @@ class CcRegistMuestraController extends Controller
             LEFT  JOIN ccregistmuestra_desbloqueo desb        ON desb.ccregistmuestra_id = ccm.id
             LEFT  JOIN usuario                   usuariodesb ON usuariodesb.id = desb.usuario_id
             WHERE  ccm.deleted_at IS NULL
+              AND  {$aux_sqlSuc}
               AND  ccm.sta_env IN (0, 3)
               AND  anul.id IS NULL
             ORDER  BY ccm.id DESC
-        ");
+        ", $aux_paramsSuc);
         return datatables()->collection(collect($datas))->toJson();
     }
 
@@ -652,11 +659,16 @@ class CcRegistMuestraController extends Controller
            Se entra por opdet.apsucetapaprod_id, que es la misma llave con la que
            crear() busca los parametros. EXISTS y no un JOIN: un apsucetapaprod
            tiene varios parametros y el join multiplicaria las filas. */
+        /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
+           permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
+           esto cualquiera veria los lotes de todas las sucursales. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id');
         $where = "WHERE ISNULL(odrp.deleted_at) AND odrp.aprobstatus = 2
+                    AND {$aux_sqlSuc}
                     AND EXISTS (SELECT 1 FROM ccparam_apsucetapaprod cpa
                                  WHERE cpa.apsucetapaprod_id = opdet.apsucetapaprod_id
                                    AND cpa.deleted_at IS NULL)";
-        $params = [];
+        $params = $aux_paramsSuc;
 
         if ($opdetregprod_id) {
             $where .= " AND odrp.id = ?";

@@ -10,9 +10,12 @@ use Barryvdh\DomPDF\Facade as PDF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Http\Controllers\Traits\SucursalesUsuario;
 
 class ReportccMuestraController extends Controller
 {
+    use SucursalesUsuario;
+
     public function index()
     {
         can('listar-reporte-cc-muestra');
@@ -29,7 +32,12 @@ class ReportccMuestraController extends Controller
             ORDER  BY op.nombre
         ");
 
-        $sucursales = Sucursal::orderBy('id')->get();
+        // Solo las sucursales a las que el usuario tiene acceso, igual que
+        // notaventaconsulta. El filtro del select NO es el permiso: la consulta
+        // vuelve a exigirlas en el WHERE (ver sucursalesDelUsuario()).
+        $sucursales = Sucursal::orderBy('id')
+                        ->whereIn('sucursal.id', $this->sucursalesDelUsuario())
+                        ->get();
 
         // Solo máquinas que tienen al menos una muestra CC registrada
         $maquinas = DB::select("
@@ -116,10 +124,13 @@ class ReportccMuestraController extends Controller
             $params[] = Carbon::createFromFormat('d/m/Y', $request->fecha_hasta)
                             ->endOfDay()->format('Y-m-d H:i:s');
         }
-        if ($request->sucursal_id) {
-            $where[]  = "odrp.sucursal_id = ?";
-            $params[] = $request->sucursal_id;
-        }
+        /* La sucursal se acota SIEMPRE a las del usuario, mande lo que mande la
+           peticion: un filtro no es un permiso. Si pide una sucursal suya, se
+           usa esa; si no pide ninguna -o pide una ajena- se usan todas las suyas
+           y nunca el universo completo. */
+        list($aux_sqlSuc, $aux_paramsSuc) = $this->condicionSucursal('odrp.sucursal_id', $request->sucursal_id);
+        $where[]  = $aux_sqlSuc;
+        $params   = array_merge($params, $aux_paramsSuc);
         if ($request->etapaprod_id) {
             $where[]  = "odrp.etapaprod_id = ?";
             $params[] = $request->etapaprod_id;
