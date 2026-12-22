@@ -33,8 +33,8 @@ CC — Nueva Muestra
                         <span class="label label-default" style="font-size:14px;">{{ \App\Models\OpDetRegProd::codigoDeId($reg->id) }}</span>
                     </div>
                     <div class="col-xs-12 col-sm-2">
-                        <strong>OP / OT:</strong><br>
-                        OP {{ $reg->op_id }} / OT {{ $reg->ot_id }}
+                        <strong>OT / OP:</strong><br>
+                        OT {{ $reg->ot_id }} / OP {{ $reg->op_id }}
                     </div>
                     <div class="col-xs-12 col-sm-3">
                         <strong>Producto:</strong><br>

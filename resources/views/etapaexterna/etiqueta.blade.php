@@ -86,7 +86,7 @@
                 <tr><td>Cliente:</td><td>{{ $datos['cliente_nombre'] }}</td></tr>
                 @endif
                 <tr><td>Producto:</td><td>{{ $datos['producto_glosa'] }}</td></tr>
-                <tr><td>OP / OT:</td><td>{{ $datos['op']->id }} / {{ $datos['ot']->id }}</td></tr>
+                <tr><td>OT / OP:</td><td>{{ $datos['ot']->id }} / {{ $datos['op']->id }}</td></tr>
                 <tr><td>Fecha Prod.:</td>
                     <td>{{ \Carbon\Carbon::parse($etiqueta->fecha)->format('d/m/Y') }}
                         @if($etiqueta->turno) — Turno {{ $etiqueta->turno }} @endif

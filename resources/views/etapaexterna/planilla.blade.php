@@ -235,8 +235,8 @@
                             <td>{{ $datos['lote']->aprobfechahora ? \Carbon\Carbon::parse($datos['lote']->aprobfechahora)->format('d/m/Y H:i') : '—' }}</td>
                         </tr>
                         <tr>
-                            <td>OP/OT/Det:</td>
-                            <td>OP-{{ $datos['op']->id }} / OT-{{ $datos['ot']->id }} / {{ $datos['otdet']->id }}</td>
+                            <td>OT/OP/Det:</td>
+                            <td>OT-{{ $datos['ot']->id }} / OP-{{ $datos['op']->id }} / {{ $datos['otdet']->id }}</td>
                         </tr>
                         <tr><td>OpDet:</td><td>{{ $datos['opdet']->id }}</td></tr>
                         <tr><td>Operario:</td><td>{{ $datos['operarioorigen_nombre'] }}</td></tr>

@@ -181,6 +181,15 @@ class CcDesbloqueoController extends Controller
             ORDER BY desb.id IS NOT NULL ASC, ccm.id DESC
         ", $params);
 
+        // Código de lote en formato OT-OP-Lote. La consulta ya trae ot.id y op.id,
+        // así que no hace falta ninguna consulta extra: se arma con el método del
+        // modelo para no escribir una segunda definición del formato.
+        foreach ($datas as $aux_d) {
+            $aux_d->codigo_lote = \App\Models\OpDetRegProd::armarCodigo(
+                $aux_d->ot_id, $aux_d->op_id, $aux_d->opdetregprod_id
+            );
+        }
+
         return datatables()->collection(collect($datas))->toJson();
     }
 

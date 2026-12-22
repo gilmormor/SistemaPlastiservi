@@ -45,7 +45,7 @@ $(document).ready(function () {
                 { data: 'fechahora' },         // eq(1)  Fecha
                 { data: 'op_ot' },             // eq(2)  OP/OT
                 { defaultContent: '' },        // eq(3)  NV
-                { defaultContent: '' },        // eq(4)  Reg. Prod.
+                { defaultContent: '' },        // eq(4)  Lote (codigo OT-OP-Lote)
                 { defaultContent: '' },        // eq(5)  CodProd
                 { data: 'producto_nombre' },   // eq(6)  Producto
                 { data: 'etapaprod_nombre' },  // eq(7)  Etapa
@@ -85,11 +85,14 @@ $(document).ready(function () {
                     $('td', row).eq(3).html('<span class="text-muted">—</span>');
                 }
 
-                // Reg. Prod.
+                // Lote — se muestra el código OT-OP-Lote que arma el servidor, no el
+                // id interno. El enlace sigue llevando el id, que es lo que espera la
+                // etiqueta; el código va en el texto y en el tooltip.
+                var codLote = data.codigo_lote ? data.codigo_lote : data.opdetregprod_id;
                 $('td', row).eq(4).html(
                     '<a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')" class="tooltipsC"'
-                    + ' title="Ver etiqueta Reg. Prod. #' + data.opdetregprod_id + '" style="text-decoration:underline;cursor:pointer;">'
-                    + data.opdetregprod_id + '</a>'
+                    + ' title="Ver etiqueta del lote ' + codLote + '" style="text-decoration:underline;cursor:pointer;">'
+                    + codLote + '</a>'
                 );
 
                 // CodProd — con acuerdo técnico si existe

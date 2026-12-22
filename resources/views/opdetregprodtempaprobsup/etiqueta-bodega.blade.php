@@ -113,8 +113,8 @@
                     <td>{{ $produccion->aprobfechahora ? \Carbon\Carbon::parse($produccion->aprobfechahora)->format('d/m/Y H:i') : '—' }}</td>
                 </tr>
                 <tr>
-                    <td>OP / OT:</td>
-                    <td>OP-{{ $op->id }} / OT-{{ $ot->id }}</td>
+                    <td>OT / OP:</td>
+                    <td>OT-{{ $ot->id }} / OP-{{ $op->id }}</td>
                 </tr>
                 <tr>
                     <td>Det. OT:</td>

@@ -206,8 +206,8 @@
                     <td>{{ $usuarioCC }}</td>
                 </tr>
                 <tr>
-                    <td>OP / OT:</td>
-                    <td>OP-{{ $op_id }} / OT-{{ $ot_id }}</td>
+                    <td>OT / OP:</td>
+                    <td>OT-{{ $ot_id }} / OP-{{ $op_id }}</td>
                 </tr>
                 <tr>
                     <td>Kg producidos:</td>
