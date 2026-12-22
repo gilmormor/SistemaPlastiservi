@@ -101,7 +101,18 @@ class CcRegistMuestraController extends Controller
     public function listaropdetregprod()
     {
         can('listar-ccregistmuestra');
-        $etapaprods = EtapaProd::orderBy('nombre')->get();
+        /* Solo las etapas con parametros CC configurados, igual que el listado:
+           ofrecer en el filtro una etapa que nunca va a devolver filas confunde.
+           Se entra por areaproduccionsucetapaprod, que es lo que vincula la etapa
+           con sus parametros. Esa tabla NO tiene deleted_at. */
+        $etapaprods = EtapaProd::whereRaw("EXISTS (
+                            SELECT 1
+                            FROM   ccparam_apsucetapaprod cpa
+                            INNER  JOIN areaproduccionsucetapaprod apse
+                                   ON apse.id = cpa.apsucetapaprod_id
+                            WHERE  apse.etapaprod_id = etapaprod.id
+                              AND  cpa.deleted_at IS NULL)")
+                        ->orderBy('nombre')->get();
         // Máquinas con su etapa (via maquinaetapaprod) para el dropdown de filtro
         $maquinas = DB::select("
             SELECT m.id, m.nombre, ep.nombre AS etapaprod_nombre
@@ -609,6 +620,24 @@ class CcRegistMuestraController extends Controller
     }
 
     /**
+     * Normaliza una fecha escrita como dd/mm/aaaa a aaaa-mm-dd.
+     * El date-picker entrega dd/mm/aaaa y MySQL no compara eso contra una fecha.
+     * Antes se llamaba a fecha_db(), que no existe en ninguna parte: elegir una
+     * fecha en el calendario reventaba la pantalla.
+     */
+    private function fechaSql($aux_txt)
+    {
+        $aux_txt = trim((string) $aux_txt);
+        if ($aux_txt === '') {
+            return null;
+        }
+        if (preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $aux_txt, $m)) {
+            return $m[3] . '-' . $m[2] . '-' . $m[1];
+        }
+        return $aux_txt;   // ya viene aaaa-mm-dd
+    }
+
+    /**
      * DataTable AJAX de registros opdetregprod filtrados.
      * Se llama solo cuando el usuario hace clic en "Consultar".
      */
@@ -626,7 +655,16 @@ class CcRegistMuestraController extends Controller
         $maquina_id       = $request->input('maquina_id', '');
         $rut              = $request->input('rut', '');
 
-        $where = "WHERE ISNULL(odrp.deleted_at) AND odrp.aprobstatus = 2";
+        /* Solo las etapas que tienen parametros CC configurados. Una etapa sin
+           parametros no se puede medir: su pantalla de registro solo muestra el
+           aviso de "configure los parametros", asi que no tiene sentido listarla.
+           Se entra por opdet.apsucetapaprod_id, que es la misma llave con la que
+           crear() busca los parametros. EXISTS y no un JOIN: un apsucetapaprod
+           tiene varios parametros y el join multiplicaria las filas. */
+        $where = "WHERE ISNULL(odrp.deleted_at) AND odrp.aprobstatus = 2
+                    AND EXISTS (SELECT 1 FROM ccparam_apsucetapaprod cpa
+                                 WHERE cpa.apsucetapaprod_id = opdet.apsucetapaprod_id
+                                   AND cpa.deleted_at IS NULL)";
         $params = [];
 
         if ($opdetregprod_id) {
@@ -637,11 +675,11 @@ class CcRegistMuestraController extends Controller
         }
         if ($fechad) {
             $where .= " AND DATE(odrp.created_at) >= ?";
-            $params[] = fecha_db($fechad);
+            $params[] = $this->fechaSql($fechad);
         }
         if ($fechah) {
             $where .= " AND DATE(odrp.created_at) <= ?";
-            $params[] = fecha_db($fechah);
+            $params[] = $this->fechaSql($fechah);
         }
         if ($etapaprod_id) {
             $where .= " AND odrp.etapaprod_id = ?";

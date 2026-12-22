@@ -12,7 +12,9 @@ $(document).ready(function () {
         $('#fechad, #fechah').datepicker({
             format: 'dd/mm/yyyy',
             autoclose: true,
-            language: 'es'
+            language: 'es',
+            // Sin este boton no hay forma de quitar una fecha ya elegida.
+            clearBtn: true
         });
     }
 
@@ -139,7 +141,15 @@ function consultar() {
                          + ' style="color:#2980b9;font-weight:600;cursor:pointer;">'
                          + '<i class="fa fa-tag"></i> ' + aux_cod + '</a>' + badge;
                 }},
-                { data: 'created_at', render: function(d){ return d ? d.substring(0,16).replace('T',' ') : '—'; } },
+                /* MySQL entrega "aaaa-mm-dd hh:mm:ss": se muestra en formato
+                   chileno con la hora en 24 horas. */
+                { data: 'created_at', render: function (d) {
+                      if (!d) { return '—'; }
+                      var aux = String(d).replace('T', ' ').split(' ');
+                      var f   = aux[0].split('-');
+                      if (f.length !== 3) { return d; }
+                      return f[2] + '/' + f[1] + '/' + f[0] + (aux[1] ? ' ' + aux[1].substring(0, 5) : '');
+                  } },
                 { data: null, render: function(d){ return 'OT ' + d.ot_id + ' / OP ' + d.op_id; } },
                 { data: 'producto_nombre' },
                 { data: 'etapaprod_nombre', render: function(d, t, row) {
