@@ -41,6 +41,17 @@ Les pido máxima atención a este punto, porque equivocarse tiene consecuencias 
 - Trabajar en el **sistema real** creyendo que es la marcha blanca: se generan documentos
   verdaderos.
 
+## Instructivos adjuntos
+
+Adjunto a este correo van dos instructivos en PDF:
+
+- **Manual de Producción y Control de Calidad**
+- **Manual de Despacho y Guías**
+
+Están hechos con pantallas reales del sistema y siguen el proceso paso a paso, de principio a
+fin. Les pido que revisen el que corresponda a su área antes del lunes, y que lo tengan a mano
+durante la marcha blanca.
+
 ## Qué se espera de esta etapa
 
 La marcha blanca es para **usar el sistema y familiarizarse con él antes de la puesta en marcha**.
