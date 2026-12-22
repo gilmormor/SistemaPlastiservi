@@ -63,6 +63,12 @@ $(document).ready(function () {
         });
 
         var $res = $('#status-resumen');
+        // El check "Aprobado c/obs" manda sobre el cálculo, igual que en el servidor:
+        // existe para el caso en que algo no cumple pero CC lo da por tolerable.
+        if ($('#chk-aprobado-obs').is(':checked')) {
+            $res.removeClass('label-default label-success label-danger').addClass('label-warning').text('Aprobado c/obs');
+            return;
+        }
         if (!alguno) {
             $res.removeClass('label-success label-warning label-danger').addClass('label-default').text('Sin evaluar');
         } else if (peor === 1) {
@@ -80,10 +86,40 @@ $(document).ready(function () {
         actualizarResultado(detId);
     });
 
+    // ── Checkbox "Aprobado con observaciones" ────────────────────────────
+    // Réplica del manejador de crear.js: repinta el semáforo y vuelve obligatoria
+    // la observación mientras esté marcado.
+    function pintarAprobadoObs(marcado) {
+        $('#forzar_status_2').val(marcado ? '1' : '0');
+        // El semáforo lo decide actualizarResumen(), que ya contempla el check y no
+        // deja que tape un rechazo.
+        actualizarResumen();
+        if (marcado) {
+            $('#lbl-observacion').html('Observación <span class="text-danger">*</span>:');
+            $('#hint-observacion').show();
+            $('#campo-observacion').attr('placeholder', 'Observación obligatoria al aprobar con observaciones...');
+            $('#lbl-aprobado-obs').css('color', '#f39c12');
+        } else {
+            $('#lbl-observacion').text('Observación:');
+            $('#hint-observacion').hide();
+            $('#campo-observacion').attr('placeholder', 'Observaciones opcionales...');
+            $('#lbl-aprobado-obs').css('color', '');
+        }
+    }
+
+    $('#chk-aprobado-obs').on('change', function () {
+        pintarAprobadoObs($(this).is(':checked'));
+    });
+
     // Inicializar semáforo con los valores actuales
     params.forEach(function (p) {
         actualizarResultado(p.det_id);
     });
+
+    // La muestra puede venir ya en status 2: dejar el formulario coherente al abrir.
+    if ($('#chk-aprobado-obs').is(':checked')) {
+        pintarAprobadoObs(true);
+    }
 
     // Validación antes de enviar
     $('#form-editar-muestra').on('submit', function (e) {
@@ -97,6 +133,14 @@ $(document).ready(function () {
         if (vacio) {
             e.preventDefault();
             Biblioteca.notificaciones('Complete los parámetros requeridos antes de guardar.', 'CC Muestra', 'error');
+            return;
+        }
+        // Si está marcado como Aprobado c/obs, la observación es obligatoria
+        if ($('#chk-aprobado-obs').is(':checked') && !$.trim($('#campo-observacion').val())) {
+            e.preventDefault();
+            $('#campo-observacion').focus();
+            $('#hint-observacion').show();
+            Biblioteca.notificaciones('Debe ingresar la observación al marcar "Aprobado con observaciones".', 'CC Muestra', 'error');
         }
     });
 });

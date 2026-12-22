@@ -76,8 +76,11 @@ CC — Editar Muestra #{{ $muestra->id }}
                                     $rgMax   = $desdeAt ? $det->rango_max : ($cap ? $cap->valor_max : null);
                                     // Mismos decimales que en la toma de muestra: los configurados
                                     // en el parámetro pueden redondear el rango y volverlo ilegible.
+                                    // El valor ya guardado entra en la cuenta: si el AT cambió y el
+                                    // rango pasó a necesitar menos decimales que el valor medido, el
+                                    // step volvería a dejar el input fuera de los valores válidos.
                                     $dec     = \App\Models\CcTolerancia::decimalesNecesarios(
-                                                   [$rgMin, $rgMax, $det->valor_objetivo],
+                                                   [$rgMin, $rgMax, $det->valor_objetivo, $det->valor],
                                                    ($cp && $cp->decimales) ? $cp->decimales : 2
                                                );
                                 @endphp
@@ -127,7 +130,14 @@ CC — Editar Muestra #{{ $muestra->id }}
                                                 data-tipo="{{ $cp->tipo ?? 'text' }}"
                                                 value="{{ old('valor_param.' . $det->id, $det->valor) }}"
                                                 @if($cp && $cp->tipo === 'number')
-                                                    step="{{ ($cp->decimales ?? 0) > 0 ? '0.' . str_repeat('0', ($cp->decimales - 1)) . '1' : '1' }}"
+                                                    {{-- El step se arma con los decimales que el rango NECESITA ($dec),
+                                                         no con los configurados en el parámetro: el espesor viene del
+                                                         acuerdo técnico con 3 decimales (0,058 ±0,003) y el parámetro
+                                                         puede estar configurado en 2. Con step="0.01" el navegador
+                                                         tomaba el valor guardado como base y rechazaba la edición con
+                                                         "los dos valores válidos más cercanos son 0,045 y 0,055".
+                                                         Es la misma fórmula que usa crear.blade.php. --}}
+                                                    step="{{ $dec > 0 ? '0.' . str_repeat('0', $dec - 1) . '1' : '1' }}"
                                                 @endif
                                                 placeholder="{{ ($cp && $cp->unidad) ? 'Ej: 100 ' . $cp->unidad : 'Ingrese valor' }}"
                                                 {{ ($cap && $cap->requerido) ? 'required' : '' }}>
@@ -149,22 +159,41 @@ CC — Editar Muestra #{{ $muestra->id }}
                         </table>
                     </div>
 
-                    {{-- Semáforo resumen --}}
+                    {{-- Semáforo resumen + check Aprobado c/obs (mismo bloque que crear.blade.php).
+                         Sin este check la edición no podía dejar la muestra en status 2: evaluar()
+                         solo devuelve 1 o 3, así que una muestra "Aprobado c/obs" se degradaba a
+                         "Aprobado" con solo abrirla y guardarla. Viene pre-marcado si ya está en 2. --}}
+                    @php $yaEsObs = $muestra->status == 2; @endphp
                     <div class="row" style="margin-top:10px; margin-bottom:15px;">
-                        <div class="col-xs-12 col-sm-4">
+                        <div class="col-xs-12 col-sm-5">
                             <strong>Status general:</strong>
                             <span id="status-resumen" class="label label-default" style="font-size:14px; margin-left:8px; padding:5px 12px;">
                                 Sin evaluar
                             </span>
                         </div>
+                        <div class="col-xs-12 col-sm-7" style="padding-top:4px;">
+                            <label style="font-weight:normal; cursor:pointer;">
+                                <input type="checkbox" id="chk-aprobado-obs" style="margin-right:6px;"
+                                    {{ old('forzar_status_2', $yaEsObs ? '1' : '0') == '1' ? 'checked' : '' }}>
+                                <span id="lbl-aprobado-obs">
+                                    Marcar como <strong>Aprobado con observaciones</strong>
+                                    <span class="label label-warning" style="margin-left:4px;">Amarillo</span>
+                                </span>
+                            </label>
+                            <input type="hidden" name="forzar_status_2" id="forzar_status_2"
+                                value="{{ old('forzar_status_2', $yaEsObs ? '1' : '0') }}">
+                        </div>
                     </div>
 
-                    {{-- Observación --}}
+                    {{-- Observación: obligatoria cuando se marca "Aprobado con observaciones" --}}
                     <div class="form-group">
-                        <label class="col-sm-2 control-label">Observación:</label>
+                        <label class="col-sm-2 control-label" id="lbl-observacion">Observación:</label>
                         <div class="col-sm-10">
-                            <textarea name="observacion" class="form-control" rows="2" maxlength="500"
+                            <textarea name="observacion" id="campo-observacion" class="form-control" rows="2" maxlength="500"
                                 placeholder="Observaciones opcionales...">{{ old('observacion', $muestra->observacion) }}</textarea>
+                            <small id="hint-observacion" class="text-danger" style="display:none;">
+                                <i class="fa fa-exclamation-triangle"></i> La observación es obligatoria al aprobar con observaciones.
+                            </small>
                         </div>
                     </div>
 

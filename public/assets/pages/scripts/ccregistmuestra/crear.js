@@ -142,6 +142,12 @@ $(document).ready(function () {
         });
 
         var $res = $('#status-resumen');
+        // El check "Aprobado c/obs" manda sobre el cálculo, igual que en el servidor:
+        // existe para el caso en que algo no cumple pero CC lo da por tolerable.
+        if ($('#chk-aprobado-obs').is(':checked')) {
+            $res.removeClass('label-default label-success label-danger').addClass('label-warning').text('Aprobado c/obs');
+            return;
+        }
         if (!alguno) {
             $res.removeClass('label-success label-warning label-danger').addClass('label-default').text('Sin evaluar');
         } else if (peor === 1) {
@@ -201,12 +207,11 @@ $(document).ready(function () {
         var marcado = $(this).is(':checked');
         $('#forzar_status_2').val(marcado ? '1' : '0');
 
+        // El semáforo lo decide actualizarResumen(), que ya contempla el check y no
+        // deja que tape un rechazo.
+        actualizarResumen();
+
         if (marcado) {
-            // Forzar semáforo a amarillo
-            $('#status-resumen')
-                .removeClass('label-default label-success label-danger')
-                .addClass('label-warning')
-                .text('Aprobado c/obs');
             // Resaltar label de observación como requerido
             $('#lbl-observacion').html('Observación <span class="text-danger">*</span>:');
             $('#hint-observacion').show();
@@ -214,8 +219,6 @@ $(document).ready(function () {
             // Borde amarillo en el checkbox label
             $('#lbl-aprobado-obs').css('color', '#f39c12');
         } else {
-            // Restaurar semáforo al estado calculado
-            actualizarResumen();
             $('#lbl-observacion').text('Observación:');
             $('#hint-observacion').hide();
             $('#campo-observacion').attr('placeholder', 'Observaciones opcionales sobre la muestra...');

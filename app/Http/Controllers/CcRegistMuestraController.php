@@ -295,7 +295,10 @@ class CcRegistMuestraController extends Controller
                 ]);
             }
 
-            // Si el operario marcó "Aprobado c/obs", forzar status=2 independiente del cálculo
+            // Si el operario marcó "Aprobado c/obs", el status es 2 sea cual sea el
+            // cálculo. El check existe justamente para el caso en que algún parámetro
+            // no cumple pero CC lo da por tolerable: la observación es obligatoria y
+            // queda el usuario que registró. Mismo criterio que actualizar().
             $muestra->status = $forzarStatus2 ? 2 : $peorResultado;
             $muestra->save();
 
@@ -489,7 +492,15 @@ class CcRegistMuestraController extends Controller
                 'tipo_alert' => 'alert-error',
             ]);
         }
-        $request->validate(['observacion' => 'nullable|string|max:500']);
+        // "Aprobado con observaciones" es una decisión de quien registra, no un
+        // resultado del cálculo: evaluar() solo devuelve 1 (OK) o 3 (fuera de rango).
+        // Sin leer este campo, al editar se perdía el status 2 de la muestra.
+        $forzarStatus2 = $request->input('forzar_status_2') == '1';
+        $request->validate([
+            'observacion' => $forzarStatus2 ? 'required|string|min:1|max:500' : 'nullable|string|max:500',
+        ], [
+            'observacion.required' => 'La observación es obligatoria al aprobar con observaciones.',
+        ]);
         DB::beginTransaction();
         try {
             $muestra->observacion = $request->observacion;
@@ -514,7 +525,10 @@ class CcRegistMuestraController extends Controller
                 $det->rango_max      = $eval['max'];
                 $det->save();
             }
-            $muestra->status     = $peorResultado;
+            // Si se marcó "Aprobado c/obs" manda el 2 sobre el cálculo, igual que en
+            // guardar(). De aquí sale además el estado del check al reabrir la
+            // muestra: la vista lo deduce de status == 2.
+            $muestra->status     = $forzarStatus2 ? 2 : $peorResultado;
             $muestra->updated_at = now(); // fuerza actualización aunque no haya otros cambios
             $muestra->save();
             DB::commit();
