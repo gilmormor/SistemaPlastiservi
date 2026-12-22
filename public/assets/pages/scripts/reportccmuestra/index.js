@@ -9,7 +9,9 @@ $(document).ready(function () {
         language  : 'es',
         format    : 'dd/mm/yyyy',
         autoclose : true,
-        todayHighlight: true
+        todayHighlight: true,
+        // El input es readonly: sin este boton no hay forma de quitar la fecha.
+        clearBtn  : true
     });
 
     var statusLabel = {
@@ -93,7 +95,7 @@ $(document).ready(function () {
                 );
 
                 // Fecha (solo dd/mm/aaaa hh:mm)
-                $('td', row).eq(3).html(data.fechahora ? data.fechahora.substring(0, 16) : '—');
+                $('td', row).eq(3).html(fechaHoraCL(data.fechahora));
 
                 // OT / OP
                 $('td', row).eq(4).html('OT ' + data.ot_id + ' / OP ' + data.op_id);
@@ -150,7 +152,7 @@ $(document).ready(function () {
                 // Status CC
                 if (data.anulado == 1) {
                     var titleAnul = 'Anulado por: ' + (data.anulacion_usuario || '—')
-                                  + ' | Fecha: ' + (data.anulacion_fecha ? data.anulacion_fecha.substring(0, 16) : '—')
+                                  + ' | Fecha: ' + fechaHoraCL(data.anulacion_fecha)
                                   + (data.anulacion_motivo ? ' | ' + data.anulacion_motivo : '');
                     $('td', row).eq(13).html('<span class="label label-default tooltipsC" title="' + titleAnul + '">Anulado</span>');
                 } else {
@@ -167,7 +169,7 @@ $(document).ready(function () {
                 // Anulado
                 if (data.anulado == 1) {
                     var tAnul = (data.anulacion_usuario || '—') + ' — '
-                              + (data.anulacion_fecha ? data.anulacion_fecha.substring(0, 16) : '—')
+                              + fechaHoraCL(data.anulacion_fecha)
                               + (data.anulacion_motivo ? ': ' + data.anulacion_motivo : '');
                     $('td', row).eq(15).html(
                         '<span class="label label-default tooltipsC" title="' + tAnul + '">'
@@ -180,7 +182,7 @@ $(document).ready(function () {
                 // Desbloqueado
                 if (data.desbloqueado == 1) {
                     var tDesb = (data.desbloqueo_usuario || '—') + ' — '
-                              + (data.desbloqueo_fecha ? data.desbloqueo_fecha.substring(0, 16) : '—')
+                              + fechaHoraCL(data.desbloqueo_fecha)
                               + (data.desbloqueo_obs ? ': ' + data.desbloqueo_obs : '');
                     $('td', row).eq(16).html(
                         '<span class="label tooltipsC" style="background:#00c0ef;" title="' + tDesb + '">'
@@ -341,7 +343,7 @@ $(document).ready(function () {
                 rows.forEach(function (d) {
                     datosExcel.push([
                         d.id,
-                        d.fechahora ? d.fechahora.substring(0, 16) : '',
+                        d.fechahora ? fechaHoraCL(d.fechahora) : '',
                         d.ot_id,
                         d.op_id,
                         d.notaventa_id || '',
@@ -436,4 +438,14 @@ function calcularDigitoVerificador(rut) {
     if (digito === 10) return 'K';
     if (digito === 11) return '0';
     return digito.toString();
+}
+
+/* Las fechas llegan de MySQL como "aaaa-mm-dd hh:mm:ss". En pantalla se muestran
+   en formato chileno con la hora en 24 horas: dd/mm/aaaa hh:mm. */
+function fechaHoraCL(valor) {
+    if (!valor) { return '\u2014'; }
+    var aux = String(valor).split(' ');
+    var f   = aux[0].split('-');
+    if (f.length !== 3) { return valor; }
+    return f[2] + '/' + f[1] + '/' + f[0] + (aux[1] ? ' ' + aux[1].substring(0, 5) : '');
 }

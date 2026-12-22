@@ -70,7 +70,7 @@
                 ?>
                 <tr>
                     <td style="text-align:center;">{{$d->id}}</td>
-                    <td style="text-align:center; font-size:10px;">{{substr($d->fechahora, 0, 16)}}</td>
+                    <td style="text-align:center; font-size:10px;">{{ $d->fechahora ? date('d/m/Y H:i', strtotime($d->fechahora)) : '—' }}</td>
                     <td style="text-align:center; font-size:10px;">OT{{$d->ot_id}}/OP{{$d->op_id}}</td>
                     <td style="text-align:center;">{{$d->notaventa_id ?? '—'}}</td>
                     <td style="font-size:10px;">{{$d->cliente_razonsocial ?? '—'}}</td>

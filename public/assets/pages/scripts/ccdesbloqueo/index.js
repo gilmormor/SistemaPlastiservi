@@ -9,7 +9,9 @@ $(document).ready(function () {
         language      : 'es',
         format        : 'dd/mm/yyyy',
         autoclose     : true,
-        todayHighlight: true
+        todayHighlight: true,
+        // El input es readonly: sin este boton no hay forma de quitar la fecha.
+        clearBtn      : true
     });
 
     var tabla = null;
@@ -42,7 +44,7 @@ $(document).ready(function () {
             order: [[0, 'desc']],
             columns: [
                 { data: 'id' },               // eq(0)  ID
-                { data: 'fechahora' },         // eq(1)  Fecha
+                { data: 'fechahora', render: function (d) { return fechaHoraCL(d); } }, // eq(1) Fecha
                 { data: 'op_ot' },             // eq(2)  OT/OP
                 { defaultContent: '' },        // eq(3)  NV
                 { defaultContent: '' },        // eq(4)  Lote (codigo OT-OP-Lote)
@@ -134,7 +136,7 @@ $(document).ready(function () {
                 // Columna Desbloqueo: estado actual
                 if (data.desbloqueado == 1) {
                     var titleDesb = 'Por: ' + (data.desbloqueo_usuario || '—')
-                                  + ' | ' + (data.desbloqueo_fecha ? data.desbloqueo_fecha.substring(0, 16) : '—')
+                                  + ' | ' + fechaHoraCL(data.desbloqueo_fecha)
                                   + (data.desbloqueo_obs ? ' | ' + data.desbloqueo_obs : '');
                     $('td', row).eq(10).html(
                         '<span class="label label-success tooltipsC" title="' + titleDesb + '">'
@@ -308,4 +310,14 @@ function calcularDigitoVerificador(rut) {
     if (digito === 10) return 'K';
     if (digito === 11) return '0';
     return digito.toString();
+}
+
+/* Las fechas llegan de MySQL como "aaaa-mm-dd hh:mm:ss". En pantalla se muestran
+   en formato chileno con la hora en 24 horas: dd/mm/aaaa hh:mm. */
+function fechaHoraCL(valor) {
+    if (!valor) { return '\u2014'; }
+    var aux = String(valor).split(' ');
+    var f   = aux[0].split('-');
+    if (f.length !== 3) { return valor; }
+    return f[2] + '/' + f[1] + '/' + f[0] + (aux[1] ? ' ' + aux[1].substring(0, 5) : '');
 }
