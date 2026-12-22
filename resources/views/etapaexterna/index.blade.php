@@ -252,8 +252,15 @@ Proceso Intermedio
                     </div>
                     <div class="col-xs-6">
                         <div class="form-group">
-                            <label for="et_turno">Turno</label>
-                            <input type="text" id="et_turno" class="form-control" maxlength="20">
+                            <label for="et_turno">Turno <span class="text-danger">*</span></label>
+                            {{-- Se guarda la letra (M/T/N), no el nombre: el servidor
+                                 rechaza cualquier otro valor. --}}
+                            <select id="et_turno" class="form-control">
+                                <option value="">Seleccione...</option>
+                                <option value="M">Mañana</option>
+                                <option value="T">Tarde</option>
+                                <option value="N">Noche</option>
+                            </select>
                         </div>
                     </div>
                 </div>

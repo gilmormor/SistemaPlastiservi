@@ -504,12 +504,16 @@ class EtapaExternaController extends Controller
             'operario_id'     => 'required|numeric',
             'fecha'           => 'required',
             'cantidad'        => 'required|numeric|min:1',
+            // El turno se guarda como letra: M (Manana), T (Tarde) o N (Noche).
+            'turno'           => 'required|in:M,T,N',
         ], [
             'maquina_id.required'  => 'Debe seleccionar la maquina.',
             'operario_id.required' => 'Debe seleccionar el operario.',
             'fecha.required'       => 'Debe indicar la fecha de produccion.',
             'cantidad.required'    => 'Debe indicar cuantas etiquetas imprimir.',
             'cantidad.min'         => 'La cantidad de etiquetas debe ser al menos 1.',
+            'turno.required'       => 'Debe seleccionar el turno.',
+            'turno.in'             => 'El turno debe ser Manana, Tarde o Noche.',
         ]);
 
         try {

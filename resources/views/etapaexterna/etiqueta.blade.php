@@ -89,7 +89,9 @@
                 <tr><td>OT / OP:</td><td>{{ $datos['ot']->id }} / {{ $datos['op']->id }}</td></tr>
                 <tr><td>Fecha Prod.:</td>
                     <td>{{ \Carbon\Carbon::parse($etiqueta->fecha)->format('d/m/Y') }}
-                        @if($etiqueta->turno) — Turno {{ $etiqueta->turno }} @endif
+                        {{-- El turno se guarda como letra (M/T/N); aqui se imprime el
+                             nombre, que es lo que lee el operario. --}}
+                        @if($etiqueta->turno) — Turno {{ ['M'=>'Mañana','T'=>'Tarde','N'=>'Noche'][$etiqueta->turno] ?? $etiqueta->turno }} @endif
                     </td></tr>
                 <tr><td>Maquina:</td><td>{{ $maquinaNombre }}</td></tr>
                 <tr><td>Operario:</td><td>{{ $operarioNombre }}</td></tr>

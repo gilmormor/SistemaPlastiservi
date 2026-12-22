@@ -88,7 +88,13 @@ $(document).ready(function () {
             { data: 'maquina',  defaultContent: '—' },
             { data: 'operario', defaultContent: '—' },
             { data: 'fecha',    render: function (d) { return formatoFecha(d); } },
-            { data: 'turno',    defaultContent: '—' },
+            /* Se guarda la letra M/T/N; en pantalla se muestra el nombre. */
+            { data: 'turno',    defaultContent: '—',
+              render: function (d) {
+                  if (!d) { return '—'; }
+                  var nombres = { 'M': 'Ma\u00f1ana', 'T': 'Tarde', 'N': 'Noche' };
+                  return nombres[d] || d;
+              } },
             { data: 'kilos',    className: 'text-right', defaultContent: '—' },
             { data: 'unidades', className: 'text-right', defaultContent: '—' },
             { data: 'cantidad', className: 'text-right' },

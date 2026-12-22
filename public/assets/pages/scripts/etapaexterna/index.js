@@ -256,7 +256,7 @@ function pintarHistorial(resp) {
                 '<td>' + (e.etapaextplanilla_id ? '#' + e.etapaextplanilla_id : '—') + '</td>' +
                 '<td>' + (e.maquina || '—') + '</td>' +
                 '<td>' + (e.operario || '—') + '</td>' +
-                '<td>' + (e.turno || '—') + '</td>' +
+                '<td>' + nombreTurno(e.turno) + '</td>' +
                 '<td class="text-right">' + (e.kilos !== null ? e.kilos : '—') + '</td>' +
                 '<td class="text-right">' + (e.unidades !== null ? e.unidades : '—') + '</td>' +
                 '<td class="text-right">' + e.cantidad + '</td>' +
@@ -463,6 +463,15 @@ function fechaHoy() {
     return dd + '/' + mm + '/' + d.getFullYear();
 }
 
+/* El turno se guarda como letra (M/T/N) para que ocupe poco en la etiqueta
+   impresa, pero en pantalla se muestra el nombre. Un valor viejo que no sea
+   una de las tres letras se muestra tal cual en vez de perderse. */
+function nombreTurno(t) {
+    if (!t) { return '\u2014'; }
+    var nombres = { 'M': 'Ma\u00f1ana', 'T': 'Tarde', 'N': 'Noche' };
+    return nombres[t] || t;
+}
+
 function guardarEtiqueta() {
     var data = {
         etapaextplanilla_id: $('#et_planilla_id').val(),
@@ -485,6 +494,10 @@ function guardarEtiqueta() {
     }
     if (data.fecha === '') {
         alertify.error('Indique la fecha de producción.');
+        return;
+    }
+    if (data.turno === '') {
+        alertify.error('Seleccione el turno.');
         return;
     }
     /* La cantidad se valida aqui ademas de en el servidor: un cero o un texto
@@ -510,8 +523,18 @@ function guardarEtiqueta() {
             imprimirDocumento(EXT_IMP_ETIQUETA + '/' + resp.id + '/imprimir', 'modaletiqueta');
             buscarLote();   // refresca el historial
         },
-        error: function () {
+        error: function (xhr) {
             $('#btnguardaretiqueta').prop('disabled', false);
+            /* Un 422 es la validacion del servidor: trae el detalle de que falta.
+               Sin esto el usuario solo veia "No se pudo guardar" y no sabia por que. */
+            if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                var msgs = [];
+                $.each(xhr.responseJSON.errors, function (campo, lista) {
+                    msgs = msgs.concat(lista);
+                });
+                alertify.error(msgs.join(' '));
+                return;
+            }
             alertify.error('No se pudo guardar la tirada de etiquetas.');
         }
     });
