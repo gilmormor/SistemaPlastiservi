@@ -288,6 +288,10 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             'eliminar-ccparam-apsucetapaprod', 'ver-pdf-muestra-cc', 'ver-etiqueta-regprod',
             'supervisar-ccregistmuestra', 'listar-cc-muestra-desbloqueo', 'guardar-cc-muestra-desbloqueo',
             'listar-reporte-cc-muestra', 'reporte-cc-lote',
+            // Faltaba: se creaba en seedPermisos() pero no se vinculaba a ningun rol,
+            // mientras el menu si estaba vinculado. La opcion salia en el menu del
+            // administrador y al pulsarla can() la denegaba. Detectado 2026-12-22.
+            'trazabilidad-documento',
             // Estos ya existían en producción con un id distinto al de biblioteca
             // (creados por una migración anterior que solo insertaba el permiso,
             // sin vincularlo a ningún rol). Detectado 2026-07-29 al probar en producción.
