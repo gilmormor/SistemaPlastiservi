@@ -101,18 +101,9 @@ class CcRegistMuestraController extends Controller
     public function listaropdetregprod()
     {
         can('listar-ccregistmuestra');
-        /* Solo las etapas con parametros CC configurados, igual que el listado:
-           ofrecer en el filtro una etapa que nunca va a devolver filas confunde.
-           Se entra por areaproduccionsucetapaprod, que es lo que vincula la etapa
-           con sus parametros. Esa tabla NO tiene deleted_at. */
-        $etapaprods = EtapaProd::whereRaw("EXISTS (
-                            SELECT 1
-                            FROM   ccparam_apsucetapaprod cpa
-                            INNER  JOIN areaproduccionsucetapaprod apse
-                                   ON apse.id = cpa.apsucetapaprod_id
-                            WHERE  apse.etapaprod_id = etapaprod.id
-                              AND  cpa.deleted_at IS NULL)")
-                        ->orderBy('nombre')->get();
+        // Solo las etapas medibles, igual que el listado: ofrecer en el filtro
+        // una etapa que nunca va a devolver filas confunde.
+        $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
         // Máquinas con su etapa (via maquinaetapaprod) para el dropdown de filtro
         $maquinas = DB::select("
             SELECT m.id, m.nombre, ep.nombre AS etapaprod_nombre

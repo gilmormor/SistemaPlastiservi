@@ -19,7 +19,9 @@ class CcDesbloqueoController extends Controller
     {
         can('listar-cc-muestra-desbloqueo');
 
-        $etapaprods = EtapaProd::orderBy('nombre')->get();
+        // Solo las etapas medibles: un rechazo solo puede existir donde hay
+        // parametros CC configurados, asi que el resto nunca devuelve filas.
+        $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
 
         // R5: máquinas que participan en registros de producción con muestras rechazadas
         $maquinas = DB::select("

@@ -17,7 +17,9 @@ class ReportccMuestraController extends Controller
     {
         can('listar-reporte-cc-muestra');
 
-        $etapaprods = EtapaProd::orderBy('nombre')->get();
+        // Solo las etapas medibles: ofrecer una etapa sin parametros CC en el
+        // filtro no devuelve nunca nada.
+        $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
 
         $operarios = DB::select("
             SELECT DISTINCT op.id, op.nombre

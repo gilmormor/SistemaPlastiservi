@@ -18,6 +18,27 @@ class EtapaProd extends Model
         'usuariodel_id'
     ];
 
+    /**
+     * Solo las etapas que tienen parametros CC configurados, es decir las que
+     * se pueden medir. Una etapa sin parametros no admite muestra: su pantalla
+     * de registro solo muestra el aviso de "configure los parametros", asi que
+     * listarla u ofrecerla en un filtro de CC solo confunde.
+     *
+     * Se entra por areaproduccionsucetapaprod, que vincula la etapa con sus
+     * parametros. Esa tabla NO tiene deleted_at. Se usa EXISTS y no un JOIN:
+     * una etapa tiene varios parametros y el join multiplicaria las filas.
+     */
+    public function scopeConParamsCc($query)
+    {
+        return $query->whereRaw("EXISTS (
+                    SELECT 1
+                    FROM   ccparam_apsucetapaprod cpa
+                    INNER  JOIN areaproduccionsucetapaprod apse
+                           ON apse.id = cpa.apsucetapaprod_id
+                    WHERE  apse.etapaprod_id = etapaprod.id
+                      AND  cpa.deleted_at IS NULL)");
+    }
+
     public static function reportot($request){
         $user = Usuario::findOrFail(auth()->id());
 
