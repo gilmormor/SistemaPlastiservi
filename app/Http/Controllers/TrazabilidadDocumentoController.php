@@ -19,13 +19,13 @@ class TrazabilidadDocumentoController extends Controller
 {
     public function index()
     {
-        can('listar-registro-produccion');
+        can('trazabilidad-documento');
         return view('trazabilidaddocumento.index');
     }
 
     public function buscar(Request $request)
     {
-        can('listar-registro-produccion');
+        can('trazabilidad-documento');
 
         $sets = [];
         $usoAlgunFiltro = false;
