@@ -9,6 +9,7 @@ use App\Models\Sucursal;
 use Barryvdh\DomPDF\Facade as PDF;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class ReportccMuestraController extends Controller
 {
@@ -99,13 +100,19 @@ class ReportccMuestraController extends Controller
         $where  = ["ccm.deleted_at IS NULL"];
         $params = [];
 
+        /* La fecha llega del datepicker en formato chileno (dd/mm/aaaa). Hay que
+           convertirla: concatenarla tal cual daba '01/12/2026 00:00:00', que MySQL
+           no entiende -avisa "Incorrect datetime value"- y el filtro no filtraba
+           nada. Mismo criterio que CcDesbloqueoController. */
         if ($request->fecha_desde) {
             $where[]  = "ccm.fechahora >= ?";
-            $params[] = $request->fecha_desde . ' 00:00:00';
+            $params[] = Carbon::createFromFormat('d/m/Y', $request->fecha_desde)
+                            ->startOfDay()->format('Y-m-d H:i:s');
         }
         if ($request->fecha_hasta) {
             $where[]  = "ccm.fechahora <= ?";
-            $params[] = $request->fecha_hasta . ' 23:59:59';
+            $params[] = Carbon::createFromFormat('d/m/Y', $request->fecha_hasta)
+                            ->endOfDay()->format('Y-m-d H:i:s');
         }
         if ($request->sucursal_id) {
             $where[]  = "odrp.sucursal_id = ?";
