@@ -23,7 +23,7 @@ CC — Muestras del Registro #{{ $reg ? $reg->id : '?' }}
                 @if($reg)
                 <div class="row" style="background:#f9f9f9; padding:10px; border-radius:4px; margin-bottom:15px;">
                     <div class="col-xs-2"><strong>Reg. Prod.:</strong><br>{{ \App\Models\OpDetRegProd::codigoDeId($reg->id) }}</div>
-                    <div class="col-xs-2"><strong>OP/OT:</strong><br>OP {{ $reg->op_id }} / OT {{ $reg->ot_id }}</div>
+                    <div class="col-xs-2"><strong>OT/OP:</strong><br>OT {{ $reg->ot_id }} / OP {{ $reg->op_id }}</div>
                     <div class="col-xs-4"><strong>Producto:</strong><br>{{ $reg->producto_nombre }}</div>
                     <div class="col-xs-2"><strong>Etapa:</strong><br>{{ $reg->etapaprod_nombre }}</div>
                     <div class="col-xs-2"><strong>Kg prod.:</strong><br>{{ number_format($reg->kgprod, 2, ',', '.') }} kg</div>

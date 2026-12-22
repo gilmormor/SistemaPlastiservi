@@ -151,7 +151,7 @@ class CcDesbloqueoController extends Controller
                 prod.id          AS producto_id,
                 op.id            AS op_id,
                 ot.id            AS ot_id,
-                CONCAT('OP ', op.id, ' / OT ', ot.id) AS op_ot,
+                CONCAT('OT ', ot.id, ' / OP ', op.id) AS op_ot,
                 nv.id                    AS notaventa_id,
                 at.id                    AS acuerdotecnico_id,
                 at.at_impresofoto,

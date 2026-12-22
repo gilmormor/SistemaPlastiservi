@@ -38,7 +38,7 @@ class CcRegistMuestraSupervisarController extends Controller
                 prod.glosa       AS producto_nombre,
                 op.id            AS op_id,
                 ot.id            AS ot_id,
-                CONCAT('OP ', op.id, ' / OT ', ot.id) AS op_ot,
+                CONCAT('OT ', ot.id, ' / OP ', op.id) AS op_ot,
                 usuarioreg.nombre        AS usuario_nombre,
                 nv.id                    AS notaventa_id,
                 odrp.producto_id,

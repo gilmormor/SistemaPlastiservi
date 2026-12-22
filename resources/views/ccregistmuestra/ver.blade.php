@@ -22,7 +22,7 @@ CC — Ver Muestra #{{ $muestra->id }}
                 @if($reg)
                 <div class="row" style="background:#f9f9f9; padding:10px; border-radius:4px; margin-bottom:15px;">
                     <div class="col-xs-3"><strong>Reg. Prod.:</strong> {{ \App\Models\OpDetRegProd::codigoDeId($reg->id) }}</div>
-                    <div class="col-xs-3"><strong>OP/OT:</strong> OP {{ $reg->op_id }} / OT {{ $reg->ot_id }}</div>
+                    <div class="col-xs-3"><strong>OT/OP:</strong> OT {{ $reg->ot_id }} / OP {{ $reg->op_id }}</div>
                     <div class="col-xs-3"><strong>Producto:</strong> {{ $reg->producto_nombre }}</div>
                     <div class="col-xs-3"><strong>Etapa:</strong> {{ $reg->etapaprod_nombre }}</div>
                 </div>

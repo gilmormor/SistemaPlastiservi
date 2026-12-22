@@ -204,7 +204,7 @@ Reporte Muestras CC
                             <th>Etiqueta Etapa</th>
                             <th>Etiqueta Muestra</th>
                             <th>Fecha</th>
-                            <th>OP/OT</th>
+                            <th>OT/OP</th>
                             <th>NV</th>
                             <th>Cliente</th>
                             <th class="tooltipsC" title="Código Producto">Cod</th>

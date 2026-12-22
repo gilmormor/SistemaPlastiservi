@@ -131,7 +131,7 @@ CC — Desbloqueo de Muestras
                             <tr>
                                 <th class="width70">ID</th>
                                 <th>Fecha Registro</th>
-                                <th class="tooltipsC" title="Orden de Producción / Orden de Trabajo">OP / OT</th>
+                                <th class="tooltipsC" title="Orden de Trabajo / Orden de Producción">OT / OP</th>
                                 <th class="tooltipsC" title="Nota de Venta">NV</th>
                                 <th class="tooltipsC" title="Código de lote: OT-OP-Lote">Lote</th>
                                 <th class="tooltipsC" title="Código de producto">CodProd</th>

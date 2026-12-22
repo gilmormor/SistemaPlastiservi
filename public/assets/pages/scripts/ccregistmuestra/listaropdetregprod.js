@@ -140,7 +140,7 @@ function consultar() {
                          + '<i class="fa fa-tag"></i> ' + aux_cod + '</a>' + badge;
                 }},
                 { data: 'created_at', render: function(d){ return d ? d.substring(0,16).replace('T',' ') : '—'; } },
-                { data: null, render: function(d){ return 'OP ' + d.op_id + ' / OT ' + d.ot_id; } },
+                { data: null, render: function(d){ return 'OT ' + d.ot_id + ' / OP ' + d.op_id; } },
                 { data: 'producto_nombre' },
                 { data: 'etapaprod_nombre', render: function(d, t, row) {
                     var txt = d || '—';

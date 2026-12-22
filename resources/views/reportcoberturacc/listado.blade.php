@@ -66,7 +66,7 @@
                 <tr>
                     <th style="text-align:center; width:40px;">Lote</th>
                     <th style="text-align:center; width:75px;">Fecha aprobación</th>
-                    <th style="text-align:center; width:55px;">OP/OT</th>
+                    <th style="text-align:center; width:55px;">OT/OP</th>
                     <th style="text-align:left; width:120px;">Producto</th>
                     <th style="text-align:left; width:70px;">Etapa</th>
                     <th style="text-align:right; width:45px;">Kg</th>
@@ -83,7 +83,7 @@
                     <td style="text-align:center; font-size:10px;">
                         {{$d->aprobfechahora ? substr($d->aprobfechahora, 0, 16) : '—'}}
                     </td>
-                    <td style="text-align:center; font-size:10px;">OP{{$d->op_id}}/OT{{$d->ot_id}}</td>
+                    <td style="text-align:center; font-size:10px;">OT{{$d->ot_id}}/OP{{$d->op_id}}</td>
                     <td style="font-size:10px;">{{$d->producto_nombre}}</td>
                     <td style="font-size:10px;">{{$d->etapaprod_nombre}}</td>
                     <td style="text-align:right;">{{number_format($d->kgprod, 2, ',', '.')}}</td>

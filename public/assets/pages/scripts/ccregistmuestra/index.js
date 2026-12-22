@@ -18,7 +18,7 @@ $(document).ready(function () {
         columns: [
             { data: 'id' },                                    // eq(0)
             { data: 'fechahora' },                             // eq(1)
-            { data: 'op_ot' },                                 // eq(2) OP / OT
+            { data: 'op_ot' },                                 // eq(2) OT / OP
             { defaultContent: '' },                            // eq(3) NV
             { defaultContent: '' },                            // eq(4) Reg. Prod.
             { defaultContent: '' },                            // eq(5) CodProd
@@ -42,8 +42,8 @@ $(document).ready(function () {
                 + data.id + '</a>'
             );
 
-            // OP / OT
-            $('td', row).eq(2).html('OP ' + data.op_id + ' / OT ' + data.ot_id);
+            // OT / OP
+            $('td', row).eq(2).html('OT ' + data.ot_id + ' / OP ' + data.op_id);
 
             // NV — clickeable si existe, guión si la OT no tiene NV asociada
             if (data.notaventa_id) {

@@ -26,7 +26,7 @@ $(document).ready(function () {
             columns: [
                 { data: 'id' },              // 0 Lote
                 { defaultContent: '' },      // 1 Fecha aprobación
-                { defaultContent: '' },      // 2 OP/OT
+                { defaultContent: '' },      // 2 OT/OP
                 { data: 'producto_nombre' }, // 3
                 { data: 'etapaprod_nombre' },// 4
                 { defaultContent: '' },      // 5 Kg
@@ -55,8 +55,8 @@ $(document).ready(function () {
                 // Fecha aprobación
                 $('td', row).eq(1).html(data.aprobfechahora ? data.aprobfechahora.substring(0, 16) : '—');
 
-                // OP / OT
-                $('td', row).eq(2).html('OP ' + data.op_id + ' / OT ' + data.ot_id);
+                // OT / OP
+                $('td', row).eq(2).html('OT ' + data.ot_id + ' / OP ' + data.op_id);
 
                 // Kg
                 $('td', row).eq(5).attr('style', 'text-align:right');
@@ -159,14 +159,14 @@ $(document).ready(function () {
                 var datos = [];
                 datos.push(['Reporte Cobertura CC', '', '', '', '', '', '', '', '', fechaactual()]);
                 datos.push([]);
-                datos.push(['Lote', 'Fecha aprobación', 'OP', 'OT', 'Producto', 'Etapa', 'Kg', 'Operario', 'Máquina', 'N° Muestras', 'Cobertura']);
+                datos.push(['Lote', 'Fecha aprobación', 'OT', 'OP', 'Producto', 'Etapa', 'Kg', 'Operario', 'Máquina', 'N° Muestras', 'Cobertura']);
 
                 rows.forEach(function (d) {
                     datos.push([
                         d.id,
                         d.aprobfechahora ? d.aprobfechahora.substring(0, 16) : '',
-                        d.op_id,
                         d.ot_id,
+                        d.op_id,
                         d.producto_nombre,
                         d.etapaprod_nombre,
                         parseFloat(d.kgprod || 0),

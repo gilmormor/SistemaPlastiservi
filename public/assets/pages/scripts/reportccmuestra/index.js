@@ -44,7 +44,7 @@ $(document).ready(function () {
                 { defaultContent: '' },        // 1 Etiqueta Etapa
                 { defaultContent: '' },        // 2 Etiqueta Muestra CC
                 { data: 'fechahora' },         // 3
-                { defaultContent: '' },        // 4 OP/OT
+                { defaultContent: '' },        // 4 OT/OP
                 { defaultContent: '' },        // 5 NV
                 { defaultContent: '' },        // 6 Cliente
                 { defaultContent: '' },        // 7 Cod
@@ -95,8 +95,8 @@ $(document).ready(function () {
                 // Fecha (solo dd/mm/aaaa hh:mm)
                 $('td', row).eq(3).html(data.fechahora ? data.fechahora.substring(0, 16) : '—');
 
-                // OP / OT
-                $('td', row).eq(4).html('OP ' + data.op_id + ' / OT ' + data.ot_id);
+                // OT / OP
+                $('td', row).eq(4).html('OT ' + data.ot_id + ' / OP ' + data.op_id);
 
                 // NV
                 if (data.notaventa_id) {
@@ -332,7 +332,7 @@ $(document).ready(function () {
                 datosExcel.push(['Reporte Muestras CC', '', '', '', '', '', '', '', '', '', '', '', '', '', fechaactual()]);
                 datosExcel.push(['', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
                 datosExcel.push([
-                    'ID', 'Fecha', 'OP', 'OT', 'NV', 'RUT Cliente', 'Cliente',
+                    'ID', 'Fecha', 'OT', 'OP', 'NV', 'RUT Cliente', 'Cliente',
                     'Cod', 'Producto', 'Etapa', 'Kg', 'Operario', 'Máquina',
                     'Status CC', 'Estado envío', 'Anulado', 'Motivo anulación',
                     'Desbloqueado', 'Obs desbloqueo'
@@ -342,8 +342,8 @@ $(document).ready(function () {
                     datosExcel.push([
                         d.id,
                         d.fechahora ? d.fechahora.substring(0, 16) : '',
-                        d.op_id,
                         d.ot_id,
+                        d.op_id,
                         d.notaventa_id || '',
                         d.cliente_rut || '',
                         d.cliente_razonsocial || '',

@@ -132,7 +132,7 @@ CC — Buscar Registro de Producción
                             <tr>
                                 <th class="width70 tooltipsC" title="Codigo de lote: OT-OP-Lote. Pulse para ver la etiqueta">Lote</th>
                                 <th>Fecha</th>
-                                <th class="tooltipsC" title="Orden de Producción / Orden de Trabajo">OP / OT</th>
+                                <th class="tooltipsC" title="Orden de Trabajo / Orden de Producción">OT / OP</th>
                                 <th>Producto</th>
                                 <th>Etapa / Máquina</th>
                                 <th class="tooltipsC" title="Kg producidos">Kg</th>

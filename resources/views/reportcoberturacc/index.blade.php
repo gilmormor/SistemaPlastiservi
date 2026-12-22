@@ -130,7 +130,7 @@ Reporte Cobertura CC
                         <tr>
                             <th class="width70">Lote</th>
                             <th>Fecha aprobación</th>
-                            <th>OP/OT</th>
+                            <th>OT/OP</th>
                             <th>Producto</th>
                             <th>Etapa</th>
                             <th class="text-right">Kg</th>

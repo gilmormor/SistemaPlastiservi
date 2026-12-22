@@ -52,7 +52,7 @@ class CcRegistMuestraController extends Controller
                 prod.glosa       AS producto_nombre,
                 op.id            AS op_id,
                 ot.id            AS ot_id,
-                CONCAT('OP ', op.id, ' / OT ', ot.id) AS op_ot,
+                CONCAT('OT ', ot.id, ' / OP ', op.id) AS op_ot,
                 IF(anul.id IS NOT NULL, 1, 0)          AS anulado,
                 anul.motivo                            AS motivo_anulacion,
                 usuarioanul.nombre                     AS usuario_anulacion,

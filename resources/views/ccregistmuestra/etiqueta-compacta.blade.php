@@ -165,8 +165,8 @@
                     <td>{{ $usuarioCC }}</td>
                 </tr>
                 <tr>
-                    <td>OP/OT:</td>
-                    <td>{{ $op_id }} / {{ $ot_id }}</td>
+                    <td>OT/OP:</td>
+                    <td>{{ $ot_id }} / {{ $op_id }}</td>
                 </tr>
             </table>
         </div>

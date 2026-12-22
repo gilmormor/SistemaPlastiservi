@@ -33,7 +33,7 @@
                 <tr>
                     <th style="text-align:center; width:30px;">ID</th>
                     <th style="text-align:center; width:70px;">Fecha</th>
-                    <th style="text-align:center; width:60px;">OP/OT</th>
+                    <th style="text-align:center; width:60px;">OT/OP</th>
                     <th style="text-align:center; width:30px;">NV</th>
                     <th style="text-align:left; width:100px;">Cliente</th>
                     <th style="text-align:left; width:120px;">Producto</th>
@@ -71,7 +71,7 @@
                 <tr>
                     <td style="text-align:center;">{{$d->id}}</td>
                     <td style="text-align:center; font-size:10px;">{{substr($d->fechahora, 0, 16)}}</td>
-                    <td style="text-align:center; font-size:10px;">OP{{$d->op_id}}/OT{{$d->ot_id}}</td>
+                    <td style="text-align:center; font-size:10px;">OT{{$d->ot_id}}/OP{{$d->op_id}}</td>
                     <td style="text-align:center;">{{$d->notaventa_id ?? '—'}}</td>
                     <td style="font-size:10px;">{{$d->cliente_razonsocial ?? '—'}}</td>
                     <td style="font-size:10px;">{{$d->producto_nombre}}</td>
