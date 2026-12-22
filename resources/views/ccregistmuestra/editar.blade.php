@@ -54,11 +54,10 @@ CC — Editar Muestra #{{ $muestra->id }}
                         <table class="table table-bordered table-condensed" id="tabla-params-cc">
                             <thead>
                                 <tr>
-                                    <th style="width:30%;">Parámetro</th>
-                                    <th style="width:10%; text-align:center;">Tipo</th>
+                                    <th style="width:35%;">Parámetro</th>
                                     <th style="width:10%; text-align:center;">Mínimo</th>
                                     <th style="width:10%; text-align:center;">Máximo</th>
-                                    <th style="width:20%;">Valor medido</th>
+                                    <th style="width:25%;">Valor medido</th>
                                     <th style="width:10%; text-align:center;">Resultado</th>
                                     <th style="width:10%; text-align:center;">Req.</th>
                                 </tr>
@@ -68,7 +67,6 @@ CC — Editar Muestra #{{ $muestra->id }}
                                 @php
                                     $cap = $det->ccparamApsucetapaprod;
                                     $cp  = $cap ? $cap->ccparam : null;
-                                    $tipoLabel = ['number'=>'Numérico','text'=>'Texto','boolean'=>'Cumple/No Cumple'][$cp->tipo ?? ''] ?? '—';
                                     // Si la muestra se valido contra el acuerdo tecnico, manda el
                                     // rango congelado en el detalle, no el rango fijo de la etapa.
                                     $desdeAt = $det->rango_min !== null || $det->rango_max !== null;
@@ -92,7 +90,6 @@ CC — Editar Muestra #{{ $muestra->id }}
                                         @endif
                                         <br><small class="text-muted">{{ $cp->nombre ?? '' }}</small>
                                     </td>
-                                    <td class="text-center">{{ $tipoLabel }}</td>
                                     <td class="text-center">
                                         @if($rgMin !== null)
                                             <span class="text-info">{{ number_format($rgMin, $dec, ',', '.') }}</span>

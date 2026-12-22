@@ -140,11 +140,10 @@
         <table id="factura_detalle">
             <thead>
                 <tr>
-                    <th class="textleft"  style="width:30%">Parámetro</th>
-                    <th class="textcenter" style="width:12%">Tipo</th>
-                    <th class="textcenter" style="width:12%">Mínimo</th>
-                    <th class="textcenter" style="width:12%">Máximo</th>
-                    <th class="textcenter" style="width:14%">Valor Medido</th>
+                    <th class="textleft"  style="width:34%">Parámetro</th>
+                    <th class="textcenter" style="width:14%">Mínimo</th>
+                    <th class="textcenter" style="width:14%">Máximo</th>
+                    <th class="textcenter" style="width:18%">Valor Medido</th>
                     <th class="textcenter" style="width:20%">Resultado</th>
                 </tr>
             </thead>
@@ -157,13 +156,11 @@
                     $resBg    = [1 => '#00a65a', 2 => '#f39c12', 3 => '#dd4b39'];
                     $rl  = $resLabel[$det->resultado] ?? '—';
                     $rb  = $resBg[$det->resultado]   ?? '#999';
-                    $tipoMap = ['number' => 'Numérico', 'text' => 'Texto', 'boolean' => 'Cumple/No Cumple'];
                 @endphp
                 <tr>
                     <td>{{ $cp ? $cp->etiqueta : '—' }}
                         @if($cp && $cp->unidad)<small> ({{ $cp->unidad }})</small>@endif
                     </td>
-                    <td class="textcenter">{{ $cp ? ($tipoMap[$cp->tipo] ?? $cp->tipo) : '—' }}</td>
                     <td class="textcenter">{{ $det->rango_min !== null || $det->rango_max !== null ? ($det->rango_min !== null ? rtrim(rtrim(number_format($det->rango_min,4,',','.'),'0'),',') : '—') : ($cap && $cap->valor_min !== null ? $cap->valor_min : '—') }}</td>
                     <td class="textcenter">{{ $det->rango_min !== null || $det->rango_max !== null ? ($det->rango_max !== null ? rtrim(rtrim(number_format($det->rango_max,4,',','.'),'0'),',') : '—') : ($cap && $cap->valor_max !== null ? $cap->valor_max : '—') }}</td>
                     <td class="textcenter"><strong>{{ $cp && $cp->tipo === 'boolean' ? ($det->valor === '1' || $det->valor === 1 ? 'Cumple' : ($det->valor === '0' || $det->valor === 0 ? 'No Cumple' : $det->valor)) : $det->valor }}</strong></td>

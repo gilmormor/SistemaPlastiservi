@@ -135,11 +135,10 @@ CC — Nueva Muestra
                                 <table class="table table-bordered table-condensed" id="tabla-params-cc">
                                     <thead>
                                         <tr>
-                                            <th style="width:30%;">Parámetro</th>
-                                            <th style="width:10%; text-align:center;">Tipo</th>
+                                            <th style="width:35%;">Parámetro</th>
                                             <th style="width:10%; text-align:center;">Mínimo</th>
                                             <th style="width:10%; text-align:center;">Máximo</th>
-                                            <th style="width:20%;">Valor medido</th>
+                                            <th style="width:25%;">Valor medido</th>
                                             <th style="width:10%; text-align:center;">Resultado</th>
                                             <th style="width:10%; text-align:center;">Req.</th>
                                         </tr>
@@ -148,7 +147,6 @@ CC — Nueva Muestra
                                         @foreach($params as $p)
                                         @php
                                             $cp = $p->ccparam;
-                                            $tipoLabel = ['number' => 'Numérico', 'text' => 'Texto', 'boolean' => 'Cumple/No Cumple'][$cp->tipo] ?? $cp->tipo;
                                             // Rango calculado desde el acuerdo tecnico del producto, si el
                                             // parametro esta configurado asi. Si no, manda el rango fijo.
                                             $rg     = isset($rangos[$p->id]) ? $rangos[$p->id] : null;
@@ -184,7 +182,6 @@ CC — Nueva Muestra
                                                     </small>
                                                 @endif
                                             </td>
-                                            <td class="text-center">{{ $tipoLabel }}</td>
                                             <td class="text-center">
                                                 @if($rgMin !== null)
                                                     <span class="text-info">{{ number_format($rgMin, $dec, ',', '.') }}</span>
