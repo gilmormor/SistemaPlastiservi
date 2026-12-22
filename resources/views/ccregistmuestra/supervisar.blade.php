@@ -15,11 +15,6 @@ CC — Supervisión de Muestras
         <div class="box box-warning">
             <div class="box-header with-border">
                 <h3 class="box-title"><i class="fa fa-check-square-o"></i> Supervisión de Muestras CC — Pendientes de revisión</h3>
-                <div class="box-tools pull-right">
-                    <a href="{{route('ccregistmuestra')}}" class="btn btn-default btn-sm">
-                        <i class="fa fa-reply"></i> Listado operario
-                    </a>
-                </div>
             </div>
             <div class="box-body">
                 <div class="table-responsive">
