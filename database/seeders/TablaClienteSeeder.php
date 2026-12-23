@@ -1,5 +1,7 @@
 <?php
 
+namespace Database\Seeders;
+
 use App\Models\Cliente;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;

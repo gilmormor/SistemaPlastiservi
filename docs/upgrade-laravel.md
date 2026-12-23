@@ -9,7 +9,7 @@ disponible (Laravel 11 exige PHP 8.2+). Verificado el 23/12/2026.
 | Fase | Salto | Estado |
 |---|---|---|
 | 1 | Laravel 6.20.16 → **7.30.7** | hecho, pendiente prueba manual |
-| 2 | 7 → 8 | |
+| 2 | 7 → **8.83.29** | hecho, pendiente prueba manual |
 | 3 | 8 → 9 (**aquí entra PHP 8**) | |
 | 4 | 9 → 10 | |
 | 5 | 10 → 11 | |
@@ -110,3 +110,84 @@ worktree hay que usar `C:\laragon\bin\php\php-7.4.33-Win32-VC15-x64\php.exe`.
 ### Esta fase no se despliega
 
 Es un escalón intermedio. Producción sigue en Laravel 6 hasta que la escalera llegue arriba.
+
+---
+
+## Fase 2 — Laravel 7.30.7 → 8.83.29
+
+### Qué se cambió
+
+- **`composer.json`:** framework `^8.0`, `ui ^3.0`, `tinker ^2.5`, `collision ^5.0`,
+  `phpunit ^9.3`, `ignition ^2.5`. `fzaninotto/faker` (abandonado desde 2020) pasa a
+  **`fakerphp/faker`**. El `classmap` de seeders y factories pasa a **PSR-4**.
+- **`RouteServiceProvider`: se CONSERVA `protected $namespace = 'App\Http\Controllers'`.**
+  El esqueleto de Laravel 8 viene sin esa propiedad y registra las rutas sin namespace; las
+  **1.474 rutas** de `routes/web.php` (171 KB) usan la sintaxis `'Controlador@metodo'` y sin
+  ella el sistema entero deja de resolver. Lleva un comentario de NO BORRAR.
+- **Los 26 seeders** se mueven de `database/seeds` a **`database/seeders`** y reciben el
+  namespace `Database\Seeders`. En Laravel 8, `db:seed --class=X` busca `Database\Seeders\X`.
+  **Los comandos no cambian:** se sigue ejecutando `--class=ModuloProduccionMenuPermisoSeeder`
+  igual que antes, porque Laravel antepone el namespace solo. Verificado ejecutando dos
+  seeders de verdad.
+- **Las 2 factories** pasan de closures (`$factory->define`) a clases. El helper global
+  `factory()` desapareció: `TablaPermisoSeeder` ahora usa `Permiso::factory()`, y el modelo
+  `Permiso` recibe el trait `HasFactory`.
+  **`PermisoFactory` vive en `database/factories/Admin/`**, no en la raíz:
+  `Factory::resolveFactoryName()` quita el prefijo `App\Models\` del modelo y **conserva el
+  resto del camino**, así que para `App\Models\Admin\Permiso` busca
+  `Database\Factories\Admin\PermisoFactory`. Con la factory en la raíz, `Permiso::factory()`
+  moría con *class not found*. Verificado ejecutando `db:seed --class=TablaPermisoSeeder`.
+- **`"php"` en `composer.json`** pasa de `^7.2 || ^7.4` a `^7.3 || ^7.4 || ^8.0`: Laravel 8
+  exige `^7.3|^8.0` y la restricción vieja permitía un PHP donde esta rama no arranca.
+- **Corregido un bug latente:** `TablaPermisoSeeder` importaba `App\Models\admin\Permiso`
+  con **`admin` en minúscula**. En Windows funciona porque el sistema de archivos ignora
+  mayúsculas; **en el servidor Linux ese `use` no resuelve**. La carpeta real es `Admin`.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| Rutas registradas | 1.478, de ellas **1.467 con el namespace aplicado** (las otras 5 son del Debugbar) |
+| Vistas Blade compiladas | **766, sin error** |
+| `GET /` y `/seguridad/login` | 302 y **200** |
+| `db:seed --class=...` con los dos seeders reales | funcionan sin cambiar el comando |
+| Fechas en JSON | siguen en `Y-m-d H:i:s` |
+| DataTables, dompdf 0.8.6, factories, namespace de seeders | funcionan |
+
+### Lo que no afectó a este proyecto
+
+Sin `retryAfter` ni `timeoutAt` en los jobs; sin `Str::plural`; sin clases duplicadas en
+migraciones; y el paginador pasa a Tailwind pero ninguna vista usa `->links()`.
+
+### Bug preexistente detectado, NO corregido
+
+`UsuarioAdministradorSeeder` llama a `Usuario::create()` **sin importar la clase**: ya fallaba
+en Laravel 6 (comprobado en la rama de trabajo). No se tocó a propósito, porque añadirle el
+`use App\Models\Seguridad\Usuario` lo haría pasar de fallar a **crear dos usuarios
+administradores**, y un upgrade no debe cambiar lo que el sistema hace. Decidir aparte.
+
+### Ojo con el PHP del hosting a partir de esta fase
+
+El procedimiento de SSH usa `alias php='/opt/cpanel/ea-php72/root/usr/bin/php'`. **Laravel 8 no
+corre en PHP 7.2**: desde la Fase 2 ese alias debe apuntar a `ea-php74` como mínimo
+(`/opt/cpanel/ea-php74/root/usr/bin/php`), y a `ea-php83` desde la Fase 3. Ambos existen en el
+servidor, verificado el 23/12/2026.
+
+### Pendientes detectados en la Fase 2, NO corregidos
+
+- **`App\User` no se puede autocargar.** `app/Models/User.php` declara `namespace App;` pero
+  vive en `app/Models/`, así que PSR-4 lo descarta (es uno de los dos avisos de Composer).
+  `UserFactory` apunta a esa clase y moriría si alguien la usara; hoy no la usa nadie. Lo mismo
+  afecta a ~20 modelos con `belongsTo(User::class)` (`Despacho.php:53`, `Dte.php:115`,
+  `Factura.php:67`...), que no rompen porque esas relaciones nunca se acceden. Decidir aparte si
+  se borra `UserFactory` o se apunta al modelo real.
+- **`php artisan route:list` no funciona** en el proyecto: falla con *Cannot redeclare
+  `App\Http\Controllers\editar()`* por dos funciones sueltas fuera de clase en
+  `CotizacionController.php:1708` y `CotizacionAprobarController.php:261`. **Es preexistente**
+  (pasa igual en `cc3a49ac`) y no afecta al sitio, porque una petición carga un solo
+  controlador. Pero `route:list` no sirve como herramienta de verificación en las fases
+  siguientes hasta que esas funciones se muevan dentro de su clase.
+- **Otro `use` en minúscula**, la misma trampa de Linux que se corrigió en `TablaPermisoSeeder`:
+  `app/Http/Controllers/NoConformidadValidarController.php:6` → `use App\Models\admin\UsuarioRol;`.
+- Si algún día se pasa de `QUEUE_CONNECTION=sync` a la cola `database`, la tabla `failed_jobs`
+  de Laravel 8 necesita una columna `uuid`.

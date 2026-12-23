@@ -11,7 +11,7 @@ Entre una etapa y la siguiente (hoy, extrusión/impresión → sellado) hay un p
 - **Tablas:** `etapaextplanilla` y `etapaextetiqueta` (una fila **por tirada**, con `cantidad` = copias; `kilos`/`unidades` son **por paquete**).
 - **Amarre suave:** las etiquetas heredan máquina y operario de la planilla si existe, pero **no la exigen** (si se bloqueara, un día sin impresora frenaría la producción).
 - **Trazabilidad hacia el registro de producción: derivada, sin campo destino.** Se obtiene de `opdetregprod_origen` (aprobados) y `opdetregprodtemp_origen` (en curso) — método `destinosLote()`. **No agregar un campo `destino_id`:** un lote alimenta a VARIOS registros (lote 38 → #39 con 10 kg y #41 con 90 kg; lote 2 → 3, 6, 14 y 42), y un campo único no lo representa. Además así funciona para los lotes anteriores al módulo y no hay que tocar el registro de producción.
-- Solo acepta lotes con `aprobstatus = 2`. Permisos: `listar-etapa-externa`, `crear-etapa-externa` (`database/seeds/etapaexterna.sql`).
+- Solo acepta lotes con `aprobstatus = 2`. Permisos: `listar-etapa-externa`, `crear-etapa-externa` (`database/seeders/etapaexterna.sql`).
 
 **Fase 2 — forma de embalar en OT y OTNV (implementada 2026-11-19):**
 - **OT libre** (`ot/formnew.blade.php`): columna visible "Forma Embalar" entre Observación y Kg. Se guarda **solo en `otdet`**: el cliente de la OT libre es PLASTISERVI SA (producción para stock), así que no corresponde registrarlo como acuerdo en `cliente_producto`.

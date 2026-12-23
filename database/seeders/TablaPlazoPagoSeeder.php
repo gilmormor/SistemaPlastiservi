@@ -1,10 +1,12 @@
 <?php
 
-use App\Models\FormaPago;
+namespace Database\Seeders;
+
+use App\Models\PlazoPago;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
-class TablaFormapagoSeeder extends Seeder
+class TablaPlazoPagoSeeder extends Seeder
 {
     /**
      * Run the database seeds.
@@ -14,12 +16,17 @@ class TablaFormapagoSeeder extends Seeder
     public function run()
     {
         $rols = [
-            'EFECTIVO',
-            'CHEQUE',
-            'TRANSFERENCIA'
+            'CONTADO',
+            '15 DIAS',
+            '30 DIAS',
+            '45 DIAS',
+            '60 DIAS',
+            '75 DIAS',
+            '90 DIAS',
+            '120 DIAS'
         ];
         foreach($rols as  $key => $value){
-            FormaPago::create([
+            PlazoPago::create([
                 'descripcion' => $value,
                 'created_at' => Carbon::now()->format('Y-m-d H:i:s')
             ]);

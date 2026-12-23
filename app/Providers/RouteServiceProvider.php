@@ -14,6 +14,10 @@ class RouteServiceProvider extends ServiceProvider
      *
      * @var string
      */
+    // NO BORRAR. Upgrade Laravel 8: el esqueleto nuevo viene sin esta propiedad
+    // y registra las rutas sin namespace. Las 1.474 rutas de routes/web.php usan
+    // la sintaxis 'Controlador@metodo', que sin esto deja de resolver y el sistema
+    // entero cae. Se mantiene a proposito.
     protected $namespace = 'App\Http\Controllers';
 
     /**

@@ -1,5 +1,7 @@
 <?php
 
+namespace Database\Seeders;
+
 use App\Models\AcuerdoTecnico;
 use App\Models\AcuerdotecnicoAPSucEtapaprod;
 use Carbon\Carbon;

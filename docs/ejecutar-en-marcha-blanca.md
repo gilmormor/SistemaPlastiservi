@@ -1,6 +1,6 @@
 # Ejecutar en Marcha Blanca: usuarios por etapa
 
-**Forma recomendada: el seeder** `database/seeds/UsuariosEtapasProduccionSeeder.php`.
+**Forma recomendada: el seeder** `database/seeders/UsuariosEtapasProduccionSeeder.php`.
 Queda versionado en el repositorio, toma las credenciales del `.env` del sitio y se puede
 repetir sin riesgo. El script `.sql` equivalente queda como alternativa si no se puede usar
 artisan.

@@ -1,7 +1,9 @@
 <?php
 
+namespace Database\Seeders;
+
 use Illuminate\Database\Seeder;
-use App\Models\admin\Permiso;
+use App\Models\Admin\Permiso; // Upgrade L8: la carpeta es Admin con mayuscula; en Linux el `use` en minuscula no resuelve
 
 class TablaPermisoSeeder extends Seeder
 {
@@ -12,7 +14,7 @@ class TablaPermisoSeeder extends Seeder
      */
     public function run()
     {
-        factory(Permiso::class,50)->create();
+        Permiso::factory()->count(50)->create(); // Upgrade L8: el helper factory() ya no existe
         //factory(Permiso::class)->times(50)->create();
     }
 }
