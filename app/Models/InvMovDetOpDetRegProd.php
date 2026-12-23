@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class InvMovDetOpDetRegProd extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     protected $table = "invmovdet_opdetregprod";
     protected $fillable = [
         'invmovdet_id',

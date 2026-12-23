@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ClienteProducto extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     protected $table = "cliente_producto";
     protected $fillable = ['cliente_id','producto_id'];
 

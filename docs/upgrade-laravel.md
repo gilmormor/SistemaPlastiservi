@@ -1,0 +1,112 @@
+# Upgrade de Laravel y PHP
+
+Rama: `upgrade_laravel_20261223-01` · Worktree: `C:\laragon\www\plastiservi_upgrade`
+Base de datos propia: `plxupgrade_laravel` (copia; la base de trabajo no se toca)
+
+**Destino:** Laravel 11. El hosting ofrece `ea-php83`, así que el camino completo está
+disponible (Laravel 11 exige PHP 8.2+). Verificado el 23/12/2026.
+
+| Fase | Salto | Estado |
+|---|---|---|
+| 1 | Laravel 6.20.16 → **7.30.7** | hecho, pendiente prueba manual |
+| 2 | 7 → 8 | |
+| 3 | 8 → 9 (**aquí entra PHP 8**) | |
+| 4 | 9 → 10 | |
+| 5 | 10 → 11 | |
+
+---
+
+## Deuda que hay que pagar en una fase posterior
+
+### 1. `audit.block-insecure: false` en `composer.json`
+
+Composer 2.x se niega a instalar paquetes con avisos de seguridad. Bloquea
+`dompdf 0.8.x` y `yajra/laravel-datatables-oracle 9.x`.
+
+**Son las versiones que ya corren en producción hoy:** la clave no introduce ninguna
+vulnerabilidad nueva, solo permite seguir instalando lo mismo que el sistema real usa.
+Comprobado el 23/12/2026: sin la clave, `composer update` ni siquiera resuelve.
+
+**Retirar en la fase que suba `yajra/datatables` a 12 y `dompdf` a 3** (Laravel 9+), y
+comprobar que `composer update` pasa sin ella. JSON no admite comentarios, por eso queda
+anotado aquí.
+
+### 2. `setasign/fpdf 1.8` revienta en PHP 8 — CRÍTICO para la fase 3
+
+`fpdf 1.8` llama a `get_magic_quotes_runtime()`, **eliminada en PHP 8.0**. Hoy en PHP 7.4 es
+solo un aviso de obsolescencia que no molesta porque producción corre con `APP_DEBUG=false`;
+en PHP 8 será un error fatal.
+
+Se usa en `DteFacturaController`, `DteGuiaDespController`, `GuiaDespController` y
+`Models/Dte.php`: **guías de despacho y facturas**.
+
+Al llegar a la fase 3 hay que subir `setasign/fpdf` a 1.8.6 o superior (ya quitó esa llamada)
+y volver a emitir una guía y una factura de prueba. Comprobado el 23/12/2026 que el aviso es
+preexistente: ocurre igual en la rama de trabajo con Laravel 6.
+
+### 3. El salto de dompdf va aparte
+
+Subir `barryvdh/laravel-dompdf` a `^0.9` arrastra el core `dompdf` de **0.8.6 a 1.2.2**, una
+versión mayor que afecta a ~30 controladores que emiten PDF, documentos legales incluidos.
+`^0.8.5` es compatible con Laravel 7, así que en la fase 1 se dejó la versión de producción
+para no mezclar riesgos.
+
+Cuando toque subirlo, revisar **visualmente**: guía de despacho, factura DTE, acuerdo técnico
+y etiqueta de paquete. Puntos de atención de dompdf 1.x: `enable_remote` (los logos entran por
+`asset()`, o sea URL http), `chroot`, y `storage/fonts/`, **directorio que no existe** porque
+dompdf 1.x cambió el caché de fuentes a `installed-fonts.json`.
+
+### 4. El trait de fechas vive repetido en 245 modelos
+
+Cada modelo nuevo debe incluir `use \App\Models\Concerns\SerializaFechasLegacy;` o sus fechas
+saldrán en ISO-8601 y el JavaScript no las entenderá, sin que nadie lo note.
+
+Un `BaseModel` lo resolvería de una vez, pero tocar la jerarquía de 245 modelos en la misma
+fase que el framework complica el diagnóstico si algo falla. Evaluarlo en una fase posterior.
+
+### 5. Los `Pivot` no llevan el trait
+
+Las relaciones `belongsToMany(...)->withTimestamps()` instancian
+`Illuminate\Database\Eloquent\Relations\Pivot`, que no lleva el trait. Si algún AJAX devuelve
+la relación cargada y el JS lee `pivot.created_at`, ese campo sí sale en ISO-8601. Riesgo bajo
+—normalmente solo se leen los `withPivot` de negocio—, pero es por dónde mirar si una pantalla
+de roles, menús o sucursales muestra una fecha rara.
+
+---
+
+## Fase 1 — Laravel 6.20.16 → 7.30.7
+
+### Qué se cambió
+
+- **`composer.json`:** framework `^7.0`, `tinker ^2.0`, `collision ^4.1`, `phpunit ^8.5`,
+  nuevo `facade/ignition ^2.0`, nuevo **`laravel/ui ^2.0`** (Laravel 7 sacó del core los traits
+  `AuthenticatesUsers` y compañía, que usan los 5 controladores de `app/Http/Controllers/Auth/`:
+  sin este paquete el login no carga). Eliminado `tightenco/ziggy`, sin un solo uso en el
+  proyecto. **`dompdf` se dejó en la versión de producción** (ver punto 3).
+- **`app/Exceptions/Handler.php`:** `report()` y `render()` reciben `Throwable`, no `Exception`.
+- **`app/Models/Concerns/SerializaFechasLegacy.php`** (nuevo) aplicado a **245 modelos**:
+  Laravel 7 serializa las fechas en ISO-8601 (`2026-12-23T14:30:00.000000Z`) y todo el
+  JavaScript del proyecto espera `Y-m-d H:i:s`. El trait conserva el formato anterior.
+  `CcTolerancia` y `CcValidacion` quedan fuera: no extienden `Model`.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| `php -l` en los 248 modelos | sin errores |
+| Vistas Blade compiladas | **766, todas sin error** |
+| Clases de modelo cargadas | 246, sin conflicto de traits |
+| Modelos que heredan `serializeDate` del framework | **0** (el trait manda en todos) |
+| Fechas en JSON | `2026-12-04 16:27:20` — formato conservado |
+| `GET /` y `/seguridad/login` | 302 y **200** |
+| DataTables (yajra 9.21) y PDF (dompdf 0.8.6) | funcionan |
+
+### Lo que NO se probó y hay que probar a mano
+
+Login real, una pantalla con DataTables y fechas, la emisión de un PDF, y los módulos de
+despacho y facturación. **Ojo:** el `php` del PATH es 8.3, que Laravel 7 no soporta; en este
+worktree hay que usar `C:\laragon\bin\php\php-7.4.33-Win32-VC15-x64\php.exe`.
+
+### Esta fase no se despliega
+
+Es un escalón intermedio. Producción sigue en Laravel 6 hasta que la escalera llegue arriba.

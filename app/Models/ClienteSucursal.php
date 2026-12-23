@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ClienteSucursal extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     use SoftDeletes;
     protected $table = "cliente_sucursal";
     protected $fillable = ['cliente_id','sucursal_id','usuariodel_id'];

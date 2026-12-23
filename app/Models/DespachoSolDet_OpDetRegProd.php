@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class DespachoSolDet_OpDetRegProd extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     protected $table = "despachosoldet_opdetregprod";
     protected $fillable = [
         'despachosoldet_id',

@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Menu extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     use SoftDeletes;
     protected $table = "menu"; //Este valor es porque las convenciones de laravel dicen que la tabla debe terminar en plural. Se asigna este valor con el nombre de la tabla real para que laravel sepa que el nombre es menu y no menus 
     protected $fillable = ['nombre','url','icono']; //Da seguridad al proyecto, ya que laravel solo deja que estos campos sean insertados en forma masiva

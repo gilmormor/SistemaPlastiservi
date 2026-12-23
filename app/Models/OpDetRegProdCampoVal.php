@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OpDetRegProdCampoVal extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     protected $table = 'opdetregprod_campoval';
 
     protected $fillable = [

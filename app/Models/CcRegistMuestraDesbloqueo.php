@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class CcRegistMuestraDesbloqueo extends Model
 {
+    // Upgrade Laravel 7: conserva formato de fechas Y-m-d H:i:s en JSON
+    use \App\Models\Concerns\SerializaFechasLegacy;
+
     protected $table = 'ccregistmuestra_desbloqueo';
 
     protected $fillable = [
