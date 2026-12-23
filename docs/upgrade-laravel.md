@@ -405,18 +405,35 @@ Corregido extrayendo la dirección de cada destinatario, **contemplando las dos 
 anterior a Laravel 9. Verificado ejecutando: con destinatario válido deja pasar, y con un dominio
 inexistente sigue cancelando, que es su propósito.
 
-### Pendiente medido, NO corregido: `Mail::to(null)` lanza `TypeError`
+### Corregido: el `TypeError` de Symfony Mailer con un destinatario sin correo
 
-Symfony Mailer valida la dirección al construir el mensaje. Con `null` lanza **`TypeError`**, que
-en PHP 8 **no** es `\Exception`, así que los `catch (\Exception $e)` de los listeners de correo
-**no lo atrapan** (y varios sitios no tienen `try` ninguno). Con `''` o un texto mal formado sí
-lanza `RfcComplianceException`, que sí se atrapa. Si un vendedor no tuviera correo, la excepción
-subiría por el listener y podría abortar el guardado de una guía **que ya consumió folio BES**.
+**Dónde está de verdad el problema.** La primera medición se hizo con cadenas de texto y dio que
+no había nada que arreglar; eso era insuficiente, porque **el proyecto pasa objetos y colecciones
+de personas**, no cadenas. Medido por el camino real (`Mail::to($x)->send($mailable)`) en las dos
+versiones:
 
-**Hoy no se dispara:** medido en la base, `persona` (103 filas) y `usuario` (105 filas) tienen
-**0 nulos, 0 vacíos y 0 con formato inválido**. El arreglo mínimo sería pasar esos `catch
-(\Exception` a `catch (\Throwable` en los sitios de correo; son unos 15 archivos y es un cambio
-de manejo de errores que merece decidirse aparte.
+| Destinatario | Laravel 6 (antes) | Laravel 9 (ahora) |
+|---|---|---|
+| cadena `null`, `''` o mal formada | excepción atrapable | excepción atrapable |
+| array con `null`, o `'Nombre' => null` | `ErrorException` (atrapable) | `ErrorException` (atrapable) |
+| **objeto con `email = null`** | `Swift_RfcComplianceException` (**atrapable**) | **`TypeError` (NO atrapable con `catch (\Exception)`)** |
+| **colección con nulos** | `Swift_RfcComplianceException` (**atrapable**) | **`TypeError` (NO atrapable)** |
+
+**Qué se corrigió y por qué solo eso.** De los 29 envíos del proyecto, **26 no tienen `try`
+ninguno**: ahí antes abortaba y ahora también aborta, así que el comportamiento no cambia y
+envolverlos sería una mejora aparte, no parte del upgrade (y cambiaría lo que hoy hace
+producción). **La regresión estaba exactamente en los 3 sitios que sí tenían
+`catch (\Exception $e)`**: con SwiftMailer atrapaban y el flujo seguía; con Symfony Mailer
+dejaban de atrapar y el guardado se abortaba — incluido el de una guía **que ya consumió folio
+BES**.
+
+Corregidos esos 3 a `catch (\Throwable $e)`:
+`NotifyMailGuardarGuiaDespacho.php:294`, `NotifyMailGuardarFacturaDespacho.php:63` y
+`ValidarEmailAntesDeSendListener.php:59`. Verificado con el caso real (un objeto con
+`email = null`): el `catch` atrapa el `TypeError` y el flujo continúa, como antes.
+
+**Dato de la base:** `persona` (103 filas) y `usuario` (105 filas) no tienen hoy ningún correo
+nulo, vacío ni mal formado, así que esto no se estaba disparando.
 
 ### Otros avisos recogidos en esta revisión
 

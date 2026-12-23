@@ -56,7 +56,7 @@ class ValidarEmailAntesDeSendListener
                             $m->to($alertEmails)->subject('Correo inválido detectado');
                         }
                     );
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) { // Upgrade L9: Symfony Mailer lanza TypeError (no es \Exception) si el destinatario trae email null
                     Log::warning('ValidarEmailAntesDeSendListener: no se pudo enviar alerta — ' . $e->getMessage());
                 }
                 return false;

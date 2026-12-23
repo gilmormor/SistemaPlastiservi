@@ -60,7 +60,7 @@ class NotifyMailGuardarFacturaDespacho
         // Si el correo es inválido, el envío se cancelará y se notificará a los administradores.
         try {
             Mail::to($aux_email)->send(new MailFacturaDespacho($notificaciones,$asunto,$cuerpo,$despachoord));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) { // Upgrade L9: Symfony Mailer lanza TypeError (no es \Exception) si el destinatario trae email null
             Log::warning('NotifyMailGuardarFacturaDespacho: error al enviar a "' . $aux_email . '" — ' . $e->getMessage());
         }
 
