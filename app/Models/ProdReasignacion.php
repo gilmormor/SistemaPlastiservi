@@ -40,7 +40,8 @@ class ProdReasignacion extends Model
         'usuario_id',
     ];
 
-    protected $dates = ['anulada_at', 'deleted_at'];
+    // Upgrade Laravel 10: $dates desaparece; su equivalente es $casts con 'datetime'
+    protected $casts = ['anulada_at' => 'datetime', 'deleted_at' => 'datetime'];
 
     public function opdetregprod()
     {

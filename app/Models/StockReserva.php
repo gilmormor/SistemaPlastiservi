@@ -41,7 +41,8 @@ class StockReserva extends Model
         'usuario_id',
     ];
 
-    protected $dates = ['fechavence', 'anulada_at', 'consumida_at', 'deleted_at'];
+    // Upgrade Laravel 10: $dates desaparece; su equivalente es $casts con 'datetime'
+    protected $casts = ['fechavence' => 'datetime', 'anulada_at' => 'datetime', 'consumida_at' => 'datetime', 'deleted_at' => 'datetime'];
 
     /**
      * Precarga para resolver MUCHOS pares (bodega-producto, item) de golpe.

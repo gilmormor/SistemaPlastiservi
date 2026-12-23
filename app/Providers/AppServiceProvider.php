@@ -26,7 +26,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        //
+        // Upgrade Laravel 10 / yajra 10: el motor de coleccion de yajra 10 descarta
+        // los valores que no son texto en la busqueda global, y como DB::select()
+        // devuelve enteros, la caja de busqueda de las grillas dejaba de encontrar
+        // numeros (N de cotizacion, de NV, de OT, folios, cantidades). Se sustituye
+        // el motor por el nuestro, que restaura el comportamiento de yajra 9. Se hace
+        // aqui, en un solo punto, en vez de tocar los ~150 controladores que llaman a
+        // datatables(). Ver app/DataTables/CollectionDataTableConNumeros.php
+        config(['datatables.engines.collection' => \App\DataTables\CollectionDataTableConNumeros::class]);
     }
 
     /**

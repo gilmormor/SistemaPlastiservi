@@ -19,7 +19,8 @@ class EtapaExtPlanilla extends Model
     use SoftDeletes;
 
     protected $table = "etapaextplanilla";
-    protected $dates = ['deleted_at'];
+    // Upgrade Laravel 10: $dates desaparece; su equivalente es $casts con 'datetime'
+    protected $casts = ['deleted_at' => 'datetime'];
     protected $fillable = [
         'opdetregprod_id',
         'etapaprod_id',

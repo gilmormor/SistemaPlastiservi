@@ -11,7 +11,7 @@ disponible (Laravel 11 exige PHP 8.2+). Verificado el 23/12/2026.
 | 1 | Laravel 6.20.16 → **7.30.7** | hecho, pendiente prueba manual |
 | 2 | 7 → **8.83.29** | hecho, pendiente prueba manual |
 | 3 | 8 → 9 (**aquí entra PHP 8**) | |
-| 4 | 9 → 10 | |
+| 4 | 9 → **10.50.5** | hecho, pendiente prueba manual |
 | 5 | 10 → 11 | |
 
 ---
@@ -454,3 +454,103 @@ nulo, vacío ni mal formado, así que esto no se estaba disparando.
 1. **Enviar un correo de verdad** desde un flujo real (guardar una guía), con `MAIL_MAILER=log`.
 2. **Una pantalla autenticada completa**: DataTables, modales y un PDF.
 3. **Subir y borrar un adjunto** en Nota de Venta (Flysystem 3).
+
+---
+
+## Fase 4 — Laravel 9.52.24 → 10.50.5
+
+### Lo que obligó a tocar: DataTables
+
+**`yajra/laravel-datatables-oracle` 9.x no es compatible con Laravel 10** y no hay forma de
+evitarlo: Composer rechaza la combinación. Hubo que subir a **10.11.6**, un salto de versión mayor
+en el paquete que mueve **268 llamadas repartidas en 154 controladores** — prácticamente todas las
+pantallas de consulta del sistema.
+
+Atenuante medido: el uso está concentrado en la parte estable de su API (190 de las 268 son
+`datatables($datos)` a secas) y solo hay 3 importaciones directas de clases del paquete.
+
+### El fallo grave de esta fase: la búsqueda por números dejaba de funcionar
+
+yajra 10 cambió la búsqueda global del motor de colección
+(`CollectionDataTable::globalSearch`). Antes convertía los números a texto para buscarlos:
+
+```php
+if (! $value || is_array($value)) {
+    if (! is_numeric($value)) { continue; }
+    $value = (string) $value;            // yajra 9
+}
+```
+
+Ahora los descarta sin más:
+
+```php
+if (! is_string($value)) { continue; }   // yajra 10
+```
+
+Como **`DB::select()` devuelve enteros de verdad**, la caja de búsqueda de las grillas dejaba de
+encontrar **cualquier columna numérica**: N° de cotización, de nota de venta, de OT, folios,
+cantidades y precios. En un ERP donde se busca por número todo el día, eso es inaceptable.
+
+Medido contra la rama de trabajo, con el mismo dato:
+
+| Búsqueda | Laravel 6 + yajra 9 | Laravel 10 + yajra 10 | Ya corregido |
+|---|---|---|---|
+| un **número** | 14 filas | **0 filas** | **14 filas** |
+| texto | 50 filas | 50 filas | 50 filas |
+
+**Arreglado en un solo punto, no en 150 controladores.** `DataTables::make()` resuelve el motor
+desde `config('datatables.engines.collection')`, así que basta una subclase propia
+(`app/DataTables/CollectionDataTableConNumeros.php`) que restaure el casteo, registrada en
+`AppServiceProvider::register()`. Los motores `eloquent` y `query` se dejan intactos.
+
+### Las seis formas de uso, verificadas generando respuestas reales
+
+| Forma | Usos | Resultado |
+|---|---|---|
+| `datatables($array)` | 190 | OK (y es la afectada por lo anterior) |
+| **`datatables()->eloquent(...)`** | **54** | OK, 346 filas. Filtra en SQL, no le afectaba |
+| `datatables()` suelto | 58 | OK |
+| `datatables()->collection(...)` | 6 | OK |
+| `datatables()->query(...)` | 3 | OK |
+| `->rawColumns(...)` | 1 (`CotizacionController.php:198`) | OK |
+
+**Corrección de lo que primero se escribió aquí:** se dijo que `->addColumn(...)` era *"el patrón
+de las pantallas"* y se dio por verificada `Facades\DataTables::of(...)`. Comprobado: **`addColumn`
+tiene 0 usos** en `app/` y `resources/`, y **`DataTables::of` 0 llamadas** (solo hay dos `use` sin
+usar). Lo que sí faltaba contar eran las **54 llamadas a `->eloquent()`**. El resto del API
+avanzado (`editColumn`, `setRowId`, `escapeColumns`, `blacklist`, `smart`, `Html\Builder`…) no se
+usa en el proyecto, y el escapado por defecto es idéntico entre las dos versiones.
+
+### Los otros tres cambios
+
+- **`$dates` desaparece en Laravel 10.** Los 4 modelos que lo usaban
+  (`EtapaExtEtiqueta`, `EtapaExtPlanilla`, `ProdReasignacion`, `StockReserva`) pasan a `$casts`
+  con `'datetime'`. Verificado contra datos reales: las fechas siguen siendo `Illuminate\Support\Carbon`
+  y se serializan igual (`2026-12-22 00:00:00`).
+- **`CheckForMaintenanceMode`**: renombrado a
+  `PreventRequestsDuringMaintenance`, conservando el mismo `$except`, y actualizado su registro en
+  `app/Http/Kernel.php:18`. **Corrección:** primero se escribió que Laravel 10 lo elimina; no es
+  cierto, en 10.50.5 **sigue existiendo** como subclase vacía. **Desaparece en Laravel 11**, así
+  que el cambio hace falta igual, pero para la Fase 5, no para esta.
+- **`predis` sube a `^2.0`**, que Laravel 10 exige. Aquí no se usa Redis: `CACHE_DRIVER=file`,
+  `SESSION_DRIVER=file`, `QUEUE_CONNECTION=sync`, `BROADCAST_DRIVER=log`.
+
+También suben `collision` a ^7.0, `phpunit` a ^10.0 y `spatie/laravel-ignition` a ^2.0.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| `GET /` y `/seguridad/login` | 302 y **200**, con su título y el campo de usuario |
+| Vistas Blade | **768 compiladas** |
+| Rutas | 1.482, **1.467 con el namespace** |
+| Importaciones contra el vendor nuevo | 478; **las mismas 12 preexistentes**, ninguna nueva |
+| DataTables, en sus cinco formas | funcionan |
+| `PDF::loadView` con una vista real | OK |
+| El listener de correo | deja pasar lo válido y cancela el dominio inexistente |
+| `db:seed --class=` | funciona |
+| Fechas en JSON y traducciones al español | correctas |
+| Alertas de seguridad de Composer | bajan de 48 a **45** |
+
+Los Mailables siguen con `build()`, que Laravel 10 todavía acepta (`Envelope`/`Content` es
+obligatorio recién más adelante); no hubo que tocarlos. `dispatchNow`: 0 usos.
