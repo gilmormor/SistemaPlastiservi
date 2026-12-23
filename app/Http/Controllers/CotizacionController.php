@@ -43,7 +43,7 @@ use App\Models\Vendedor;
 use DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade as PDF;
+use Barryvdh\DomPDF\Facade\Pdf as PDF; // Upgrade dompdf 2: la fachada se movio a Facade\Pdf
 use Illuminate\Support\Facades\Storage;
 use stdClass;
 

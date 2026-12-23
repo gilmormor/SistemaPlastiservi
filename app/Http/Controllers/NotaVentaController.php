@@ -50,7 +50,7 @@ use DateTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use SplFileInfo;
-use Barryvdh\DomPDF\Facade as PDF;
+use Barryvdh\DomPDF\Facade\Pdf as PDF; // Upgrade dompdf 2: la fachada se movio a Facade\Pdf
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\File;
 use PhpParser\Node\Stmt\Foreach_;

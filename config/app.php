@@ -233,7 +233,7 @@ return [
 
         'Debugbar' => Barryvdh\Debugbar\Facade::class,
 
-        'PDF' => Barryvdh\DomPDF\Facade::class,
+        'PDF' => Barryvdh\DomPDF\Facade\Pdf::class, // Upgrade dompdf 2: la fachada se movio a Facade\Pdf
         'DataTables' => Yajra\DataTables\Facades\DataTables::class,
 
     ],

@@ -191,3 +191,117 @@ servidor, verificado el 23/12/2026.
   `app/Http/Controllers/NoConformidadValidarController.php:6` → `use App\Models\admin\UsuarioRol;`.
 - Si algún día se pasa de `QUEUE_CONNECTION=sync` a la cola `database`, la tabla `failed_jobs`
   de Laravel 8 necesita una columna `uuid`.
+
+---
+
+## Fase 3a — PHP 7.4 → 8.3.30, manteniendo Laravel 8
+
+La Fase 3 del plan juntaba dos saltos (Laravel 9 **y** PHP 8). Se partió en dos para que, si
+algo se rompe, se sepa cuál de los dos lo rompió. Este paso es solo PHP.
+
+### Por qué PHP 8 obligaba a tocar los PDF
+
+| Librería | Antes | Ahora | Motivo |
+|---|---|---|---|
+| `setasign/fpdf` | 1.8 (2015) | **1.8.6** | llamaba a `get_magic_quotes_runtime()`, **eliminada en PHP 8** → fatal. Afecta guías y facturas DTE |
+| `barryvdh/laravel-dompdf` | 0.8.7 | **2.2.0** | 0.8.x exige `php ^7.1`: no instala en PHP 8 |
+| `dompdf/dompdf` | 0.8.6 | **2.0.8** | igual que el anterior |
+| `setasign/fpdi` | 2.6.12 | sin cambio | ya admitía PHP 8 |
+
+También subió Symfony de 5.4 a 6.4, dentro de lo que Laravel 8.83 admite.
+
+### El riesgo que se midió: los PDF sin logo
+
+dompdf 2 endureció la carga de archivos, y las vistas cargan el logo con `asset()`, o sea **por
+URL http**. Se comparó el mismo documento en las dos versiones, en las tres formas de incrustar
+una imagen. **Resultado: idéntico**, no hay regresión.
+
+| Forma | dompdf 0.8.6 (antes) | dompdf 2.0.8 (ahora) |
+|---|---|---|
+| Logo por URL `http` (**el caso real**) | 11.339 B, incrusta | **11.337 B, incrusta** |
+| Ruta absoluta de disco | 11.339 B, incrusta | 11.337 B, incrusta |
+| `file:///` | no incrusta | no incrusta (igual que antes) |
+
+Un primer intento de medición dio un falso positivo: se probó solo con `file:///`, que **no
+funciona en ninguna de las dos versiones**. Sin la línea base contra la rama de trabajo habría
+parecido una regresión de dompdf 2.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| Análisis de PHP 8.3 sobre `app/`, `config/`, `database/`, `routes/` (1.146 archivos; 1.906 contando todo) | **0 errores de sintaxis** |
+| Vistas Blade compiladas con PHP 8.3 | **766, sin error** |
+| Arranque, rutas | Laravel 8.83.29 sobre PHP 8.3.30, 1.478 rutas |
+| Login por HTTP (`artisan serve` con PHP 8.3) | 200, y autenticado el **dashboard renderiza 200** |
+| Fechas en JSON, DataTables, dompdf, FPDI | funcionan |
+| Alertas de seguridad de Composer | bajaron de 59 a **48** |
+
+### Lo que NO se pudo verificar
+
+Al abrir pantallas internas por `127.0.0.1:8099` todas respondieron **302** y ninguna 200, pese a
+que el usuario de prueba tiene persona, 31 roles, 3 sucursales y los permisos de esas pantallas.
+**No hubo ni un error 500**, así que no es un fallo de PHP 8, sino lógica de la aplicación
+(probablemente por entrar con una URL distinta de `APP_URL`). **Queda pendiente abrir las
+pantallas a mano** en el navegador.
+
+Tampoco cubre esto los cambios de PHP 8 que solo se ven en ejecución: las comparaciones entre
+texto y número, y las propiedades dinámicas que PHP 8.2 desaprobó. El analizador ve sintaxis,
+no comportamiento.
+
+### Nota sobre el entorno local
+
+Laragon sirve los sitios `.test` con un solo PHP, y `plastiservi.test` (la rama de trabajo,
+Laravel 6) **no corre en PHP 8**. Por eso esta fase se probó con `php artisan serve` apuntando
+al binario de PHP 8.3, sin tocar la configuración de Laragon.
+
+### El fallo que casi se escapa: la fachada de dompdf
+
+**`Barryvdh\DomPDF\Facade` dejó de ser una clase en dompdf 2 y pasó a ser un namespace**; la
+fachada es ahora `Barryvdh\DomPDF\Facade\Pdf`. **59 controladores** traían
+`use Barryvdh\DomPDF\Facade as PDF;`, y un `use` dentro del archivo gana sobre el alias global
+que registra el paquete. Con esa importación muerta, **las 107 llamadas `PDF::loadView` de 58
+controladores daban error 500**: cotización, nota de venta, guía, factura, OT, OP, acuerdo
+técnico, etiquetas de CC y los informes. Es decir, **toda impresión del sistema**.
+
+Corregido en los 59 archivos y en el alias de `config/app.php:236`, que apuntaba a la misma clase
+muerta. Ese alias no fallaba porque el manifiesto de paquetes lo pisa, pero
+`bootstrap/cache/` está en `.gitignore`: en un despliegue con `composer install --no-scripts` el
+manifiesto no se genera y quedaría solo el alias roto.
+
+**Por qué no lo detectó la primera verificación:** se probó `\PDF::loadHTML` (el alias global),
+que sí funciona, en vez del `use` que usan los controladores. La comprobación válida replica la
+importación del controlador; hecha así, `loadHTML` y `loadView` con una vista real dan OK.
+
+### Otras correcciones del mismo repaso
+
+- **`"php"` pasa de `^8.0` a `^8.2`**, que es la verdad: el lock se resolvió contra PHP 8.3 y
+  arrastró `brick/math 1.0`, `symfony/css-selector 7.4`, `nette/utils 4.1` y
+  `dragonmantank/cron-expression 3.6`, que **exigen 8.2**. Con `^8.0` un `composer install` en un
+  host con PHP 8.0 u 8.1 falla.
+
+### Lo que hay que mirar a ojo tras desplegar
+
+- **dompdf 2 reparte distinto el ancho de las columnas en tablas sin ancho explícito** (hasta
+  30 pt de corrimiento). La maquetación compartida (`position:fixed` de cabecera y pie,
+  `position:absolute`, `inline-block`) se comporta **igual**, y la paginación no cambia. Los
+  informes con `table-layout:fixed` + `width:% !important` no se ven afectados. Revisar los
+  documentos con tabla de detalle sin anchos: cotización, nota de venta, guía, OT/OP.
+- **`enable_html5_parser` cambió de `false` a `true`** en los valores por defecto del paquete (no
+  hay `config/dompdf.php`). Medido: no cambia nada en estos documentos. Si algún PDF sale
+  descuadrado, **esta es la primera perilla**: publicar la config y ponerlo en `false`.
+- **Extensiones nuevas de PHP:** fpdf 1.8.6 exige `ext-gd` y `ext-zlib`, y dompdf 2 añade
+  `ext-dom` y `ext-iconv`. **Verificar que el PHP 8 del cPanel las trae antes de desplegar**, o
+  `composer install` no arranca.
+- Los fallos de dompdf son silenciosos (`show_warnings => false`) y los 108 views cargan el CSS
+  **por HTTP** con `asset()`. Si esa descarga falla en producción, el PDF sale sin estilos y no
+  queda rastro: revisar los primeros PDF a la vista, no solo que respondan 200.
+
+### Minas preexistentes encontradas de paso (no son de esta fase)
+
+- `app/Listeners/NotifyMailGuardarDteNC.php:40` y `NotifyMailGuardarDteND.php:40` declaran **la
+  misma función** `enviarcorreo()` en el namespace `App\Listeners`: si ambos se cargan en un
+  mismo proceso, *Cannot redeclare*. Idéntico en la rama de producción.
+- Dos importaciones a clases que no existen, sin uso: `app/Models/Dte.php:20`
+  (`Illuminate\Support\SimpleXMLElement`) y `ClienteBloqueadoController.php:17`
+  (`Yajra\DataTables\Facades\DataTables\Editor`).

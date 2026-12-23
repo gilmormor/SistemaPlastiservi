@@ -12,7 +12,7 @@ use App\Models\Empresa;
 use App\Models\MateriaPrima;
 use App\Models\EtapaProd;
 use App\Models\OpDetRegProd;
-use Barryvdh\DomPDF\Facade as PDF;
+use Barryvdh\DomPDF\Facade\Pdf as PDF; // Upgrade dompdf 2: la fachada se movio a Facade\Pdf
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 

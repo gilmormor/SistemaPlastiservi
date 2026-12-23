@@ -11,7 +11,7 @@ use App\Models\CotizacionDetalle;
 use App\Models\CValAt;
 use App\Models\Empresa;
 use Illuminate\Http\Request;
-use Barryvdh\DomPDF\Facade as PDF;
+use Barryvdh\DomPDF\Facade\Pdf as PDF; // Upgrade dompdf 2: la fachada se movio a Facade\Pdf
 use Illuminate\Support\Facades\DB;
 
 class AcuerdoTecnicoTempController extends Controller
