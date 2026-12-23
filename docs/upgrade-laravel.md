@@ -305,3 +305,135 @@ importación del controlador; hecha así, `loadHTML` y `loadView` con una vista 
 - Dos importaciones a clases que no existen, sin uso: `app/Models/Dte.php:20`
   (`Illuminate\Support\SimpleXMLElement`) y `ClienteBloqueadoController.php:17`
   (`Yajra\DataTables\Facades\DataTables\Editor`).
+
+---
+
+## Fase 3b — Laravel 8.83.29 → 9.52.24 (sobre PHP 8.3.30)
+
+### El fallo que tumbaba el sistema entero
+
+**Symfony 6 eliminó `Request::HEADER_X_FORWARDED_ALL`**, que era lo que tenía
+`app/Http/Middleware/TrustProxies.php:22`. Con esa constante inexistente **todas las rutas
+devolvían error 500**: no arrancaba ni el login.
+
+Se reemplazó por las **mismas cuatro cabeceras** que esa constante agrupaba (`FOR`, `HOST`,
+`PORT`, `PROTO`), que es el valor 30, idéntico al de antes.
+
+**Corrección de lo que primero se afirmó aquí:** se escribió que así no cambiaba *"en nada a qué
+proxies se les cree"* y que *"no se añadió `HEADER_X_FORWARDED_AWS_ELB`"*. **Las dos cosas eran
+falsas.** Laravel 9 **no respeta una máscara combinada**: su `getTrustedHeaderNames()` compara con
+un `match()` contra constantes sueltas, y cualquier combinación cae en el `default`, que devuelve
+el juego completo. Medido por reflexión sobre la clase del proyecto: **declarado 30, efectivo
+62** — o sea que se aplica también `X-Forwarded-Prefix`.
+
+Por qué no tiene efecto hoy: **`$proxies` sigue en `null`** y no existe `config/trustedproxy.php`,
+así que **no se confía en ningún proxy** y las cabeceras `X-Forwarded-*` se ignoran por completo.
+Ni la IP del cliente ni la detección de https cambian, así que los DTE y los registros no se ven
+afectados. **El día que se ponga una IP en `$proxies`, hay que volver a este punto.** Queda
+anotado en el propio archivo.
+
+De paso, `fideloper/proxy` (abandonado, y que Laravel 9 sacó del esqueleto) se retiró: el
+`Illuminate\Http\Middleware\TrustProxies` del framework lo reemplaza y ya no quedaba ninguna
+referencia en el proyecto.
+
+**Lección, por segunda vez en este upgrade:** todas las verificaciones estáticas habían pasado
+—768 vistas compiladas, 1.482 rutas resueltas, 478 importaciones comprobadas— y aun así la
+aplicación no arrancaba. **Lo que no se ejecuta, no está verificado.** Pedir una página por HTTP
+es obligatorio en cada fase.
+
+### Qué más se cambió
+
+- `composer.json`: framework `^9.0`, `ui ^4.0`, `collision ^6.1`, `phpunit ^9.5.10`,
+  **`doctrine/dbal` de `^2.13` a `^3.0`** (3.10.7), y `facade/ignition` (abandonado en Laravel 9)
+  pasa a **`spatie/laravel-ignition ^1.0`**.
+- **`resources/lang` → `lang/`** en la raíz. Laravel 9 todavía acepta la ruta vieja (lo
+  comprobé: `langPath()` devolvía `resources\lang` y el español funcionaba), pero Laravel 10 ya
+  no lo garantiza. Verificado tras mover: `validation`, `auth` y `passwords` siguen en español.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| `GET /` y `/seguridad/login` | 302 y **200**, con el título correcto |
+| Vistas Blade | **768 compiladas** |
+| Rutas | 1.482, **1.467 con el namespace** |
+| Importaciones del proyecto contra el vendor nuevo | 478; **las mismas 12 preexistentes** no resuelven, ninguna nueva |
+| `db:seed --class=` con dos seeders reales | funcionan sin cambiar el comando |
+| Traducciones al español desde `lang/` | correctas |
+| Fechas en JSON, DataTables, `PDF::loadView`, FPDI | funcionan |
+
+### Dos falsas alarmas, descartadas con la línea base
+
+- **`php artisan migrate` desde cero falla** en la décima migración
+  (`2019_09_21_054610_modificar_tabla_usuario`: *Duplicate column name 'email'*, porque
+  `crear_tabla_usuario` ya la crea). **Pasa idéntico en la rama de trabajo con Laravel 6**, tras
+  las mismas 9 migraciones: es un problema del proyecto desde 2019, no del upgrade. Por eso los
+  despliegues se hacen siempre sobre bases existentes, nunca desde cero.
+- **`dbal` 3 convierte `float(15,10)` en `double` sin precisión** al usar `->change()`… y
+  **`dbal` 2.13.9 hace exactamente lo mismo** (comparado en la rama de trabajo, con los cinco
+  tipos que usan las 6 migraciones del proyecto). No es un cambio de versión.
+
+### Las 12 importaciones preexistentes que no resuelven
+
+Ninguna es de este upgrade; están idénticas en la rama de trabajo y no se usan (si se usaran, esas
+pantallas ya fallarían hoy). `SoapClient` y `SoapFault` no resuelven sólo porque la extensión
+`soap` no está cargada en el PHP de consola local — **en el servidor sí está, y el PHP 8 del
+cPanel la necesita** para el envío de DTE al SII.
+
+### El segundo fallo que solo se veía ejecutando: **todos los correos cancelados**
+
+`app/Listeners/ValidarEmailAntesDeSendListener.php` validaba los destinatarios así:
+
+```php
+$destinatarios = array_keys($event->message->getTo() ?? []);
+```
+
+En Laravel 9, **`MessageSending::$message` dejó de ser `Swift_Message` y pasó a ser
+`Symfony\Component\Mime\Email`**. SwiftMailer devolvía `['correo@x.cl' => 'Nombre']`, por eso
+bastaba `array_keys()`; Symfony devuelve una **lista de objetos `Address`**, así que
+`array_keys()` daba `[0, 1, 2…]`, `filter_var(0, FILTER_VALIDATE_EMAIL)` daba `false` y el
+listener **cancelaba el envío de TODO correo con destinatario**: guías, facturas, NC/ND, errores
+al crear DTE, XML a DocManager, avisos de AT/NV, cliente bloqueado, no conformidad, facturas por
+vencer. Y **en silencio**: el listener está hecho para no interrumpir el flujo, así que solo
+dejaba un `Log::warning`.
+
+Medido con el vendor instalado: `getTo()` → `Symfony\…\Address`, `array_keys()` → `[0]`,
+`filter_var` → `false`.
+
+Corregido extrayendo la dirección de cada destinatario, **contemplando las dos formas** (objeto
+`Address` o clave del array), para que el archivo siga valiendo si se combina con una rama
+anterior a Laravel 9. Verificado ejecutando: con destinatario válido deja pasar, y con un dominio
+inexistente sigue cancelando, que es su propósito.
+
+### Pendiente medido, NO corregido: `Mail::to(null)` lanza `TypeError`
+
+Symfony Mailer valida la dirección al construir el mensaje. Con `null` lanza **`TypeError`**, que
+en PHP 8 **no** es `\Exception`, así que los `catch (\Exception $e)` de los listeners de correo
+**no lo atrapan** (y varios sitios no tienen `try` ninguno). Con `''` o un texto mal formado sí
+lanza `RfcComplianceException`, que sí se atrapa. Si un vendedor no tuviera correo, la excepción
+subiría por el listener y podría abortar el guardado de una guía **que ya consumió folio BES**.
+
+**Hoy no se dispara:** medido en la base, `persona` (103 filas) y `usuario` (105 filas) tienen
+**0 nulos, 0 vacíos y 0 con formato inválido**. El arreglo mínimo sería pasar esos `catch
+(\Exception` a `catch (\Throwable` en los sitios de correo; son unos 15 archivos y es un cambio
+de manejo de errores que merece decidirse aparte.
+
+### Otros avisos recogidos en esta revisión
+
+- **`config/mail.php` sigue en formato Laravel 6** (plano, con `'driver'`, sin `'default'` ni
+  `'mailers'`). Laravel 9 lo acepta por compatibilidad —verificado: el transporte resuelve a
+  `EsmtpTransport`— pero conviene modernizarlo antes de la Fase 4.
+- **`app/Http/Middleware/CheckForMaintenanceMode.php`** extiende una clase que en 9.52 es un alias
+  deprecado y **Laravel 10 elimina**: habrá que pasarlo a `PreventRequestsDuringMaintenance`.
+- **`route:list` ahora carga los controladores** y muere con *Cannot redeclare
+  `App\Http\Controllers\editar()`* (`CotizacionController.php:1708` y
+  `CotizacionAprobarController.php:261`). Preexistente, pero en Laravel 6 ese comando no los
+  cargaba y ahora sí: **cualquier comando que cargue ambos archivos en un proceso se cae.**
+- Si el despliegue copia carpetas enumeradas en vez del árbol entero, **`lang/` es una carpeta
+  nueva en la raíz** que hay que incluir.
+
+### Lo que queda por probar a mano (no se ve analizando)
+
+1. **Enviar un correo de verdad** desde un flujo real (guardar una guía), con `MAIL_MAILER=log`.
+2. **Una pantalla autenticada completa**: DataTables, modales y un PDF.
+3. **Subir y borrar un adjunto** en Nota de Venta (Flysystem 3).

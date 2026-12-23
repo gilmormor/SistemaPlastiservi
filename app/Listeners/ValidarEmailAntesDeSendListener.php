@@ -23,7 +23,19 @@ class ValidarEmailAntesDeSendListener
         // Correos de alerta interna: se excluyen de la validación para evitar bucle infinito
         $alertEmails = ['gmoreno@plastiservi.cl', 'bjuica@plastiservi.cl'];
 
-        $destinatarios = array_keys($event->message->getTo() ?? []);
+        // Upgrade Laravel 9: MessageSending::$message dejo de ser Swift_Message y paso
+        // a ser Symfony\Component\Mime\Email. SwiftMailer devolvia ['correo' => 'Nombre'],
+        // por eso bastaba array_keys(); Symfony devuelve una LISTA de objetos Address, asi
+        // que array_keys() daba [0,1,2...] y filter_var lo rechazaba: el listener cancelaba
+        // TODOS los correos del sistema en silencio. Se extrae la direccion de cada
+        // destinatario contemplando las dos formas, para que el codigo siga valiendo si se
+        // combina con una rama anterior a Laravel 9.
+        $destinatarios = [];
+        foreach (($event->message->getTo() ?: []) as $clave => $valor) {
+            $destinatarios[] = (is_object($valor) && method_exists($valor, 'getAddress'))
+                ? $valor->getAddress()   // Laravel 9: Symfony\Component\Mime\Address
+                : $clave;                // Laravel 6/8: SwiftMailer, la clave es el correo
+        }
 
         foreach ($destinatarios as $email) {
             // Los correos de alerta interna se omiten de la validación
