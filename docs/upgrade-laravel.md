@@ -12,7 +12,7 @@ disponible (Laravel 11 exige PHP 8.2+). Verificado el 23/12/2026.
 | 2 | 7 → **8.83.29** | hecho, pendiente prueba manual |
 | 3 | 8 → 9 (**aquí entra PHP 8**) | |
 | 4 | 9 → **10.50.5** | hecho, pendiente prueba manual |
-| 5 | 10 → 11 | |
+| 5 | 10 → **11.57.2** | hecho, pendiente prueba manual |
 
 ---
 
@@ -554,3 +554,136 @@ También suben `collision` a ^7.0, `phpunit` a ^10.0 y `spatie/laravel-ignition`
 
 Los Mailables siguen con `build()`, que Laravel 10 todavía acepta (`Envelope`/`Content` es
 obligatorio recién más adelante); no hubo que tocarlos. `dispatchNow`: 0 usos.
+
+---
+
+## Fase 5 — Laravel 10.50.5 → 11.57.2 (el destino del plan)
+
+### La estructura antigua se conserva
+
+Laravel 11 trae un esqueleto nuevo (sin `app/Http/Kernel.php` ni `app/Console/Kernel.php`, con
+todo en `bootstrap/app.php`), pero **no obliga a migrar a él**: una aplicación que viene de
+Laravel 10 sigue funcionando con su estructura. Aquí se conserva a propósito — migrarla tocaría
+el registro de los middleware y el arranque entero, sin ninguna ganancia funcional.
+
+### El riesgo medido: Carbon 2 → 3
+
+Laravel 11 arrastra **Carbon 3.16.1**, que es un salto de versión mayor. Su cambio más sonado es
+que los `diffIn*` pasan de devolver enteros a devolver decimales, lo que descuadra cualquier
+cuenta de días u horas.
+
+**Medido antes de instalar: el proyecto no usa ni uno.** De las 86 referencias a Carbon, los
+métodos empleados son `now()` (51), `format()` (39), `createFromFormat()` (8), `startOfDay()` (3)
+y `endOfDay()` (3) — ninguno cambia en Carbon 3. Y de los 8 `createFromFormat`, **solo 2 son de
+Carbon** (`CcDesbloqueoController.php:80` y `:87`); los otros 6 usan `DateTime` nativo de PHP, que
+Carbon no toca. Verificado ejecutando esos dos usos reales:
+
+```
+Carbon::createFromFormat('d/m/Y','01/12/2026')->startOfDay()  ->  2026-12-01 00:00:00
+Carbon::createFromFormat('d/m/Y','24/12/2026')->endOfDay()    ->  2026-12-24 23:59:59
+```
+
+### Qué más cambió
+
+- `yajra/laravel-datatables-oracle` a **11.1.8**. **El arreglo de la búsqueda por números de la
+  Fase 4 sobrevive**: verificado, sigue devolviendo 14 filas al buscar un número.
+- `collision` a ^8.1 y `phpunit` a ^11.0.
+- **`doctrine/dbal` ya no lo usa el framework**: Laravel 11 implementa `->change()` con su propio
+  schema. Se deja declarado (nada del proyecto lo usa directamente) y queda como posible limpieza.
+- `CheckForMaintenanceMode`, que Laravel 11 **sí elimina de verdad**, ya se había renombrado en la
+  Fase 4.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| `GET /` y `/seguridad/login` | 302 y **200**, con su título y el campo de usuario |
+| Vistas Blade | **793 compiladas** |
+| Rutas | 1.482, **1.467 con el namespace** |
+| Importaciones contra el vendor nuevo | 480; **las mismas 12 preexistentes** |
+| **Búsqueda por números en las grillas** | **14 filas, igual que en Laravel 6** |
+| DataTables en todas sus formas, `->eloquent()` incluido | funcionan (346 filas) |
+| `PDF::loadView`, FPDI, dompdf 2.0.8, fpdf 1.8.6 | funcionan |
+| El listener de correo | deja pasar lo válido y cancela el dominio inexistente |
+| `db:seed --class=` con dos seeders reales | funcionan |
+| Fechas en JSON y traducciones al español | correctas |
+| Alertas de seguridad de Composer | **42**, frente a las 59 del inicio |
+
+### El fallo grave de la Fase 5: las migraciones perdían dinero en una instalación nueva
+
+Laravel 11 cambió la firma de `float()`:
+
+```php
+public function float($column, $precision = 53)      // Laravel 11
+public function float($column, $total = 8, $places = 2)   // Laravel 6
+```
+
+El segundo argumento ya no es el total de dígitos sino la precisión, y el tercero **se ignora en
+silencio** (PHP no protesta por argumentos de más). MySQL mapea `FLOAT(p)` con p ≤ 23 a un
+**float de 4 bytes**, mientras que antes salía un `DOUBLE`.
+
+**Medido ejecutando la misma Blueprint contra MySQL**, en bases desechables ya eliminadas:
+
+| declarado en la migración | Laravel 6 | Laravel 11 |
+|---|---|---|
+| `float('total', 18, 2)` | `double(18,2)` | **`float`** |
+| `float('cant', 10, 2)` | `double(10,2)` | **`float`** |
+
+Y lo que eso le hace a un importe, guardando y releyendo:
+
+```
+guardado 12345678.91  ->  Laravel 6: 12345678.91     Laravel 11: 12345700
+```
+
+**179 columnas en 64 archivos de migración**, entre ellas `total`, `neto`, `iva`, `subtotal`,
+`preciounit`, `precioxkilo`, `valorcosto`, `descuento`, `cant`, `kg`, `kgprod`. Un total de
+factura de doce millones se habría guardado como 12.345.700.
+
+**Las bases que ya existen no están afectadas** (`notaventadetalle.peso` sigue siendo `double`,
+`otdet.kgprod` sigue siendo `double(18,2)`): el daño aparece **solo al correr las migraciones
+sobre una base nueva**, que es justamente el procedimiento del checklist de migración del Módulo
+Producción.
+
+**Corregido:** las 179 columnas pasan de `float($col,$t,$p)` a `double($col,$t,$p)`.
+
+### Y las migraciones con `->change()`
+
+Laravel 11 implementa `change()` sin doctrine/dbal y **exige repetir todos los atributos**: lo que
+no se vuelva a declarar se pierde. Medido sobre columnas idénticas a las reales:
+
+| columna | Laravel 6 (con dbal) | Laravel 11, antes de corregir |
+|---|---|---|
+| `notaventadetalle.peso` | `double`, **null sí**, comment `'Peso Producto'` | `float`, **NOT NULL**, sin comentario |
+| `cotizaciondetalle.peso` | igual | igual (misma pérdida) |
+| `areaproduccionsucetapaprod.orden` | `double`, **default 0**, con comentario | `float`, **sin default**, sin comentario |
+
+Las dos de `peso` son las graves: con MySQL en modo estricto, guardar un detalle sin peso
+reventaría, y sin modo estricto escribiría 0 en silencio — y el peso es lo que alimenta
+`totalkilos`.
+
+**Y aquí apareció una trampa propia:** la corrección evidente, `double(...)->change()`, **rompe la
+migración en Laravel 6**, porque doctrine/dbal no conoce ese tipo (`unknownColumnType("double")`).
+Habría roto esas migraciones en la rama de producción. La solución es `DB::statement` con
+`ALTER TABLE`, que se comporta igual en las dos versiones — **el mismo patrón que ya usaba**
+`2026_10_28_100000_dtetrans_chofer_patente_nullable.php`.
+
+Verificado ejecutando el `up()` de las tres migraciones corregidas con los dos vendor, el de
+Laravel 11 y el de la rama de producción, sobre columnas idénticas a las reales: **resultado
+idéntico** (`double`, null sí, comentario puesto; `orden` con su default 0), y `1234.5678901` se
+relee igual.
+
+### La única diferencia que queda, y por qué es inofensiva
+
+En una instalación nueva, Laravel 11 declara `double` donde Laravel 6 declaraba `double(18,2)`.
+Comparadas las 32 columnas de una migración real, coinciden en todo menos en eso. Medido:
+
+```
+double(18,2)        double
+12345678.91         12345678.91      <- el dinero, igual
+999999999999.99     999999999999.99  <- igual
+1234.567            1234.567         <- double(18,2) lo redondeaba a 1234.57
+```
+
+Mismo tamaño (8 bytes), más rango, **ninguna pérdida**: lo único que desaparece es el redondeo
+automático de MySQL a N decimales. No se usó `decimal`, que sería lo canónico para dinero, porque
+cambiaría el tipo respecto a las bases que ya existen.

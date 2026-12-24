@@ -19,8 +19,12 @@ class CreateTableOpdetregprodmezclado extends Migration
             $table->foreign('opdetregprod_id','fk_opdetregprodmezclado_opdetregprod')->references('id')->on('opdetregprod')->onDelete('restrict')->onUpdate('restrict');
             $table->unsignedBigInteger('bin_id');
             $table->foreign('bin_id','fk_opdetregprodmezclado_bin')->references('id')->on('bin')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('cant',10,2)->comment('Cantidad producida')->nullable();
-            $table->float('kg',18,2)->comment('Total Kg producidos')->nullable();
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('cant',10,2)->comment('Cantidad producida')->nullable();
+            $table->double('kg',18,2)->comment('Total Kg producidos')->nullable();
             $table->engine = 'InnoDB';
             $table->timestamps();
             $table->charset = 'utf8mb4';

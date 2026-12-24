@@ -27,26 +27,30 @@ class CreateTableEstadisticaventagi extends Migration
             $table->string('razonsocial',50)->comment('Razon Social');
             $table->string('producto',4)->comment('Codigo producto')->nullable();
             $table->string('descripcion',100)->comment('Descripcion Producto');
-            $table->float('ancho',7,2)->comment('Ancho')->nullable();
-            $table->float('largo',7,2)->comment('Largo')->nullable();
-            $table->float('espesor',7,3)->comment('Espesor')->nullable();
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('ancho',7,2)->comment('Ancho')->nullable();
+            $table->double('largo',7,2)->comment('Largo')->nullable();
+            $table->double('espesor',7,3)->comment('Espesor')->nullable();
             $table->string('espesorc',6)->comment('Espesor caracter')->nullable();
             $table->string('medidas',20)->comment('Medidas');
             $table->string('materiaprima',4)->comment('Codigo materia prima.')->nullable();
             $table->string('matprimdesc',20)->comment('Descripcion materia prima.')->nullable();
             $table->string('descr_prod_mp',20)->comment('Descripcion Producto materia prima.')->nullable();
-            $table->float('unidades',12,2)->comment('Unidades o cantidad');
-            $table->float('subtotal',12,2)->comment('Subtotal');
-            $table->float('kilos',12,2)->comment('Subtotal');
+            $table->double('unidades',12,2)->comment('Unidades o cantidad');
+            $table->double('subtotal',12,2)->comment('Subtotal');
+            $table->double('kilos',12,2)->comment('Subtotal');
             $table->unsignedBigInteger('unidadmedida_id');
             $table->foreign('unidadmedida_id','fk_estadisticaventagi_unidadmedida')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('factorconversion',12,2)->comment('Factor de conversion');
-            $table->float('diferenciakilos',12,2)->comment('Diferencia Kilos');
-            $table->float('conversionkilos',12,2)->comment('Conversion Kilos');
-            $table->float('precioxkilo',12,2)->comment('Precio x kilo');
-            $table->float('valorcosto',12,2)->comment('Valor Costo');
-            $table->float('diferenciaprecio',12,2)->comment('Diferencia Precio');
-            $table->float('diferenciaval',12,2)->comment('Diferencia Valorizada');
+            $table->double('factorconversion',12,2)->comment('Factor de conversion');
+            $table->double('diferenciakilos',12,2)->comment('Diferencia Kilos');
+            $table->double('conversionkilos',12,2)->comment('Conversion Kilos');
+            $table->double('precioxkilo',12,2)->comment('Precio x kilo');
+            $table->double('valorcosto',12,2)->comment('Valor Costo');
+            $table->double('diferenciaprecio',12,2)->comment('Diferencia Precio');
+            $table->double('diferenciaval',12,2)->comment('Diferencia Valorizada');
             $table->timestamps();
             $table->charset = 'utf8mb4';
             $table->collation = 'utf8mb4_spanish_ci';

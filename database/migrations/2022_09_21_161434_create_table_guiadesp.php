@@ -37,6 +37,10 @@ class CreateTableGuiadesp extends Migration
             $table->string('oc_file',100)->comment('Archivo o imagen de Orden de Compra')->nullable();
             $table->string('tipodespacho',1)->comment('1: Despacho por cuenta del receptor del documento (cliente o vendedor en caso de Facturas de compra.) 2: Despacho por cuenta del emisor a instalaciones del cliente 3: Despacho por cuenta del emisor a otras instalaciones (Ejemplo: entrega en Obra)')->nullable();
             $table->string('indtraslado',1)->comment('Indicador Tipo de traslado de bienes 1: Operación constituye venta1 2: Ventas por efectuar 3: Consignaciones 4: Entrega gratuita 5: Traslados internos 6: Otros traslados no venta 7: Guía de devolución 8: Traslado para exportación. (no venta) 9: Venta para exportación')->nullable();
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
             $table->double('mntneto',18)->comment('Monto neto Suma de valores total de ítems afectos -descuentos globales + recargos globales (Asignados a ítems afectos). Si está encendido el Indicador de Montos Brutos (=1) entonces el resultado anterior se debe dividir por (1 + tasa de IVA)');
             $table->double('tasaiva',6,2)->comment('Tasa IVA En Porcentaje (Ej: 19.5)');
             $table->double('iva',18)->comment('Monto Iva Valor num.= a Monto neto * tasa IVA Mayor o igual a 0 excepto en Liquidaciones-Factura, en que puede tomar valor negativo')->nullable();
@@ -109,8 +113,8 @@ class CreateTableGuiadesp extends Migration
             $table->foreign('comuna_id','fk_guiadesp_comuna')->references('id')->on('comuna')->onDelete('restrict')->onUpdate('restrict');
             $table->unsignedBigInteger('comunaentrega_id')->comment('Comuna de entrega');
             $table->foreign('comunaentrega_id','fk_guiadesp_comunaentrega')->references('id')->on('comuna')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('neto',18,2)->comment('Total neto, Valor sin IVA');
-            $table->float('piva',5,2)->comment('Porcentaje IVA')->nullable();
-            $table->float('iva',18,2)->comment('Total IVA');
-            $table->float('total',18,2)->comment('Total incluye IVA');
+            $table->double('neto',18,2)->comment('Total neto, Valor sin IVA');
+            $table->double('piva',5,2)->comment('Porcentaje IVA')->nullable();
+            $table->double('iva',18,2)->comment('Total IVA');
+            $table->double('total',18,2)->comment('Total incluye IVA');
             */

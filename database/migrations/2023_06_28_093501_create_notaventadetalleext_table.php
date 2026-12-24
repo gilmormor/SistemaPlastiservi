@@ -18,7 +18,11 @@ class CreateNotaventadetalleextTable extends Migration
             $table->bigIncrements('id');
             $table->unsignedBigInteger('notaventadetalle_id');
             $table->foreign('notaventadetalle_id','fk_notaventadetalleext_notaventadetalle')->references('id')->on('notaventadetalle')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('cantext',10,2)->comment('Cantidad extra que se va a despachar por sobrante de produccion o por sobre produccion.')->nullable();
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('cantext',10,2)->comment('Cantidad extra que se va a despachar por sobrante de produccion o por sobre produccion.')->nullable();
             $table->timestamps();
             $table->charset = 'utf8mb4';
             $table->collation = 'utf8mb4_spanish_ci';

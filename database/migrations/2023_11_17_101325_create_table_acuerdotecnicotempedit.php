@@ -47,6 +47,10 @@ class CreateTableAcuerdotecnicotempedit extends Migration
             $table->string('at_antiblockobs',200)->comment('Antiblockobs Observaciones')->nullable();
             $table->tinyInteger('at_aditivootro')->comment('Aditivos Otros Si=1, No=0');
             $table->string('at_aditivootroobs',200)->comment('Aditivo otro Observaciones')->nullable();
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
             $table->double('at_ancho',6,3)->comment('Ancho');
             $table->unsignedBigInteger('at_anchoum_id')->comment('Unidad de Medida Ancho Ejm: Cm.,Mic.');
             $table->foreign('at_anchoum_id','fk_acuerdotecnicotempedit_anchounidadmedida')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
@@ -99,7 +103,7 @@ class CreateTableAcuerdotecnicotempedit extends Migration
             $table->string('at_otrocertificado',200)->comment('Otros certificados: Especifique.')->nullable();
             $table->unsignedBigInteger('at_impresocolor_id')->comment('Color de impreso en producto acuerdo tecnico.')->nullable();
             $table->foreign('at_impresocolor_id','fk_acuerdotecnicotempedit_impreso_color')->references('id')->on('color')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('at_formatofilm', 6, 2)->comment('Formato film Strech')->nullable();
+            $table->double('at_formatofilm', 6, 2)->comment('Formato film Strech')->nullable();
             $table->tinyInteger('at_aprobado')->comment('Estatus aprobar Acuerdo tecnico. 1=Aprobado 0=no fue aprobado. Al estar aprobado el siguiente paso es crear el producto y crear el acuerdo tecnico final en la tabla acuerdo tecnico y asociarlo al producto.')->nullable();
             $table->unsignedBigInteger('usuarioedit_id')->comment('Usuario Supervisor que editó el registro')->nullable();
             $table->foreign('usuarioedit_id','fk_acuerdotecnicotempedit_usuarioedit')->references('id')->on('usuario')->onDelete('restrict')->onUpdate('restrict');

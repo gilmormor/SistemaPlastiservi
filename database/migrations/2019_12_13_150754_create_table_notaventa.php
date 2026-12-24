@@ -51,9 +51,13 @@ class CreateTableNotaventa extends Migration
             $table->foreign('comunaentrega_id','fk_notaventa_comunaentrega')->references('id')->on('comuna')->onDelete('restrict')->onUpdate('restrict');
             $table->unsignedBigInteger('giro_id');
             $table->foreign('giro_id','fk_notaventa_giro')->references('id')->on('giro')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('neto',18,2)->comment('Total neto, Valor sin IVA');
-            $table->float('iva',18,2)->comment('Total IVA');
-            $table->float('total',18,2)->comment('Total incluye IVA');
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('neto',18,2)->comment('Total neto, Valor sin IVA');
+            $table->double('iva',18,2)->comment('Total IVA');
+            $table->double('total',18,2)->comment('Total incluye IVA');
             $table->string('oc_id',18)->comment('Numero de Orden de Compra')->nullable();
             $table->string('oc_file',100)->comment('Archivo o imagen de Orden de Compra')->nullable();
             $table->unsignedBigInteger('usuario_id')->comment('Usuario quien creo el registro');

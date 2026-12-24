@@ -30,11 +30,15 @@ class CreateTableInventsaldet extends Migration
             $table->foreign('unidadmedida_id','fk_inventsaldet_unidadmedida')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
             $table->unsignedBigInteger('invmovtipo_id');
             $table->foreign('invmovtipo_id','fk_inventsaldet_invmovtipo')->references('id')->on('invmovtipo')->onDelete('restrict')->onUpdate('restrict');
-            $table->float('cant',18,2)->comment('Cantidad');
-            $table->float('cantgrupo',10,2)->comment('Cantidad agrupada ejemplo: 1 paquete, 1 rollo, 1 caja');
-            $table->float('cantxgrupo',10,2)->comment('Cantidad por Grupo');
-            $table->float('peso',10,4)->comment('Peso unitario Producto')->nullable();
-            $table->float('cantkg',18,2)->comment('Cantidad en kg');
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('cant',18,2)->comment('Cantidad');
+            $table->double('cantgrupo',10,2)->comment('Cantidad agrupada ejemplo: 1 paquete, 1 rollo, 1 caja');
+            $table->double('cantxgrupo',10,2)->comment('Cantidad por Grupo');
+            $table->double('peso',10,4)->comment('Peso unitario Producto')->nullable();
+            $table->double('cantkg',18,2)->comment('Cantidad en kg');
             $table->unsignedBigInteger('usuariodel_id')->comment('ID Usuario que elimino el registro')->nullable();
             $table->softDeletes();
             $table->timestamps();

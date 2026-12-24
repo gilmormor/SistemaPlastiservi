@@ -29,22 +29,26 @@ class CreateTablaAcuerdotectemp extends Migration
             $table->string('antiblockobs',100)->comment("Antiblock Observaciones");
             $table->integer('aditivootro')->comment("Aditivos Otros 1=si, 0=no");
             $table->string('aditivootroobs',100)->comment("Aditivo otro Observaciones");
-            $table->float('ancho',8,2)->comment("Ancho");
+            // Upgrade Laravel 11: float($col,$total,$places) cambio de firma a float($col,$precision=53).
+            // Los argumentos 2 y 3 se ignoran y MySQL crea un float de 4 bytes: medido, guardar
+            // 12345678.91 lo devolvia como 12345700. Se usa double, que en Laravel 6 produce el
+            // MISMO double(total,places) que hay hoy en la base y en Laravel 11 un double de 8 bytes.
+            $table->double('ancho',8,2)->comment("Ancho");
             $table->unsignedBigInteger('anchoum_id')->comment("Unidad de Medida Ancho Ejm: Cm.,Mic.");
             $table->foreign('anchoum_id','fk_acuerdotectemp_anchoum')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
 
             $table->string('anchodesv',100)->nullable()->comment("Ancho Desviacion");
-            $table->float('largo',8,2)->comment("Largo");
+            $table->double('largo',8,2)->comment("Largo");
             $table->unsignedBigInteger('largoum_id')->comment("Unidad de medida Largo Ejm: Cm.,Mic.");
             $table->foreign('largoum_id','fk_acuerdotectemp_largoum')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
 
             $table->string('largodesv',100)->nullable()->comment("Ancho Desviacion");
-            $table->float('fuelle')->comment("Fuelle");
+            $table->double('fuelle', 8, 2)->comment("Fuelle"); // Upgrade L11: float() sin precision daba double(8,2) en L6; se fija explicito
             $table->unsignedBigInteger('fuelleum_id')->comment("Unidad de medida fuelle Ejm: Cm.,Mic.");
             $table->foreign('fuelleum_id','fk_acuerdotectemp_fuelleum')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
 
             $table->string('fuelledesv',100)->nullable()->comment("Fuelle Desviacion");
-            $table->float('espesor',8,2)->comment("Espesor");
+            $table->double('espesor',8,2)->comment("Espesor");
             $table->unsignedBigInteger('espesorum_id')->comment("Espesor Unidad de Medida");
             $table->foreign('espesorum_id','fk_acuerdotectemp_espesorum')->references('id')->on('unidadmedida')->onDelete('restrict')->onUpdate('restrict');
 
