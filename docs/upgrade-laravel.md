@@ -687,3 +687,53 @@ double(18,2)        double
 Mismo tamaño (8 bytes), más rango, **ninguna pérdida**: lo único que desaparece es el redondeo
 automático de MySQL a N decimales. No se usó `decimal`, que sería lo canónico para dinero, porque
 cambiaría el tipo respecto a las bases que ya existen.
+
+---
+
+## Fase 6 — Laravel 11.57.2 → 12.78.0 (por seguridad)
+
+### Por qué hubo una Fase 6
+
+El plan terminaba en Laravel 11, pero al medir la seguridad apareció que **la rama 11 ya no recibe
+los parches**. Quedaban tres avisos de severidad alta cuyo arreglo solo existe desde Laravel 12.74:
+
+```
+CVE-2026-48019    CRLF injection in default email rule      afecta >=11.0.0,<12.0.0
+CVE-2026-142610   Numeric validation: agotamiento de CPU    afecta <12.74.0
+CVE-2026-142612   Denegación de servicio por JSON           afecta <12.74.0
+```
+
+Como el motivo declarado del upgrade era la seguridad, parar en 11 habría dejado el objetivo a
+medias. Decidido seguir a Laravel 12.
+
+**Resultado: de 42 avisos a 1.** El único que queda es de severidad **baja**, en `predis/predis`,
+un paquete que este proyecto ni siquiera usa (los drivers son `file`, `log` y `sync`).
+
+### El salto de dompdf 2 a 3
+
+Laravel 12 obliga a subir `barryvdh/laravel-dompdf` a `^3.0`, que trae **dompdf 3.1.6**. Como de
+ahí salen todos los PDF del sistema (107 llamadas a `PDF::loadView`), se tomó una **línea base con
+dompdf 2 antes de instalar** y se comparó después:
+
+| | dompdf 2.0.8 | dompdf 3.1.6 |
+|---|---|---|
+| tamaño del archivo | 4.849 bytes | 4.722 bytes |
+| **texto visible** (streams descomprimidos) | 1.426 caracteres | **1.426, idénticos** |
+| maquetación | — | **igual**: mismos anchos de columna, bordes y alineaciones |
+
+La diferencia de bytes es solo compresión. Comprobado además abriendo los dos PDF: **se ven
+iguales**. El aviso que se había anotado sobre el reparto de anchos de dompdf 3 no se materializó
+con los estilos que usa este proyecto.
+
+### Qué se verificó
+
+| | |
+|---|---|
+| `GET /` y `/seguridad/login` | 302 y **200**, con su título |
+| Vistas Blade | **818 compiladas** |
+| Rutas | 1.482, **1.467 con el namespace** |
+| Importaciones | 480; **las mismas 12 preexistentes** |
+| **Búsqueda por números** (el arreglo de la Fase 4, ahora contra **yajra 12.7.3**) | **14 filas, sigue bien** |
+| DataTables en todas sus formas, `->eloquent()` incluido | funcionan |
+| PDF, FPDI, correos, seeders, fechas, traducciones, Carbon 3 | funcionan |
+| **Avisos de seguridad** | **1 (bajo)**, frente a los 59 del inicio |
