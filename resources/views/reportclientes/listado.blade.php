@@ -12,7 +12,8 @@
 		<tr>
 			<td class="logo_factura">
 				<div>
-					<img src="{{asset("assets/$theme/dist/img/LOGO-PLASTISERVI.png")}}" style="max-width:1200%;width:auto;height:auto;">
+					{{-- Upgrade dompdf 3: antes max-width:1200%;width:auto. El porcentaje se resolvia contra el font-size de factura.css (9pt), dando 108 pt; dompdf 3 ya no lo hace y dibujaba el logo a 293 pt. Un ancho fijo da 108 pt en dompdf 0.8.6 (produccion) y en dompdf 3: medido. --}}
+					<img src="{{asset("assets/$theme/dist/img/LOGO-PLASTISERVI.png")}}" style="width:144px;height:auto;">
 					<p>{{$datosv['empresa'][0]['nombre']}}</p>					
 					<p>RUT: {{$datosv['empresa'][0]['rut']}}</p>
 				</div>
