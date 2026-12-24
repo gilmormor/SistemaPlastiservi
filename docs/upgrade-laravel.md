@@ -737,3 +737,50 @@ con los estilos que usa este proyecto.
 | DataTables en todas sus formas, `->eloquent()` incluido | funcionan |
 | PDF, FPDI, correos, seeders, fechas, traducciones, Carbon 3 | funcionan |
 | **Avisos de seguridad** | **1 (bajo)**, frente a los 59 del inicio |
+
+### El fallo que destapó la prueba del usuario: los PDF salían sin estilos
+
+Lo encontró el usuario imprimiendo una nota de venta real, **no lo detectó ninguna de las
+verificaciones automáticas**. El PDF salía con todo el texto pero sin hoja de estilos, sin logo,
+sin colores y sin bordes: 4,1 KB frente a los 48,6 KB del mismo documento en producción.
+
+**Causa:** el valor por defecto de una opción de dompdf cambió.
+
+| | laravel-dompdf | `enable_remote` |
+|---|---|---|
+| Producción hoy | 0.8.7 | **`true`** |
+| dompdf 3 | 3.1.2 | **`false`** |
+
+El proyecto **no tenía `config/dompdf.php` publicado**, así que heredaba el valor del paquete. Las
+vistas de los reportes cargan el CSS y el logo con `asset()`, o sea **por URL**:
+
+```blade
+<link rel="stylesheet" href="{{asset("assets/css/factura.css")}}">
+<img src="{{asset("assets/$theme/dist/img/LOGO-PLASTISERVI.png")}}">
+```
+
+Con `enable_remote` en `false`, dompdf descarta esas descargas **sin avisar ni dejar nada en el
+log**. Alcance: **71 de las 77 vistas que se imprimen** usan `asset()`, es decir casi todos los
+reportes del sistema.
+
+**Corregido** publicando `config/dompdf.php` con `'enable_remote' => true`, que es exactamente lo
+que hay hoy en producción. Medido, cambiando el valor en el archivo:
+
+| `enable_remote` | tamaño | logo |
+|---|---|---|
+| `false` | 1.717 bytes | **no** |
+| `true` | 11.446 bytes | **sí** |
+
+Y comprobado visualmente con una regla real de `factura.css` (`#factura_detalle thead th`, fondo
+azul): el encabezado **vuelve a salir azul con texto blanco**, y el logo aparece.
+
+**Por qué no lo detecté:** probé la generación de PDF con el CSS escrito dentro del propio HTML,
+en una etiqueta `<style>`. Eso funciona con o sin `enable_remote`. Las vistas reales lo cargan por
+URL, que es justo el camino que dompdf 3 cerró. Es el mismo error de método que en la Fase 3a
+(probar `\PDF::loadHTML` en vez del `use` que importan los controladores): **la prueba no recorría
+el camino del código real**.
+
+**Nota de seguridad:** `enable_remote => true` permite a dompdf descargar de cualquier URL que
+aparezca en el HTML. Es lo mismo que hay hoy en producción, así que no empeora nada, pero dompdf 3
+añadió `allowed_remote_hosts` para limitar a qué hosts puede ir. Queda como mejora posible; no se
+aplicó para no romper los PDF si cambian los dominios.
