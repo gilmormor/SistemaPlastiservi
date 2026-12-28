@@ -272,7 +272,7 @@ class DespachoSolController extends Controller
         $user = Usuario::findOrFail(auth()->id());
         $tablas['sucurArray'] = $user->sucursales->pluck('id')->toArray(); //$clientesArray['sucurArray'];
         $tablas['sucursales'] = Sucursal::orderBy('id')->whereIn('sucursal.id', $tablas['sucurArray'])->get();
-        return view('despachosol.crear', compact('data','clienteselec','clienteDirec','detalles','comunas','plazopagos','fecha','empresa','tipoentregas','aux_sta','aux_statusPant','array_bodegasmodulo','tablas'));
+        return view('despachosol.crear', compact('data','clienteselec','clienteDirec','detalles','comunas','fecha','empresa','tipoentregas','aux_sta','aux_statusPant','array_bodegasmodulo','tablas'));
     }
 
     /**

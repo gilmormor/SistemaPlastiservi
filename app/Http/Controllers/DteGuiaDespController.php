@@ -166,7 +166,7 @@ class DteGuiaDespController extends Controller
                             ->get(); */
         $aux_status = "1"; //Crear
         //dd($data);
-        return view('dteguiadesp.crear', compact('data','detalles','comunas','empresa','tipoentregas','centroeconomicos','aux_status','tablas'));
+        return view('dteguiadesp.crear', compact('data','detalles','empresa','tipoentregas','centroeconomicos','aux_status','tablas'));
     }
 
     /**

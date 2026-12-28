@@ -784,3 +784,49 @@ el camino del código real**.
 aparezca en el HTML. Es lo mismo que hay hoy en producción, así que no empeora nada, pero dompdf 3
 añadió `allowed_remote_hosts` para limitar a qué hosts puede ir. Queda como mejora posible; no se
 aplicó para no romper los PDF si cambian los dominios.
+
+### Otro fallo que destapó la prueba: ternario anidado, error fatal en PHP 8
+
+Lo encontró el usuario entrando a `dteguiadesp/{id}/{fecha}/crear`. La vista
+`resources/views/dteguiadesp/form.blade.php` tenía, en 5 sitios:
+
+```php
+{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}
+```
+
+PHP 7.4 lo aceptaba con un aviso de obsolescencia; **PHP 8 lo convirtió en error fatal**:
+*Unparenthesized `a ? b : c ? d : e` is not supported*. La pantalla de crear guía de despacho
+no abría.
+
+**Cuál de las dos agrupaciones usar no era obvio**, porque cambian el resultado. PHP 7.4 agrupaba
+**por la izquierda**, así que lo que hace producción hoy es `(a ? b : c) ? d : e`, no lo que
+parece la intención del programador. Medido con los dos agrupamientos:
+
+| `itemkg` al editar | producción hoy | izquierda | derecha |
+|---|---|---|---|
+| 25,5 | 25,5 | **25,5** | 25,5 |
+| 0 | `''` (vacío) | **`''`** | `0` |
+| 0,001 | 0,001 | **0,001** | 0,001 |
+
+Se agrupó **por la izquierda**, que reproduce producción en todos los casos. Además tiene sentido
+funcional: ese campo es `required`, y dejarlo vacío cuando los kilos son 0 es lo que obliga al
+despachador a escribirlos en los productos con `stakgguiadesp = 1`; un `0` podría colarse tal cual.
+
+(La línea 355 de esa vista hace `$aux_kilos = $detalle->itemkg` al editar, por eso ambas
+agrupaciones coinciden salvo en el caso del 0.)
+
+### La verificación que faltaba: `php -l` sobre las vistas COMPILADAS
+
+`artisan view:cache` solo traduce Blade a PHP; **no comprueba que el PHP resultante sea válido**.
+Por eso las "768 vistas compilan" de las fases anteriores no detectaron esto.
+
+La comprobación correcta es compilar y después pasar `php -l` a cada archivo de
+`storage/framework/views/`. Hecho sobre las **818 vistas**: solo fallaban dos.
+
+| Vista | Problema | ¿Del upgrade? |
+|---|---|---|
+| `dteguiadesp/form.blade.php` | ternario anidado | **Sí**, corregido |
+| `cotizacionAprobarCliente/listado.blade.php` | `number_format(...)))` con un paréntesis de más | **No**: está igual en producción y falla también en PHP 7.4 |
+
+La segunda es **código muerto** — ningún controlador ni vista la referencia—, por eso el error
+nunca llega a dispararse. Se deja como está, documentada.

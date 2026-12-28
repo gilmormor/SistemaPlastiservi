@@ -468,11 +468,15 @@
                                         @endif
                                         @if ($detalle->notaventadetalle->categoriaprod->stakgguiadesp == 1)
                                             <label for="totalkilosreq{{$aux_nfila}}" class="control-label requerido" title="Kilos" style="display:none;">Kilos item {{$aux_nfila}}</label>
-                                            <input type="text" name="totalkilosreq{{$aux_nfila}}" id="totalkilosreq{{$aux_nfila}}" class="form-control" value="{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}" valor="{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}" fila="{{$aux_nfila}}" style="display:none;" required/>
+{{-- Upgrade PHP 8: el ternario anidado sin parentesis era un aviso en PHP 7.4 y es ERROR FATAL en PHP 8 --}}
+                                            {{-- Se agrupa POR LA IZQUIERDA, que es como lo interpretaba PHP 7.4: medido, da el mismo valor que produccion --}}
+                                            {{-- en todos los casos. Agruparlo por la derecha mostraria 0 en vez de vacio cuando los kilos son 0, y el vacio --}}
+                                            {{-- es lo que obliga al despachador a escribirlos en los productos con stakgguiadesp=1. --}}
+                                            <input type="text" name="totalkilosreq{{$aux_nfila}}" id="totalkilosreq{{$aux_nfila}}" class="form-control" value="{{(isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0) ? $aux_kilos : ''}}" valor="{{(isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0) ? $aux_kilos : ''}}" fila="{{$aux_nfila}}" style="display:none;" required/>
                                         @endif
                                     </div>                                    
-                                    <input type="text" name="totalkilos[]" id="totalkilos{{$aux_nfila}}" class="form-control" value="{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}" valor="{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}" fila="{{$aux_nfila}}" style="display:none;"/>
-                                    <input type="text" name="itemkg[]" id="itemkg{{$aux_nfila}}" class="form-control" value="{{isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0 ? $aux_kilos : ''}}" style="display:none;"/>
+                                    <input type="text" name="totalkilos[]" id="totalkilos{{$aux_nfila}}" class="form-control" value="{{(isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0) ? $aux_kilos : ''}}" valor="{{(isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0) ? $aux_kilos : ''}}" fila="{{$aux_nfila}}" style="display:none;"/>
+                                    <input type="text" name="itemkg[]" id="itemkg{{$aux_nfila}}" class="form-control" value="{{(isset($dteguiadesp) ? $detalle->itemkg : $aux_kilos > 0) ? $aux_kilos : ''}}" style="display:none;"/>
                                 </td>
                                 <td name="descuentoTD{{$aux_nfila}}" id="descuentoTD{{$aux_nfila}}" style="text-align:right;display:none;">
                                     <?php $aux_descPorc = isset($dteguiadesp) ? 0 : $NVDet->descuento * 100; ?>
