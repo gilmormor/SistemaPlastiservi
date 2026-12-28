@@ -130,6 +130,37 @@ Es la forma más rápida de detectar una diferencia.
 
 ---
 
+## Si sale «'uri' option is required in nonWSDL mode» al guardar una guía o factura
+
+**No es del upgrade: es la config cacheada.** Si existe `bootstrap/cache/config.php`, todas las
+`env()` que están fuera de `config/` devuelven null, incluida `APP_URLSII`, y entonces el
+`SoapClient` recibe null como dirección y falla con ese mensaje. Pasó durante estas pruebas: el
+archivo apareció el 24/12 y dejó sin URL al servicio de BES.
+
+Se arregla borrándolo:
+
+```
+del C:\laragon\www\plastiservi_upgrade\bootstrap\cache\config.php
+```
+
+**Nunca ejecutar `php artisan config:cache` ni `php artisan optimize`** en este proyecto, ni en
+local ni en el servidor. Es la misma trampa que ya está en la memoria del proyecto. Comprobado que
+`bootstrap/cache` está bien ignorado por git, así que ese archivo no puede viajar a producción en
+un commit.
+
+Para comprobar que quedó bien, el servicio debe responder:
+
+```
+php artisan tinker --execute="var_dump(env('APP_URLSII'));"
+```
+
+## Otra cosa vista al probar: la extensión soap
+
+`SoapClient` necesita la extensión `soap`, que Laragon trae desactivada **en todas sus versiones de
+PHP**, también en la 7.4. Por eso las guías y facturas nunca han funcionado en local, con upgrade o
+sin él. Ya está habilitada en el PHP 8.3 (`extension=soap` en su `php.ini`); hay que reiniciar
+Laragon tras tocarlo.
+
 ## Si algo falla
 
 Anotar **la pantalla, qué hizo y qué salió**, y mirar `storage/logs/laravel.log` del worktree.
