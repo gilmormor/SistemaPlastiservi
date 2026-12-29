@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="lote-codigo" content="{{ $produccion->codigo }}">
+    {{-- Lo lee general.js al cargarse el iframe para mostrar u ocultar el boton
+         "Imprimir tarja" del pie del modal. Va aqui y no como parametro de quien abre
+         la etiqueta: asi el boton aparece en todas las pantallas que la muestran
+         sin tener que tocarlas una por una. --}}
+    <meta name="imprime-tarja" content="{{ $imprimeTarja ?? 0 }}">
+    <meta name="lote-id" content="{{ $produccion->id }}">
     {{-- Lo lee etiqueta-movil.js para rotular el modal que contiene esta
          etiqueta con el codigo de lote completo en vez de un numero suelto. --}}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -56,7 +56,7 @@
         .apto { text-align: center; font-weight: bold; font-size: 11pt; padding: 2mm; border: 1px solid #000; margin-bottom: 5mm; }
 
         .firmas { display: table; width: 100%; margin-top: 10mm; }
-        .firma { display: table-cell; width: 33%; padding: 0 4mm; text-align: center; vertical-align: bottom; }
+        .firma { display: table-cell; width: 50%; padding: 0 8mm; text-align: center; vertical-align: bottom; }
         .firma .linea { border-top: 1px solid #000; padding-top: 1.5mm; font-size: 9pt; text-transform: uppercase; }
 
         .pie { margin-top: 6mm; font-size: 8pt; color: #555; text-align: center; }
@@ -157,8 +157,10 @@
         @endforelse
     </table>
 
+    {{-- Dos firmas, no tres: el operario ya queda identificado mas arriba, en
+         la fila "Operario" de los datos del lote, asi que firmar ademas era
+         repetir el mismo dato. --}}
     <div class="firmas">
-        <div class="firma"><div class="linea">Operario</div></div>
         <div class="firma"><div class="linea">Supervisor</div></div>
         <div class="firma"><div class="linea">Recepción bodega</div></div>
     </div>

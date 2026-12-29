@@ -56,6 +56,4 @@ Aprobar Registro de Produccion
     @include('generales.verpdf')
     @include('generales.aprobarcotnv')
     @include('generales.modaletiquetaetapa')
-{{-- Modal tarja de pallet (verTarjaPalletConPermiso / abrirTarjaPallet en general.js) --}}
-@include('generales.modaltarjapallet')
 @endsection

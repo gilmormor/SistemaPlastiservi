@@ -324,15 +324,10 @@ function ajaxRequest(data,url,funcion) {
 								// (no abrir una pestaña/ventana nueva del navegador).
 								$('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
 								$('#ifrEtiquetaEtapa').attr('src', urlEtiqueta);
-								/* Tarja de pallet: si la etapa la emite, el modal muestra
-								   tambien el boton para verla. Esta es la pantalla por la
-								   que el supervisor aprueba habitualmente, asi que sin
-								   esto la tarja solo aparecia al aprobar por lote. */
-								if (respuesta.imprime_tarja == 1) {
-									$('#btnTarjaPallet').data('lote', respuesta.opdetregprod_id).show();
-								} else {
-									$('#btnTarjaPallet').removeData('lote').hide();
-								}
+								/* El boton de la tarja lo decide la propia etiqueta al
+								   cargar (meta imprime-tarja), asi que aqui no hay nada
+								   que avisar: sirve para esta pantalla y para cualquier
+								   otra que muestre la etiqueta. */
 								$('#modalEtiquetaEtapa').modal('show');
 							}
 						});

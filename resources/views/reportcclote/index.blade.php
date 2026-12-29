@@ -72,8 +72,6 @@ Reporte CC por Lote
 
 {{-- Modal etiqueta de etapa (usado por verEtiquetaEtapaConPermiso en general.js) --}}
 @include('generales.modaletiquetaetapa')
-{{-- Modal tarja de pallet (verTarjaPalletConPermiso / abrirTarjaPallet en general.js) --}}
-@include('generales.modaltarjapallet')
 
 {{-- Modal PDF Reporte CC por Lote --}}
 <div class="modal fade" id="modalPdfCcLote" tabindex="-1" role="dialog">

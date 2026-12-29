@@ -900,11 +900,6 @@ class OpDetRegProdTempAprobSupController extends Controller
                     $respData['opdetregprod_id']     = $opdetregprod->id;
                     $respData['opdetregprod_codigo'] = $opdetregprod->codigo;
                     $respData['es_ultima_etapa'] = $esUltimaEtapa ? 1 : 0;
-                    /* Si la etapa emite tarja de pallet: lo decide la bandera de
-                       configuracion, no el nombre de la etapa. La pantalla lo usa
-                       para mostrar el boton de tarja junto al de la etiqueta. */
-                    $aux_apsucTarja = optional($opdetregprod->opdet)->areaproduccionsucetapaprod;
-                    $respData['imprime_tarja'] = ($aux_apsucTarja && $aux_apsucTarja->imprime_tarja) ? 1 : 0;
                 }
                 return response()->json($respData);
 
@@ -1092,11 +1087,23 @@ class OpDetRegProdTempAprobSupController extends Controller
         // Misma aptitud que en la etiqueta de bodega (ver nota alli).
         $aptoAlimento = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
 
+        /* Si la etapa del lote emite tarja de pallet. Viaja DENTRO de la etiqueta
+           -en un <meta>- y no como parametro de quien la abre: asi el boton de
+           la tarja aparece desde cualquiera de las pantallas que muestran la
+           etiqueta, sin que cada una tenga que saberlo de antemano ni hacer una
+           consulta aparte. Mismo camino que ya usa el meta 'lote-codigo'. */
+        $aux_apsucEtiq = $opdet->areaproduccionsucetapaprod;
+        /* Y ademas que el usuario pueda imprimirla: quien ve la etiqueta no
+           siempre tiene 'ver-tarja-regprod'. Sin esto se le dibujaba un boton
+           que solo al pulsarlo le decia que no tiene permiso. */
+        $imprimeTarja  = ($aux_apsucEtiq && $aux_apsucEtiq->imprime_tarja
+                          && can('ver-tarja-regprod', false) === true) ? 1 : 0;
+
         return view('opdetregprodtempaprobsup.etiqueta-etapa', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'productoNombre','producto_id', 'operarioNombre', 'maquina',
             'maquinaNombre', 'proximaEtapaNombre', 'empresaNombre', 'clienteNombre',
-            'aptoAlimento'
+            'aptoAlimento', 'imprimeTarja'
         ));
     }
 
@@ -1126,8 +1133,13 @@ class OpDetRegProdTempAprobSupController extends Controller
      */
     private function tarjaNoDisponible($mensaje, $detalle = '')
     {
+        /* El <meta> lo lee general.js: la pagina de error NO se manda a la
+           impresora, se muestra el motivo en pantalla. Sin el, el navegador
+           imprimiria una hoja con el mensaje de error. */
         return response(
-            '<html><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            '<html><head><meta charset="utf-8">'
+            . '<meta name="tarja-error" content="' . e(trim($mensaje . ' ' . $detalle)) . '">'
+            . '</head><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
             . '<strong>' . e($mensaje) . '</strong>'
             . ($detalle ? '<br><br>' . e($detalle) : '')
             . '</body></html>'
