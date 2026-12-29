@@ -9,6 +9,7 @@
          sin tener que tocarlas una por una. --}}
     <meta name="imprime-tarja" content="{{ $imprimeTarja ?? 0 }}">
     <meta name="lote-id" content="{{ $produccion->id }}">
+    <meta name="lote-codigo" content="{{ $produccion->codigo }}">
     {{-- Lo lee etiqueta-movil.js para rotular el modal que contiene esta
          etiqueta con el codigo de lote completo en vez de un numero suelto. --}}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

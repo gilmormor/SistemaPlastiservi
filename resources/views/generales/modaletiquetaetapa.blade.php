@@ -46,7 +46,7 @@
                      que cada una tenga que saber si el lote lleva tarja. --}}
                 <button type="button" class="btn btn-success btn-sm" id="btnTarjaPallet"
                         style="display:none;" onclick="imprimirTarjaPallet()">
-                    <i class="fa fa-print"></i> Imprimir tarja
+                    <i class="fa fa-file-pdf-o"></i> Ver tarja
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" onclick="imprimirEtiquetaEtapa()">
                     <i class="fa fa-print"></i> Imprimir etiqueta
@@ -60,4 +60,4 @@
      "Imprimir tarja" del pie de arriba lo usa, y asi toda pantalla que ya
      mostraba la etiqueta puede imprimir la tarja sin tocarla una por una. Si
      el lote no es de una etapa que emita tarja, el boton no se muestra. --}}
-@include('generales.iframetarjapallet')
+@include('generales.modaltarjapallet')

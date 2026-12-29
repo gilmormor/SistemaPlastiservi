@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade as PDF;   // la tarja de pallet se entrega como PDF
 use App\Models\ApsucEtapaProdBodega;
 use App\Models\CategoriaGrupoValMes;
 use App\Models\Empresa;
@@ -1133,12 +1134,11 @@ class OpDetRegProdTempAprobSupController extends Controller
      */
     private function tarjaNoDisponible($mensaje, $detalle = '')
     {
-        /* El <meta> lo lee general.js: la pagina de error NO se manda a la
-           impresora, se muestra el motivo en pantalla. Sin el, el navegador
-           imprimiria una hoja con el mensaje de error. */
+        /* Se responde HTML y no un PDF: el motivo se lee igual dentro del
+           visor del modal, y generar un PDF para decir "no puede" seria
+           trabajo de mas. */
         return response(
             '<html><head><meta charset="utf-8">'
-            . '<meta name="tarja-error" content="' . e(trim($mensaje . ' ' . $detalle)) . '">'
             . '</head><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
             . '<strong>' . e($mensaje) . '</strong>'
             . ($detalle ? '<br><br>' . e($detalle) : '')
@@ -1236,12 +1236,21 @@ class OpDetRegProdTempAprobSupController extends Controller
         $empresaNombre = optional(Empresa::first())->nombre ?? '';
         $aptoAlimento  = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
 
-        return view('opdetregprodtempaprobsup.tarja-pallet', compact(
+        /* PDF y no HTML: imprimir una pagina HTML desde un iframe escondido
+           salia en blanco. Con un PDF el usuario lo ve en el visor del
+           navegador y manda a imprimir desde ahi, que es el mismo camino que
+           ya usan las demas impresiones del sistema (guias, acuerdos). */
+        $pdf = PDF::loadView('opdetregprodtempaprobsup.tarja-pallet', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'campos', 'etapaNombre', 'productoNombre', 'producto_id',
             'operarioNombre', 'maquinaNombre', 'clienteNombre',
             'empresaNombre', 'aptoAlimento'
-        ));
+        ))->setPaper('letter', 'portrait');
+
+        /* stream y no download: el navegador lo muestra en su visor en vez de
+           bajarlo al disco. El nombre es el que sale si el usuario decide
+           guardarlo desde ese visor. */
+        return $pdf->stream('tarja-pallet-' . $produccion->codigo . '.pdf');
     }
 
 }

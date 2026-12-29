@@ -252,9 +252,9 @@ function cargarUltimos() {
                       reimprime sin tener que volver a aprobar nada, que es lo
                       que hacia falta cuando se cerraba el aviso del momento. */
                    + (f.imprime_tarja == 1
-                        ? ' <a class="btn-accion-tabla btn-sm tooltipsC" title="Imprimir tarja de pallet del lote ' + (f.lote_codigo || f.lote_id) + '"'
-                          + ' onclick="abrirTarjaPallet(' + f.lote_id + ')">'
-                          + '<i class="fa fa-fw fa-print text-green"></i></a>'
+                        ? ' <a class="btn-accion-tabla btn-sm tooltipsC" title="Ver tarja de pallet del lote ' + (f.lote_codigo || f.lote_id) + '"'
+                          + ' onclick="abrirTarjaPallet(' + f.lote_id + ', \'\', \'' + (f.lote_codigo || f.lote_id) + '\')">'
+                          + '<i class="fa fa-fw fa-file-pdf-o text-green"></i></a>'
                         : '')
                    + '</td>'
                    + '</tr>';
