@@ -1666,6 +1666,14 @@ function verEtiquetaEtapaConPermiso(opdetregprod_id, aux_slug, aux_venmodant) {
         data: { slug: aux_slug, _token: csrf },
         success: function (respuesta) {
             if (respuesta.resp) {
+                /* #venmodant vive en generales/modalpdf.blade.php, no en el
+                   parcial de la etiqueta: una pantalla puede traer la etiqueta
+                   sin traer ese campo. Si faltara, el modal padre se ocultaria
+                   y no volveria nunca, asi que se crea al vuelo -lo mismo que
+                   ya hace la tarja con #venmodanttarja-. */
+                if ($("#venmodant").length === 0) {
+                    $('body').append('<input type="hidden" id="venmodant" value="">');
+                }
                 $("#venmodant").val("");
                 if (aux_venmodant !== "" && $("#" + aux_venmodant).length) {
                     $("#" + aux_venmodant).modal('hide');

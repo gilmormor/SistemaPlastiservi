@@ -257,8 +257,11 @@ class ReportCcLoteController extends Controller
             'muestras'            => $muestras,
             'cc_status'           => $ccStatus,
             'es_lote_consultado'  => ($lr->id == $loteId),
-            // Decide si la fila muestra el boton de tarja junto al de etiqueta
-            'imprime_tarja'       => (int) ($lr->imprime_tarja ?? 0),
+            /* Decide si la fila muestra el icono de tarja junto al de etiqueta.
+               Exige tambien el permiso: quien ve este reporte no siempre puede
+               ver la tarja, y dibujarle el icono para decirle que no al
+               pulsarlo es el mismo criterio que sigue el boton de la etiqueta. */
+            'imprime_tarja'       => (($lr->imprime_tarja ?? 0) && can('ver-tarja-regprod', false) === true) ? 1 : 0,
         ];
     }
 }

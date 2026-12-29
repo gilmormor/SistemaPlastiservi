@@ -661,6 +661,10 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                         if (value) {
                             $('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
                             $('#ifrEtiquetaEtapa').attr('src', '/opdetregprodtempaprobsup/etiqueta-etapa/' + respuesta.opdetregprod_id);
+                            /* Oculto antes de cargar: entre asignar el src y que la
+                               etiqueta cargue, el boton seguiria visible con el id del
+                               lote ANTERIOR, y un clic ahi abriria la tarja equivocada. */
+                            $('#btnTarjaPallet').removeData('lote').hide();
                             /* El boton "Ver tarja" no se decide aqui: lo pone
                                etiquetaEtapaCargada() al cargar la etiqueta,
                                leyendo el <meta> que ella trae. Una sola regla

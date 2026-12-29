@@ -324,6 +324,10 @@ function ajaxRequest(data,url,funcion) {
 								// (no abrir una pestaña/ventana nueva del navegador).
 								$('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
 								$('#ifrEtiquetaEtapa').attr('src', urlEtiqueta);
+								/* Oculto antes de cargar: entre asignar el src y que la
+								   etiqueta cargue, el boton seguiria visible con el id del
+								   lote ANTERIOR, y un clic ahi abriria la tarja equivocada. */
+								$('#btnTarjaPallet').removeData('lote').hide();
 								/* El boton "Ver tarja" no se decide aqui: lo pone
 								   etiquetaEtapaCargada() al cargar la etiqueta,
 								   leyendo el <meta> que ella trae. Una sola regla

@@ -159,7 +159,11 @@ class AprobRegProdLoteController extends Controller
                     odrp.aprobusu_id,
                     /* Si la etapa emite tarja de pallet. Es configuracion de la
                        etapa por area, no el nombre de la etapa: ver
-                       areaproduccionsucetapaprod.imprime_tarja. */
+                       areaproduccionsucetapaprod.imprime_tarja.
+                       El permiso se exige abajo, fuera del SQL: quien ve este
+                       listado no siempre puede ver la tarja, y dibujarle el
+                       icono para decirle que no al pulsarlo es el mismo criterio
+                       que ya sigue el boton del modal de la etiqueta. */
                     COALESCE(apsuc.imprime_tarja, 0) AS imprime_tarja
                FROM opdetregprod odrp
                INNER JOIN etapaprod ep  ON ep.id = odrp.etapaprod_id
@@ -179,12 +183,17 @@ class AprobRegProdLoteController extends Controller
         /* Mismo recordatorio de nombres que en el listado: el producto se
            repite entre lotes y no hay por que consultarlo dos veces. */
         $aux_nombres = [];
+        /* Una sola vez y fuera del bucle: el permiso es del usuario, no de la
+           fila, y can() consulta la base en cada llamada. */
+        $aux_puedeTarja = (can('ver-tarja-regprod', false) === true);
         foreach ($datas as &$d) {
             if (!array_key_exists($d->producto_id, $aux_nombres)) {
                 $aux_nombres[$d->producto_id] = Producto::atributosProducto($d->producto_id)["nombre"];
             }
             $d->producto_nombre = $aux_nombres[$d->producto_id];
             $d->es_mio          = ($d->aprobusu_id == $user->id) ? 1 : 0;
+            /* Sin el permiso no se dibuja el icono de la tarja. */
+            $d->imprime_tarja   = ($aux_puedeTarja && $d->imprime_tarja) ? 1 : 0;
         }
 
         return response()->json(['data' => $datas]);

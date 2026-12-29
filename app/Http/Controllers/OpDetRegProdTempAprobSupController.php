@@ -900,11 +900,6 @@ class OpDetRegProdTempAprobSupController extends Controller
                     $respData['opdetregprod_id']     = $opdetregprod->id;
                     $respData['opdetregprod_codigo'] = $opdetregprod->codigo;
                     $respData['es_ultima_etapa'] = $esUltimaEtapa ? 1 : 0;
-                    /* Si la etapa emite tarja de pallet: lo decide la bandera de
-                       configuracion, no el nombre de la etapa. La pantalla lo usa
-                       para mostrar el boton de tarja junto al de la etiqueta. */
-                    $aux_apsucTarja = optional($opdetregprod->opdet)->areaproduccionsucetapaprod;
-                    $respData['imprime_tarja'] = ($aux_apsucTarja && $aux_apsucTarja->imprime_tarja) ? 1 : 0;
                 }
                 return response()->json($respData);
 
