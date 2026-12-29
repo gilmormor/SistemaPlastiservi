@@ -455,3 +455,12 @@
         </div>
     </div>
 </div>
+
+{{-- Modal de la etiqueta del lote de produccion. La pantalla ya tenia el
+     enlace "Ver etiqueta" en cada lote recibido (verEtiquetaEtapaConPermiso en
+     general.js), pero no traia el modal: se validaba el permiso y despues el
+     clic no hacia nada, porque el modal('show') caia sobre una seleccion
+     vacia. Este parcial arrastra tambien el modal de la tarja de pallet.
+     Se incluye aqui, al final del parcial del formulario, igual que en
+     despachoord/form y despachosol/form. --}}
+@include('generales.modaletiquetaetapa')

@@ -953,8 +953,17 @@ class OpDetRegProdTempAprobSupController extends Controller
            'ver-etiqueta-regprod', no el permiso del modulo del supervisor. Hoy
            solo la abre listaropdet.js, pero si manana la enlaza una pantalla de
            produccion o de bodega no hay que volver a tocar esto. */
-        can('ver-etiqueta-regprod');
+        if (can('ver-etiqueta-regprod', false) !== true) {
+            return $this->hojaNoDisponible('No tiene permiso para ver la etiqueta del lote.');
+        }
         $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
+
+        /* Acotado a las sucursales del usuario, igual que etiquetaEtapa(). */
+        $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+        if (!in_array((int) $produccion->sucursal_id, array_map('intval', $aux_sucursales))) {
+            return $this->hojaNoDisponible('Este lote no pertenece a sus sucursales.');
+        }
+
         $opdet = $produccion->opdet;
         $op    = $opdet->op;
         $otdet = $op->otdet;
@@ -1010,8 +1019,24 @@ class OpDetRegProdTempAprobSupController extends Controller
            el mismo que valida verEtiquetaEtapaConPermiso() en general.js antes de
            abrir el modal; exigir aqui el del supervisor dejaba el iframe con el
            mensaje de 'no tienes permisos' aunque el modal si hubiera abierto. */
-        can('ver-etiqueta-regprod');
+        /* can() con redirect NO detiene la ejecucion: el redirect se pierde y
+           el codigo sigue, asi que un usuario sin permiso recibia la etiqueta
+           igual. Hay que comprobarlo con return propio. */
+        if (can('ver-etiqueta-regprod', false) !== true) {
+            return $this->hojaNoDisponible('No tiene permiso para ver la etiqueta del lote.');
+        }
         $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
+
+        /* Un permiso no abre TODOS los lotes: la etiqueta lleva cliente,
+           producto y kilos, asi que se acota a las sucursales del usuario.
+           Sin esto bastaba cambiar el id en la direccion para leer el lote de
+           otra sucursal. Mismo criterio que tarjaPallet() y que las pantallas
+           de CC (commit c0747373). */
+        $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+        if (!in_array((int) $produccion->sucursal_id, array_map('intval', $aux_sucursales))) {
+            return $this->hojaNoDisponible('Este lote no pertenece a sus sucursales.');
+        }
+
         $opdet = $produccion->opdet;
         $op    = $opdet->op;
         $otdet = $op->otdet;
@@ -1127,7 +1152,7 @@ class OpDetRegProdTempAprobSupController extends Controller
      * Se devuelve HTML y no un json ni un redirect: esta ruta se abre dentro de
      * un iframe, donde un redirect no se ve y un json saldria como texto crudo.
      */
-    private function tarjaNoDisponible($mensaje, $detalle = '')
+    private function hojaNoDisponible($mensaje, $detalle = '')
     {
         return response(
             '<html><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
@@ -1147,7 +1172,7 @@ class OpDetRegProdTempAprobSupController extends Controller
            redirect()->send(), que NO detiene la ejecucion -el metodo seguiria y
            la hoja viajaria en el cuerpo detras del 302-. */
         if (can('ver-tarja-regprod', false) !== true) {
-            return $this->tarjaNoDisponible('No tiene permiso para ver la tarja de pallet.');
+            return $this->hojaNoDisponible('No tiene permiso para ver la tarja de pallet.');
         }
 
         $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
@@ -1158,7 +1183,7 @@ class OpDetRegProdTempAprobSupController extends Controller
            Mismo criterio que las pantallas de CC (commit c0747373). */
         $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
         if (!in_array((int) $produccion->sucursal_id, array_map('intval', $aux_sucursales))) {
-            return $this->tarjaNoDisponible('Este lote no pertenece a sus sucursales.');
+            return $this->hojaNoDisponible('Este lote no pertenece a sus sucursales.');
         }
         $opdet = $produccion->opdet;
         $op    = $opdet->op;
@@ -1174,7 +1199,7 @@ class OpDetRegProdTempAprobSupController extends Controller
             /* El nombre se resuelve ANTES de componer el mensaje: aqui $apsuc
                puede ser null, y encadenar ->etapaprod sobre null avisa en PHP 8. */
             $aux_nombreEtapa = $apsuc ? ($apsuc->etapaprod->nombre ?? 'sin etapa') : 'sin etapa';
-            return $this->tarjaNoDisponible(
+            return $this->hojaNoDisponible(
                 'Esta etapa no emite tarja de pallet.',
                 'Etapa: ' . $aux_nombreEtapa . '. Se habilita marcando la casilla '
                 . 'Tarja en Etapas por area de produccion.'
