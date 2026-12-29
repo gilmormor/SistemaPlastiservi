@@ -39,6 +39,14 @@
                 <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
                     <i class="fa fa-times"></i> Cerrar
                 </button>
+                {{-- Tarja de pallet: sale OCULTO y solo lo muestra
+                     verEtiquetaEtapaConPermiso() cuando quien abre el modal pasa
+                     el cuarto parametro. Las pantallas que ya llamaban a esa
+                     funcion no lo pasan, asi que para ellas nada cambia. --}}
+                <button type="button" class="btn btn-success btn-sm" id="btnTarjaPallet"
+                        style="display:none;" onclick="verTarjaPalletDesdeEtiqueta()">
+                    <i class="fa fa-file-text-o"></i> Ver tarja
+                </button>
                 <button type="button" class="btn btn-primary btn-sm" onclick="imprimirEtiquetaEtapa()">
                     <i class="fa fa-print"></i> Imprimir etiqueta
                 </button>

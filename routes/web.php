@@ -1972,6 +1972,9 @@ Route::post('opdetregprodtempaprobsup/aprob/{id}', 'OpDetRegProdTempAprobSupCont
 Route::get('opdetregprodtempaprobsup/{id}/bodegas', 'OpDetRegProdTempAprobSupController@getBodegasParaTemp')->name('opdetregprodtempaprobsup_bodegas');
 Route::get('opdetregprodtempaprobsup/etiqueta-bodega/{opdetregprod_id}', 'OpDetRegProdTempAprobSupController@etiquetaBodega')->name('opdetregprodtempaprobsup_etiqueta_bodega');
 Route::get('opdetregprodtempaprobsup/etiqueta-etapa/{opdetregprod_id}', 'OpDetRegProdTempAprobSupController@etiquetaEtapa')->name('opdetregprodtempaprobsup_etiqueta_etapa');
+/* Tarja de pallet (hoja carta) de un registro aprobado. Solo la emiten las
+   etapas con areaproduccionsucetapaprod.imprime_tarja encendido. */
+Route::get('opdetregprodtempaprobsup/tarja-pallet/{opdetregprod_id}', 'OpDetRegProdTempAprobSupController@tarjaPallet')->name('opdetregprodtempaprobsup_tarja_pallet');
 
 // Dentro de tu grupo de rutas autenticadas
 Route::group(['middleware' => ['auth']], function () {

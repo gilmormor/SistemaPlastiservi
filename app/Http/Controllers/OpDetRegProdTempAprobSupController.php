@@ -900,6 +900,11 @@ class OpDetRegProdTempAprobSupController extends Controller
                     $respData['opdetregprod_id']     = $opdetregprod->id;
                     $respData['opdetregprod_codigo'] = $opdetregprod->codigo;
                     $respData['es_ultima_etapa'] = $esUltimaEtapa ? 1 : 0;
+                    /* Si la etapa emite tarja de pallet: lo decide la bandera de
+                       configuracion, no el nombre de la etapa. La pantalla lo usa
+                       para mostrar el boton de tarja junto al de la etiqueta. */
+                    $aux_apsucTarja = optional($opdetregprod->opdet)->areaproduccionsucetapaprod;
+                    $respData['imprime_tarja'] = ($aux_apsucTarja && $aux_apsucTarja->imprime_tarja) ? 1 : 0;
                 }
                 return response()->json($respData);
 
@@ -1092,6 +1097,138 @@ class OpDetRegProdTempAprobSupController extends Controller
             'productoNombre','producto_id', 'operarioNombre', 'maquina',
             'maquinaNombre', 'proximaEtapaNombre', 'empresaNombre', 'clienteNombre',
             'aptoAlimento'
+        ));
+    }
+
+    /**
+     * Tarja de pallet (hoja carta) de un registro de produccion aprobado.
+     *
+     * Que es: la hoja que acompana al pallet con los datos que el operario
+     * capturo en los campos adicionales de la etapa (peso neto, scrap, sacos,
+     * unidades...). No reemplaza a la etiqueta de etapa: la etiqueta se pega
+     * al paquete y la leen bodega, CC y despacho; la tarja va en el pallet.
+     *
+     * Por que NO se decide por el nombre de la etapa: la emite la etapa que
+     * tenga encendida la bandera areaproduccionsucetapaprod.imprime_tarja. Hoy
+     * es solo Sellado, pero manana se marca otra en el mantenedor y funciona
+     * sin tocar codigo. Tampoco sirve "tiene campos guardados": Materias
+     * primas guarda el lote de la MP y no corresponde emitirle una hoja carta.
+     *
+     * Los campos NO van escritos en la vista: se leen de etapaprod_campo con su
+     * valor en opdetregprod_campoval. Si manana se configura un campo nuevo,
+     * sale en la tarja solo.
+     */
+    /**
+     * Respuesta cuando la tarja no se puede mostrar.
+     *
+     * Se devuelve HTML y no un json ni un redirect: esta ruta se abre dentro de
+     * un iframe, donde un redirect no se ve y un json saldria como texto crudo.
+     */
+    private function tarjaNoDisponible($mensaje, $detalle = '')
+    {
+        return response(
+            '<html><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            . '<strong>' . e($mensaje) . '</strong>'
+            . ($detalle ? '<br><br>' . e($detalle) : '')
+            . '</body></html>'
+        );
+    }
+
+    public function tarjaPallet($opdetregprod_id)
+    {
+        /* Permiso propio y no el del supervisor: la tarja la va a abrir tambien
+           quien solo consulta (registro de produccion, trazabilidad), igual que
+           pasa con 'ver-etiqueta-regprod'.
+
+           can(..., false) y return propio: can() con redirect hace
+           redirect()->send(), que NO detiene la ejecucion -el metodo seguiria y
+           la hoja viajaria en el cuerpo detras del 302-. */
+        if (can('ver-tarja-regprod', false) !== true) {
+            return $this->tarjaNoDisponible('No tiene permiso para ver la tarja de pallet.');
+        }
+
+        $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
+
+        /* Un permiso no abre TODOS los lotes: la tarja lleva cliente, producto y
+           kilos, asi que se acota a las sucursales del usuario. Sin esto bastaba
+           cambiar el id en la direccion para leer el pallet de otra sucursal.
+           Mismo criterio que las pantallas de CC (commit c0747373). */
+        $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+        if (!in_array((int) $produccion->sucursal_id, array_map('intval', $aux_sucursales))) {
+            return $this->tarjaNoDisponible('Este lote no pertenece a sus sucursales.');
+        }
+        $opdet = $produccion->opdet;
+        $op    = $opdet->op;
+        $otdet = $op->otdet;
+        $ot    = $otdet->ot;
+
+        $apsuc = $opdet->areaproduccionsucetapaprod;
+
+        /* La guarda va aqui y no solo en el boton: un enlace no es un permiso.
+           Si la etapa no emite tarja, no se arma una hoja con los datos de otra
+           cosa; se avisa y se termina. */
+        if (!$apsuc || !$apsuc->imprime_tarja) {
+            /* El nombre se resuelve ANTES de componer el mensaje: aqui $apsuc
+               puede ser null, y encadenar ->etapaprod sobre null avisa en PHP 8. */
+            $aux_nombreEtapa = $apsuc ? ($apsuc->etapaprod->nombre ?? 'sin etapa') : 'sin etapa';
+            return $this->tarjaNoDisponible(
+                'Esta etapa no emite tarja de pallet.',
+                'Etapa: ' . $aux_nombreEtapa . '. Se habilita marcando la casilla '
+                . 'Tarja en Etapas por area de produccion.'
+            );
+        }
+
+        /* Campos adicionales de la etapa con el valor guardado para ESTE lote.
+           LEFT JOIN y no INNER: un campo configurado que el operario dejo en
+           blanco igual tiene que salir en la hoja, con la celda vacia, para que
+           se pueda anotar a mano. */
+        $campos = DB::select(
+            "SELECT ec.id, ec.etiqueta, ec.unidad, ec.tipo, ec.decimales, ec.orden,
+                    cv.valor
+               FROM etapaprod_campo ec
+               LEFT JOIN opdetregprod_campoval cv
+                      ON cv.etapaprod_campo_id = ec.id
+                     AND cv.opdetregprod_id = ?
+              WHERE ec.apsucetapaprod_id = ?
+                AND ec.deleted_at IS NULL
+              ORDER BY ec.orden, ec.id",
+            [$produccion->id, $apsuc->id]
+        );
+
+        // Operario que registro el lote
+        $aux_oper = \App\Models\Operario::find($produccion->operario_id);
+        $operarioNombre = $aux_oper ? $aux_oper->nombre : '—';
+
+        /* Maquina real del registro, con el mismo respaldo que usa la etiqueta:
+           si el lote no tiene maquina registrada se cae a la programada. */
+        $maquina = null;
+        $aux_maqreg = OpDetRegProdMaq::where('opdetregprod_id', $produccion->id)->first();
+        if ($aux_maqreg) {
+            $maquina = Maquina::find($aux_maqreg->maquina_id);
+        }
+        if (!$maquina && $opdet->opdetmaquina && $opdet->opdetmaquina->maquina) {
+            $maquina = $opdet->opdetmaquina->maquina;
+        }
+        $maquinaNombre = $maquina ? $maquina->nombre : '—';
+
+        $productoData   = Producto::atributosProducto($produccion->producto_id);
+        $productoNombre = $productoData['nombre'] ?? '—';
+        $producto_id    = $produccion->producto_id;
+
+        $clienteNombre = null;
+        if ($otdet->otdetnvdet && $otdet->otdetnvdet->notaventadetalle) {
+            $clienteNombre = $ot->cliente->razonsocial ?? null;
+        }
+
+        $etapaNombre   = $apsuc->etapaprod->nombre ?? '—';
+        $empresaNombre = optional(Empresa::first())->nombre ?? '';
+        $aptoAlimento  = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
+
+        return view('opdetregprodtempaprobsup.tarja-pallet', compact(
+            'produccion', 'opdet', 'op', 'otdet', 'ot',
+            'campos', 'etapaNombre', 'productoNombre', 'producto_id',
+            'operarioNombre', 'maquinaNombre', 'clienteNombre',
+            'empresaNombre', 'aptoAlimento'
         ));
     }
 

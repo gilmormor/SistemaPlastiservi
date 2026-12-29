@@ -91,6 +91,17 @@ $statusLabel = [
                        style="color:#2980b9;font-weight:600;" title="Ver etiqueta — Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}">
                         <i class="fa fa-tag"></i> {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}
                     </a>
+                    {{-- Tarja de pallet: solo en las etapas que la emiten
+                         (areaproduccionsucetapaprod.imprime_tarja). Se oculta el
+                         detalle de CC mientras se mira la tarja y vuelve al
+                         cerrarla, igual que hace el enlace de la etiqueta. --}}
+                    @if(!empty($loteRow['imprime_tarja']))
+                        <a href="javascript:void(0);" onclick="abrirTarjaPallet({{$loteRow['id']}},'modalCcLote')"
+                           style="color:#27ae60;font-weight:600;margin-left:6px;"
+                           title="Ver tarja de pallet — Lote {{\App\Models\OpDetRegProd::codigoDeId($loteRow['id'])}}">
+                            <i class="fa fa-file-text-o"></i>
+                        </a>
+                    @endif
                     @if($loteRow['es_lote_consultado'])
                         <span class="label label-info" style="font-size:9px;">consultado</span>
                     @endif

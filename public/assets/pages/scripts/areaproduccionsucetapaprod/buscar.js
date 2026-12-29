@@ -22,6 +22,7 @@ function encabezadoTablabuscar(){
                     <th title='Requiere capturar kg producidos'>Req Kg</th>
                     <th title='Requiere pasar por Control de Calidad'>Req CC</th>
                     <th title='Consume materia prima en esta etapa'>Usa MP</th>
+                    <th title='Emite tarja de pallet al aprobar el registro'>Tarja</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -64,6 +65,7 @@ function configurarTablabuscar(nombreTabla,url,serverSide) {
             {data: 'requiere_kg'},
             {data: 'requiere_cc'},
             {data: 'usa_matprima'},
+            {data: 'imprime_tarja'},
             {data: 'updatednum_at'}
         ],
 		"language": {
@@ -106,12 +108,19 @@ function configurarTablabuscar(nombreTabla,url,serverSide) {
                 `<input type="checkbox" id="usa_matprima${data.id}" ${data.usa_matprima == 1 ? 'checked' : ''} style="transform:scale(1.3);" data-rowid="${data.id}"/>`
             );
 
-            // Col 8: Acción — botón oculto, se muestra al detectar cambio en la fila
+            /* Col 8: Tarja (checkbox). Decide si esta etapa emite la tarja de
+               pallet; la unica etapa que hoy la necesita es Sellado, pero se
+               marca aqui y no se deduce del nombre de la etapa. */
+            $('td', row).eq(8).html(
+                `<input type="checkbox" id="imprime_tarja${data.id}" ${data.imprime_tarja == 1 ? 'checked' : ''} style="transform:scale(1.3);" data-rowid="${data.id}"/>`
+            );
+
+            // Col 9: Acción — botón oculto, se muestra al detectar cambio en la fila
             aux_text =
                 `<a name="savefed${data.id}" id="savefed${data.id}" class="btn-accion-tabla btn-sm tooltipsC savefed" title="Guardar" onclick="saveordenetapaprod(${data.id},${data.updatednum_at})" updated_at="${data.updated_at}" style="display:none;">
                     <i class="fa fa-fw fa-save text-red"></i>
                 </a>`;
-            $('td', row).eq(8).html(aux_text);
+            $('td', row).eq(9).html(aux_text);
         }
     });
     // Aplicar el plugin numeric a los inputs dinámicos después de cada redibujado de la tabla
@@ -203,6 +212,8 @@ function saveordenetapaprod(id,updatednum_at){
                 unidadmedida_id : $("#unidadmedida_id" + id).val(),
                 orden           : $("#orden" + id).val(),
                 requiere_kg     : $("#requiere_kg" + id).is(':checked')  ? 1 : 0,
+                // Tarja de pallet: viaja junto a las demas banderas de la fila
+                imprime_tarja   : $("#imprime_tarja" + id).is(':checked') ? 1 : 0,
                 requiere_cc     : $("#requiere_cc" + id).is(':checked')  ? 1 : 0,
                 usa_matprima    : $("#usa_matprima" + id).is(':checked') ? 1 : 0,
                 updatednum_at   : updatednum_at,

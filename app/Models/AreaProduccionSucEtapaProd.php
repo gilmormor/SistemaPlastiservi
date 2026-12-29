@@ -21,6 +21,9 @@ class AreaProduccionSucEtapaProd extends Model
         'requiere_kg',
         'requiere_cc',
         'usa_matprima',
+        // Emite tarja de pallet al aprobar (hoy solo Sellado). Es configuracion
+        // y no codigo: asi la etapa que la necesite se marca en el mantenedor.
+        'imprime_tarja',
     ];
 
     /**

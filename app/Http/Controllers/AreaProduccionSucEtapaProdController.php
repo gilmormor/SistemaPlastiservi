@@ -59,6 +59,7 @@ class AreaProduccionSucEtapaProdController extends Controller
             areaproduccionsucetapaprod.requiere_kg,
             areaproduccionsucetapaprod.requiere_cc,
             areaproduccionsucetapaprod.usa_matprima,
+            areaproduccionsucetapaprod.imprime_tarja,
             (SELECT a2.unidadmedida_id
                FROM areaproduccionsucetapaprod a2
               WHERE a2.areaproduccionsuc_id = areaproduccionsucetapaprod.areaproduccionsuc_id
@@ -164,6 +165,9 @@ class AreaProduccionSucEtapaProdController extends Controller
         $AreaProduccionSucEtapaProd->requiere_kg     = $request->requiere_kg  ? 1 : 0;
         $AreaProduccionSucEtapaProd->requiere_cc     = $request->requiere_cc  ? 1 : 0;
         $AreaProduccionSucEtapaProd->usa_matprima    = $request->usa_matprima ? 1 : 0;
+        /* Tarja de pallet: igual que las tres banderas de arriba. Se guarda el
+           valor que llega del checkbox, nunca se deduce de la etapa. */
+        $AreaProduccionSucEtapaProd->imprime_tarja   = $request->imprime_tarja ? 1 : 0;
         $AreaProduccionSucEtapaProd->updated_at      = date("Y-m-d H:i:s");
         if($AreaProduccionSucEtapaProd->save()){
             return response()->json([

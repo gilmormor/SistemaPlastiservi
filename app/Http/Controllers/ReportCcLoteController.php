@@ -118,8 +118,14 @@ class ReportCcLoteController extends Controller
                 odrp.created_at,
                 oper.nombre AS operario_nombre,
                 maq.nombre  AS maquina_nombre,
-                um.nombre   AS unidadmedida_nombre
+                um.nombre   AS unidadmedida_nombre,
+                /* Si la etapa del lote emite tarja de pallet. Sale de la
+                   configuracion de la etapa por area, no del nombre de la
+                   etapa: ver areaproduccionsucetapaprod.imprime_tarja. */
+                COALESCE(apsuc.imprime_tarja, 0) AS imprime_tarja
             FROM opdetregprod odrp
+            LEFT JOIN opdet        od   ON od.id    = odrp.opdet_id
+            LEFT JOIN areaproduccionsucetapaprod apsuc ON apsuc.id = od.apsucetapaprod_id
             LEFT JOIN operario     oper ON oper.id  = odrp.operario_id
             LEFT JOIN unidadmedida um   ON um.id    = odrp.unidadmedidasal_id
             LEFT JOIN opdetmaquina odm  ON odm.opdet_id = odrp.opdet_id
@@ -251,6 +257,8 @@ class ReportCcLoteController extends Controller
             'muestras'            => $muestras,
             'cc_status'           => $ccStatus,
             'es_lote_consultado'  => ($lr->id == $loteId),
+            // Decide si la fila muestra el boton de tarja junto al de etiqueta
+            'imprime_tarja'       => (int) ($lr->imprime_tarja ?? 0),
         ];
     }
 }

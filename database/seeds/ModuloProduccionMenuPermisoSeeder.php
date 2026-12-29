@@ -129,6 +129,10 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             ['Eliminar Param CC por Etapa', 'eliminar-ccparam-apsucetapaprod'],
             ['Ver PDF Muestra CC', 'ver-pdf-muestra-cc'],
             ['Ver Etiqueta Registro Producción', 'ver-etiqueta-regprod'],
+            // Tarja de pallet: permiso aparte del de la etiqueta. Son dos
+            // documentos distintos y no todos los que ven la etiqueta en
+            // despacho o inventario tienen por que imprimir la tarja.
+            ['Ver Tarja de Pallet', 'ver-tarja-regprod'],
             ['Supervisar CC Muestras', 'supervisar-ccregistmuestra'],
             ['Listar CC Desbloqueo Muestras', 'listar-cc-muestra-desbloqueo'],
             ['Guardar CC Desbloqueo Muestras', 'guardar-cc-muestra-desbloqueo'],
@@ -286,6 +290,7 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             'editar-ccparam', 'guardar-ccparam', 'eliminar-ccparam', 'listar-ccparam', 'actualizar-ccparam',
             'listar-ccparam-apsucetapaprod', 'guardar-ccparam-apsucetapaprod', 'actualizar-ccparam-apsucetapaprod',
             'eliminar-ccparam-apsucetapaprod', 'ver-pdf-muestra-cc', 'ver-etiqueta-regprod',
+            'ver-tarja-regprod',
             'supervisar-ccregistmuestra', 'listar-cc-muestra-desbloqueo', 'guardar-cc-muestra-desbloqueo',
             'listar-reporte-cc-muestra', 'reporte-cc-lote',
             // Faltaba: se creaba en seedPermisos() pero no se vinculaba a ningun rol,

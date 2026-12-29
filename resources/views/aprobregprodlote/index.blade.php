@@ -314,5 +314,7 @@ Aprobar Reg Prod x Lote
 @include('generales.modalpdf')
 @include('generales.verpdf')
 @include('generales.modaletiquetaetapa')
+{{-- Modal tarja de pallet (verTarjaPalletConPermiso / abrirTarjaPallet en general.js) --}}
+@include('generales.modaltarjapallet')
 @include('generales.buscarproductobd')
 @endsection

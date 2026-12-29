@@ -246,8 +246,17 @@ function cargarUltimos() {
                    + (f.es_mio == 1 ? ' <span class="label label-success" style="font-size:10px;">yo</span>' : '')
                    + '</td>'
                    + '<td><a class="btn-accion-tabla btn-sm tooltipsC" title="Ver etiqueta del lote ' + (f.lote_codigo || f.lote_id) + '"'
-                   + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-regprod\')">'
-                   + '<i class="fa fa-fw fa-tag"></i></a></td>'
+                   + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-regprod\', \'\', ' + (f.imprime_tarja == 1 ? 1 : 0) + ')">'
+                   + '<i class="fa fa-fw fa-tag"></i></a>'
+                   /* Segundo icono SOLO si la etapa emite tarja: desde aqui se
+                      reimprime sin tener que volver a aprobar nada, que es lo
+                      que hacia falta cuando se cerraba el aviso del momento. */
+                   + (f.imprime_tarja == 1
+                        ? ' <a class="btn-accion-tabla btn-sm tooltipsC" title="Imprimir tarja de pallet del lote ' + (f.lote_codigo || f.lote_id) + '"'
+                          + ' onclick="abrirTarjaPallet(' + f.lote_id + ')">'
+                          + '<i class="fa fa-fw fa-file-text-o text-green"></i></a>'
+                        : '')
+                   + '</td>'
                    + '</tr>';
             }
             $('#tbody-ultimos').html(h);
@@ -652,6 +661,15 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                         if (value) {
                             $('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
                             $('#ifrEtiquetaEtapa').attr('src', '/opdetregprodtempaprobsup/etiqueta-etapa/' + respuesta.opdetregprod_id);
+                            /* Si la etapa emite tarja, el modal muestra tambien el
+                               boton para imprimirla. NO se agrega una segunda
+                               pregunta: en un turno se aprueban varios lotes
+                               seguidos y serian dos clics por cada uno. */
+                            if (respuesta.imprime_tarja == 1) {
+                                $('#btnTarjaPallet').data('lote', respuesta.opdetregprod_id).show();
+                            } else {
+                                $('#btnTarjaPallet').removeData('lote').hide();
+                            }
                             $('#modalEtiquetaEtapa').modal('show');
                         }
                     });

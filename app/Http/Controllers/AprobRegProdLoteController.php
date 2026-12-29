@@ -156,10 +156,15 @@ class AprobRegProdLoteController extends Controller
                     ep.nombre AS etapaprod_nombre,
                     oper.nombre AS operario_nombre,
                     usu.nombre AS aprobo_nombre,
-                    odrp.aprobusu_id
+                    odrp.aprobusu_id,
+                    /* Si la etapa emite tarja de pallet. Es configuracion de la
+                       etapa por area, no el nombre de la etapa: ver
+                       areaproduccionsucetapaprod.imprime_tarja. */
+                    COALESCE(apsuc.imprime_tarja, 0) AS imprime_tarja
                FROM opdetregprod odrp
                INNER JOIN etapaprod ep  ON ep.id = odrp.etapaprod_id
                INNER JOIN opdet         ON opdet.id = odrp.opdet_id
+               LEFT  JOIN areaproduccionsucetapaprod apsuc ON apsuc.id = opdet.apsucetapaprod_id
                LEFT  JOIN op            ON op.id  = opdet.op_id
                LEFT  JOIN otdet otd     ON otd.id = op.otdet_id
                LEFT  JOIN operario oper ON oper.id = odrp.operario_id
