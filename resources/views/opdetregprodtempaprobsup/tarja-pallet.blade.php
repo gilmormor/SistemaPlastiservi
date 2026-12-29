@@ -119,9 +119,12 @@
         </tr>
     </table>
 
-    {{-- Solo si hay texto: si el producto no tiene materia prima declarada en su
-         acuerdo tecnico, el recuadro saldria con borde y sin nada dentro. --}}
-    @if($aptoAlimento)
+    {{-- La aptitud sale SOLO cuando esta definida. Si el producto no tiene
+         materia prima declarada en su acuerdo tecnico, textoAptoAlimento()
+         devuelve 'SIN DEFINIR': un recuadro que no informa nada y que en una
+         hoja que se cuelga del pallet solo distrae. El 'APTO' y el 'NO APTO'
+         si se imprimen, que es lo que Control de Calidad necesita ver. --}}
+    @if($aptoAlimento && $aptoAlimento !== 'SIN DEFINIR')
         <div class="apto">{{ $aptoAlimento }}</div>
     @endif
 

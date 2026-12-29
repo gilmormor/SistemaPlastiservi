@@ -134,6 +134,12 @@
                 @endif
                 {{-- Aptitud para contacto con alimentos (pedido de Control de Calidad).
                      El color distingue de un vistazo apto / no apto / sin definir. --}}
+                {{-- La aptitud se imprime SOLO cuando esta definida: 'SIN DEFINIR' es
+                     la respuesta de textoAptoAlimento() cuando el producto no tiene
+                     materia prima declarada en su acuerdo tecnico, y en una etiqueta
+                     del tamano de esta ocupa una linea sin decir nada. El APTO y el
+                     NO APTO siguen saliendo, que es lo que pidio Control de Calidad. --}}
+                @if($aptoAlimento && $aptoAlimento !== 'SIN DEFINIR')
                 <tr>
                     <td colspan="2" style="padding-top:2px;">
                         <strong style="font-size:7pt; {{ $aptoAlimento === 'APTO PARA CONTACTO CON ALIMENTOS' ? 'color:#1b6e3f;' : ($aptoAlimento === 'NO APTO PARA CONTACTO CON ALIMENTOS' ? 'color:#9c2b21;' : 'color:#777;') }}">
@@ -141,6 +147,7 @@
                         </strong>
                     </td>
                 </tr>
+                @endif
                 <tr>
                     <td>Lote:</td>
                     {{-- Codigo de lote completo OT-OP-Lote (accessor del modelo). --}}
