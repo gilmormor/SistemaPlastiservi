@@ -2,11 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="lote-codigo" content="{{ $produccion->codigo }}">
-    {{-- Lo lee general.js al cargarse el iframe para mostrar u ocultar el boton
-         "Imprimir tarja" del pie del modal. Va aqui y no como parametro de quien abre
-         la etiqueta: asi el boton aparece en todas las pantallas que la muestran
-         sin tener que tocarlas una por una. --}}
+    {{-- Los lee general.js al cargarse el iframe, para mostrar u ocultar el
+         boton "Ver tarja" del pie del modal y saber que lote pedir. --}}
     <meta name="imprime-tarja" content="{{ $imprimeTarja ?? 0 }}">
     <meta name="lote-id" content="{{ $produccion->id }}">
     <meta name="lote-codigo" content="{{ $produccion->codigo }}">

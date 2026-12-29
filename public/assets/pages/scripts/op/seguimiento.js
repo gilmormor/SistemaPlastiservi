@@ -754,9 +754,10 @@ function imprimirEtiquetaEtapa() {
     }
 }
 
-$(document).on('hidden.bs.modal', '#modalEtiquetaEtapa', function () {
-    $('#ifrEtiquetaEtapa').attr('src', 'about:blank');
-});
+/* El cierre de este modal lo maneja general.js, que ademas de limpiar el
+   iframe distingue el cierre de verdad del cierre temporal para mostrar la
+   tarja de pallet. Habia aqui una copia reducida que limpiaba siempre: al
+   volver de la tarja la etiqueta aparecia en blanco y sin su boton. */
 
 // ── Toggle colapsar / expandir Trazabilidad Despacho ──────────────────────────
 $(document).on('click', '.btn-traz-toggle', function () {

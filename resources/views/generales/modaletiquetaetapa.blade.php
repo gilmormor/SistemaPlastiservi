@@ -39,25 +39,27 @@
                 <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">
                     <i class="fa fa-times"></i> Cerrar
                 </button>
-                {{-- Tarja de pallet: sale OCULTO. Lo muestra etiquetaEtapaCargada()
-                     de general.js al terminar de cargar la etiqueta, leyendo el
-                     <meta imprime-tarja> que la propia hoja trae. Asi el boton
-                     aparece en cualquier pantalla que muestre la etiqueta, sin
-                     que cada una tenga que saber si el lote lleva tarja. --}}
-                <button type="button" class="btn btn-success btn-sm" id="btnTarjaPallet"
-                        style="display:none;" onclick="imprimirTarjaPallet()">
-                    <i class="fa fa-file-pdf-o"></i> Ver tarja
-                </button>
                 <button type="button" class="btn btn-primary btn-sm" onclick="imprimirEtiquetaEtapa()">
                     <i class="fa fa-print"></i> Imprimir etiqueta
+                </button>
+                {{-- Tarja de pallet, a la derecha de "Imprimir etiqueta". Sale
+                     OCULTO y lo muestra etiquetaEtapaCargada() al terminar de
+                     cargar la etiqueta, leyendo el <meta imprime-tarja> que la
+                     propia hoja trae. Asi aparece en CUALQUIER pantalla que
+                     muestre la etiqueta, sin que cada una tenga que saber si el
+                     lote lleva tarja. --}}
+                <button type="button" class="btn btn-success btn-sm" id="btnTarjaPallet"
+                        style="display:none;" onclick="verTarjaPalletDesdeEtiqueta()">
+                    <i class="fa fa-file-text-o"></i> Ver tarja
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-{{-- El iframe de la TARJA viaja con el modal de la etiqueta: el boton
-     "Imprimir tarja" del pie de arriba lo usa, y asi toda pantalla que ya
-     mostraba la etiqueta puede imprimir la tarja sin tocarla una por una. Si
-     el lote no es de una etapa que emita tarja, el boton no se muestra. --}}
+{{-- El modal de la tarja viaja CON el de la etiqueta y no se incluye suelto en
+     cada pantalla: el boton "Ver tarja" del pie lo necesita, y antes solo 3 de
+     las 20 vistas que muestran la etiqueta lo traian, asi que en las otras 17
+     el boton no podia aparecer. Como este parcial esta incluido una sola vez
+     por pagina, los ids siguen siendo unicos. --}}
 @include('generales.modaltarjapallet')

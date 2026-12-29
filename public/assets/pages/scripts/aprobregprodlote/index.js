@@ -252,9 +252,9 @@ function cargarUltimos() {
                       reimprime sin tener que volver a aprobar nada, que es lo
                       que hacia falta cuando se cerraba el aviso del momento. */
                    + (f.imprime_tarja == 1
-                        ? ' <a class="btn-accion-tabla btn-sm tooltipsC" title="Ver tarja de pallet del lote ' + (f.lote_codigo || f.lote_id) + '"'
-                          + ' onclick="abrirTarjaPallet(' + f.lote_id + ', \'\', \'' + (f.lote_codigo || f.lote_id) + '\')">'
-                          + '<i class="fa fa-fw fa-file-pdf-o text-green"></i></a>'
+                        ? ' <a class="btn-accion-tabla btn-sm tooltipsC" title="Imprimir tarja de pallet del lote ' + (f.lote_codigo || f.lote_id) + '"'
+                          + ' onclick="abrirTarjaPallet(' + f.lote_id + ')">'
+                          + '<i class="fa fa-fw fa-file-text-o text-green"></i></a>'
                         : '')
                    + '</td>'
                    + '</tr>';
@@ -661,11 +661,12 @@ function enviarAprobacion(id, staaprob, obs, invbodega_id) {
                         if (value) {
                             $('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
                             $('#ifrEtiquetaEtapa').attr('src', '/opdetregprodtempaprobsup/etiqueta-etapa/' + respuesta.opdetregprod_id);
-                            /* El boton de la tarja lo decide la propia etiqueta al
-                               cargar (meta imprime-tarja): no hay que avisarlo
-                               desde aqui. Tampoco se agrega una segunda pregunta:
-                               en un turno se aprueban varios lotes seguidos y
-                               serian dos clics por cada uno. */
+                            /* El boton "Ver tarja" no se decide aqui: lo pone
+                               etiquetaEtapaCargada() al cargar la etiqueta,
+                               leyendo el <meta> que ella trae. Una sola regla
+                               para todas las pantallas. NO se agrega una segunda
+                               pregunta: en un turno se aprueban varios lotes
+                               seguidos y serian dos clics por cada uno. */
                             $('#modalEtiquetaEtapa').modal('show');
                         }
                     });

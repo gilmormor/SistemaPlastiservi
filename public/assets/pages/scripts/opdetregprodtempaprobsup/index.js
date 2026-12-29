@@ -324,10 +324,10 @@ function ajaxRequest(data,url,funcion) {
 								// (no abrir una pestaña/ventana nueva del navegador).
 								$('#modalEtiquetaId').text('#' + respuesta.opdetregprod_id);
 								$('#ifrEtiquetaEtapa').attr('src', urlEtiqueta);
-								/* El boton de la tarja lo decide la propia etiqueta al
-								   cargar (meta imprime-tarja), asi que aqui no hay nada
-								   que avisar: sirve para esta pantalla y para cualquier
-								   otra que muestre la etiqueta. */
+								/* El boton "Ver tarja" no se decide aqui: lo pone
+								   etiquetaEtapaCargada() al cargar la etiqueta,
+								   leyendo el <meta> que ella trae. Una sola regla
+								   para todas las pantallas. */
 								$('#modalEtiquetaEtapa').modal('show');
 							}
 						});

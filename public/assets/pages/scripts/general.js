@@ -1673,9 +1673,10 @@ function verEtiquetaEtapaConPermiso(opdetregprod_id, aux_slug, aux_venmodant) {
                 }
                 $('#modalEtiquetaId').text('#' + opdetregprod_id);
                 $('#ifrEtiquetaEtapa').attr('src', '/opdetregprodtempaprobsup/etiqueta-etapa/' + opdetregprod_id);
-                /* El boton de la tarja NO se decide aqui: lo decide la propia
-                   etiqueta, que trae un <meta name="imprime-tarja">. Se oculta
-                   mientras carga y el handler de abajo lo muestra si corresponde. */
+                /* Oculto mientras carga: si el lote anterior llevaba tarja, el
+                   boton no puede quedar visible con SU id mientras se dibuja la
+                   etiqueta del siguiente. Lo vuelve a mostrar
+                   etiquetaEtapaCargada() si corresponde. */
                 $('#btnTarjaPallet').removeData('lote').hide();
                 $('#modalEtiquetaEtapa').modal('show');
             } else {
@@ -1690,54 +1691,6 @@ function verEtiquetaEtapaConPermiso(opdetregprod_id, aux_slug, aux_venmodant) {
     });
 }
 
-/* Al terminar de cargar la etiqueta dentro del iframe, se lee el <meta
-   imprime-tarja> que trae la propia hoja y se muestra -o no- el boton
-   "Imprimir tarja" del pie del modal. Asi el boton aparece en CUALQUIER pantalla que
-   muestre la etiqueta, sin que cada una tenga que saber si el lote lleva tarja
-   ni hacer una consulta aparte. Si el modal de la tarja no esta en la pagina,
-   el boton no se muestra: no serviria de nada. */
-function etiquetaEtapaCargada() {
-    var $btn = $('#btnTarjaPallet');
-    /* Sin el iframe de la tarja el boton no sirve de nada: no se muestra. */
-    if ($btn.length === 0 || $('#ifrTarjaPallet').length === 0) { return; }
-    var aux_tarja = 0, aux_lote = '', aux_cod = '';
-    try {
-        var doc = this.contentDocument || (this.contentWindow && this.contentWindow.document);
-        if (doc) {
-            var m1 = doc.querySelector('meta[name="imprime-tarja"]');
-            var m2 = doc.querySelector('meta[name="lote-id"]');
-            /* El codigo OT-OP-Lote es lo que el usuario reconoce; el id solo
-               sirve para pedir el PDF. Se lee para titular el modal. */
-            var m3 = doc.querySelector('meta[name="lote-codigo"]');
-            aux_tarja = (m1 && m1.getAttribute('content') == '1') ? 1 : 0;
-            aux_lote  = m2 ? m2.getAttribute('content') : '';
-            aux_cod   = m3 ? m3.getAttribute('content') : '';
-        }
-    } catch (e) {
-        /* La etiqueta se sirve del mismo origen, asi que esto no deberia pasar;
-           si pasara, el boton simplemente no aparece y la etiqueta sigue igual. */
-        aux_tarja = 0;
-    }
-    if (aux_tarja && aux_lote) {
-        $btn.data('lote', aux_lote).data('codigo', aux_cod).show();
-    } else {
-        $btn.removeData('lote').removeData('codigo').hide();
-    }
-}
-
-/* El enganche va directo sobre el iframe y NO delegado en document: el evento
-   'load' no burbujea, asi que una delegacion nunca se dispararia. Se hace una
-   sola vez con el DOM listo -el iframe vive en el parcial, que ya esta en la
-   pagina- y vale para todas las aperturas, vengan de donde vengan: tanto de
-   verEtiquetaEtapaConPermiso() como de las pantallas que asignan el src
-   directamente despues de aprobar. */
-$(function () {
-    var ifr = document.getElementById('ifrEtiquetaEtapa');
-    if (ifr) {
-        $(ifr).off('load.tarja').on('load.tarja', etiquetaEtapaCargada);
-    }
-});
-
 // Imprimir etiqueta de etapa desde el iframe del modal (disponible globalmente)
 if (typeof imprimirEtiquetaEtapa === 'undefined') {
     function imprimirEtiquetaEtapa() {
@@ -1751,24 +1704,27 @@ if (typeof imprimirEtiquetaEtapa === 'undefined') {
 
 /* ------------------------------------------------- tarja de pallet (carta) */
 
-/* Ver la tarja de pallet de un lote: se abre el PDF en un visor dentro de un
-   modal y el usuario imprime desde ahi. NO se manda a imprimir sola: hacerlo
-   desde un iframe escondido salia en blanco, porque un iframe sin tamano no
-   deja calcular la hoja y uno oculto no se pinta.
+/* Ver la tarja de pallet de un lote en su propio modal, con validacion de
+   permiso. Mismo patron que verEtiquetaEtapaConPermiso(), pero con modal
+   propio: la tarja es hoja carta y no cabe en el de la etiqueta, que mide
+   440px porque contiene una etiqueta termica.
 
    aux_venmodant: id de un modal anterior a ocultar mientras se ve la tarja; se
    restaura al cerrar. Se guarda en #venmodanttarja y NO en #venmodant, que ya
    lo ocupa el modal de la etiqueta: si la tarja se abre desde la etiqueta, los
-   dos niveles tienen que poder volver cada uno al suyo.
-
-   El permiso lo vuelve a comprobar el servidor al servir el PDF: tener el
-   boton a la vista no es un permiso. */
-function verTarjaPallet(opdetregprod_id, aux_venmodant, aux_codigo) {
+   dos niveles tienen que poder volver cada uno al suyo. */
+function verTarjaPalletConPermiso(opdetregprod_id, aux_venmodant) {
     if (!opdetregprod_id) { return; }
+    /* Si la pagina no incluyo el modal de la tarja, NO se oculta nada: el
+       modal('show') sobre una seleccion vacia no hace nada, el modal padre
+       quedaria escondido para siempre -nadie dispara su hidden.bs.modal- y la
+       pantalla se queda en blanco con el fondo oscuro encima. Hoy solo lo usan
+       vistas que si lo incluyen, pero hay 18 que incluyen el de la etiqueta y
+       no este. */
     if ($('#modalTarjaPallet').length === 0) {
         swal({
             title: 'No se puede mostrar la tarja',
-            text:  'Esta pantalla no tiene habilitada la tarja de pallet.',
+            text:  'Esta pantalla no tiene habilitada la vista de tarja de pallet.',
             icon:  'error',
             buttons: { confirm: 'Cerrar' }
         });
@@ -1781,39 +1737,40 @@ function verTarjaPallet(opdetregprod_id, aux_venmodant, aux_codigo) {
         type: 'POST',
         data: { slug: 'ver-tarja-regprod', _token: csrf },
         success: function (respuesta) {
-            if (!respuesta.resp) {
+            if (respuesta.resp) {
+                /* El campo oculto puede no existir en la pagina: se crea al vuelo
+                   para no obligar a cada vista a declararlo. */
+                if ($("#venmodanttarja").length === 0) {
+                    $('body').append('<input type="hidden" id="venmodanttarja" value="">');
+                }
+                $("#venmodanttarja").val("");
+                if (aux_venmodant !== "" && $("#" + aux_venmodant).length) {
+                    /* Se marca que la etiqueta se cierra SOLO para dejar ver la
+                       tarja: sin la marca, su hidden.bs.modal creeria que el
+                       usuario la cerro, borraria el iframe y restauraria el
+                       modal de mas abajo; al cerrar la tarja la etiqueta ya no
+                       estaria, ni su contenido.
+                       Se pone AQUI y no antes de pedir el permiso: si el permiso
+                       se deniega o el ajax falla, la etiqueta se queda abierta y
+                       marcada, y su cierre siguiente se tragaria la limpieza y
+                       la restauracion del modal de mas abajo. */
+                    if (aux_venmodant === 'modalEtiquetaEtapa') {
+                        $('#modalEtiquetaEtapa').data('abriendotarja', 1);
+                    }
+                    $("#" + aux_venmodant).modal('hide');
+                    $("#venmodanttarja").val(aux_venmodant);
+                }
+                $('#modalTarjaId').text(opdetregprod_id);
+                $('#ifrTarjaPallet').attr('src', '/opdetregprodtempaprobsup/tarja-pallet/' + opdetregprod_id);
+                $('#modalTarjaPallet').modal('show');
+            } else {
                 swal({
                     title: respuesta.mensaje,
                     text:  respuesta.mensaje2,
                     icon:  'error',
-                    buttons: { confirm: 'Cerrar' }
+                    buttons: { confirm: "Cerrar" }
                 });
-                return;
             }
-            /* El campo oculto puede no existir en la pagina: se crea al vuelo
-               para no obligar a cada vista a declararlo. */
-            if ($("#venmodanttarja").length === 0) {
-                $('body').append('<input type="hidden" id="venmodanttarja" value="">');
-            }
-            $("#venmodanttarja").val("");
-            if (aux_venmodant !== "" && $("#" + aux_venmodant).length) {
-                /* La marca se pone AQUI y no antes de la llamada: si el permiso
-                   se deniega o el ajax falla, la etiqueta se queda abierta y con
-                   la marca puesta, y su cierre siguiente se tragaria la limpieza
-                   y la restauracion del modal de mas abajo. */
-                if (aux_venmodant === 'modalEtiquetaEtapa') {
-                    $('#modalEtiquetaEtapa').data('abriendotarja', 1);
-                    /* Al volver de la tarja la etiqueta se reabre sin recargar el
-                       iframe, asi que no se dispara 'load' y etiquetaEtapaCargada()
-                       no vuelve a mostrar el boton: hay que reponerlo a mano. */
-                    $('#modalTarjaPallet').data('reponerbtn', opdetregprod_id);
-                }
-                $("#" + aux_venmodant).modal('hide');
-                $("#venmodanttarja").val(aux_venmodant);
-            }
-            $('#modalTarjaId').text(aux_codigo || opdetregprod_id);
-            $('#ifrTarjaPallet').attr('src', '/opdetregprodtempaprobsup/tarja-pallet/' + opdetregprod_id);
-            $('#modalTarjaPallet').modal('show');
         },
         /* Sin esto el boton queda mudo ante un 500 o un corte de red: no pasa
            nada y el usuario vuelve a pulsar sin saber por que. */
@@ -1828,53 +1785,84 @@ function verTarjaPallet(opdetregprod_id, aux_venmodant, aux_codigo) {
     });
 }
 
-/* El boton "Ver tarja" del pie del modal de la etiqueta. El id del lote y el
-   codigo los dejo ahi etiquetaEtapaCargada() al leer los <meta> de la etiqueta. */
-function imprimirTarjaPallet() {
+/* Se ejecuta cada vez que el iframe de la etiqueta termina de cargar. La
+   propia etiqueta trae en un <meta> si su lote lleva tarja y si el usuario
+   puede verla; de ahi sale el boton del pie. Hacerlo asi -y no con un
+   parametro de quien abre el modal- es lo que hace que el boton aparezca en
+   CUALQUIER pantalla que muestre la etiqueta: hay cuatro que asignan el src
+   del iframe directamente, sin pasar por verEtiquetaEtapaConPermiso(). */
+function etiquetaEtapaCargada() {
     var $btn = $('#btnTarjaPallet');
-    var aux_lote = $btn.data('lote');
+    /* Sin el modal de la tarja el boton no lleva a ninguna parte. */
+    if ($btn.length === 0 || $('#modalTarjaPallet').length === 0) { return; }
+    var aux_tarja = 0, aux_lote = '';
+    try {
+        var doc = this.contentDocument || (this.contentWindow && this.contentWindow.document);
+        if (doc) {
+            var m1 = doc.querySelector('meta[name="imprime-tarja"]');
+            var m2 = doc.querySelector('meta[name="lote-id"]');
+            aux_tarja = (m1 && m1.getAttribute('content') == '1') ? 1 : 0;
+            aux_lote  = m2 ? m2.getAttribute('content') : '';
+        }
+    } catch (e) {
+        /* La etiqueta se sirve del mismo origen, asi que esto no deberia pasar;
+           si pasara, el boton no aparece y la etiqueta sigue funcionando igual. */
+        aux_tarja = 0;
+    }
+    if (aux_tarja && aux_lote) {
+        $btn.data('lote', aux_lote).show();
+    } else {
+        $btn.removeData('lote').hide();
+    }
+}
+
+/* El enganche va DIRECTO sobre el iframe y no delegado en document: el evento
+   'load' no burbujea, asi que $(document).on('load', '#ifr...') no se
+   dispararia nunca. */
+$(function () {
+    var aux_ifr = document.getElementById('ifrEtiquetaEtapa');
+    if (aux_ifr) {
+        $(aux_ifr).off('load.tarja').on('load.tarja', etiquetaEtapaCargada);
+    }
+});
+
+/* El boton "Ver tarja" del pie del modal de la etiqueta. Oculta la etiqueta y
+   abre la tarja; al cerrar la tarja vuelve la etiqueta, sin perder el modal que
+   hubiera debajo de ella. */
+function verTarjaPalletDesdeEtiqueta() {
+    var aux_lote = $('#btnTarjaPallet').data('lote');
     if (!aux_lote) { return; }
-    verTarjaPallet(aux_lote, 'modalEtiquetaEtapa', $btn.data('codigo'));
+    verTarjaPalletConPermiso(aux_lote, 'modalEtiquetaEtapa');
 }
 
-/* Para los listados que ya saben que el lote emite tarja (Ultimos aprobados,
-   Reporte CC por lote). */
-function abrirTarjaPallet(opdetregprod_id, aux_venmodant, aux_codigo) {
-    verTarjaPallet(opdetregprod_id, aux_venmodant, aux_codigo);
+/* Alias corto para los listados que ya saben que el lote emite tarja. */
+function abrirTarjaPallet(opdetregprod_id, aux_venmodant) {
+    verTarjaPalletConPermiso(opdetregprod_id, aux_venmodant);
 }
 
-/* Al cerrar la tarja: limpiar el visor y devolver el modal que estaba abierto
-   antes (la etiqueta, el detalle de CC, el que sea). */
+/* Imprimir la tarja desde el iframe del modal. El permiso lo volvio a comprobar
+   el servidor al servir la hoja: un modal abierto no es un permiso. */
+function imprimirTarjaPallet() {
+    var iframe = document.getElementById('ifrTarjaPallet');
+    if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+    }
+}
+
+/* Al cerrar el modal de la tarja: limpiar el iframe y restaurar el modal que
+   estaba abierto antes (la etiqueta, el detalle de CC, el que sea). */
 $(document).on('hidden.bs.modal', '#modalTarjaPallet', function () {
     $('#ifrTarjaPallet').attr('src', 'about:blank');
-    var aux_reponer = $(this).data('reponerbtn');
-    $(this).removeData('reponerbtn');
     var aux_ant = $("#venmodanttarja").val();
     if (aux_ant) {
         $("#venmodanttarja").val("");
         $("#" + aux_ant).modal('show');
-        /* Despues del show: el 'show.bs.modal' de la etiqueta oculta el boton,
-           y hay que dejarlo como estaba o la tarja no se podria volver a abrir
-           sin cerrar y reabrir la etiqueta. */
-        if (aux_reponer) {
-            $('#btnTarjaPallet').data('lote', aux_reponer).show();
-        }
     }
 });
 
-/* El boton de la tarja se oculta en cuanto se abre el modal, ANTES de que
-   cargue la etiqueta. Hay cuatro pantallas que asignan el src del iframe
-   directamente, sin pasar por verEtiquetaEtapaConPermiso(); engancharlo al
-   'show' del modal las cubre a todas sin tocarlas una por una. Si el lote
-   lleva tarja, etiquetaEtapaCargada() lo vuelve a mostrar al terminar la carga. */
-$(document).on('show.bs.modal', '#modalEtiquetaEtapa', function () {
-    $('#btnTarjaPallet').removeData('lote').removeData('codigo').hide();
-});
-
-/* Al cerrar la etiqueta: limpiar el iframe y devolver el modal que estaba
-   abierto antes. Esto NO es opcional: sin ello el modal padre -el detalle de
-   CC, el de bodega de origen en despacho- se queda escondido para siempre y
-   #venmodant conserva un id que verpdf() leeria despues, fuera de contexto. */
+// Al cerrar el modal de etiqueta: limpiar el iframe y restaurar el modal anterior
+// (si verEtiquetaEtapaConPermiso guardó uno en #venmodant al abrirlo).
 $(document).on('hidden.bs.modal', '#modalEtiquetaEtapa', function () {
     /* Cierre temporal para mostrar la tarja: no se limpia nada y no se restaura
        el modal de abajo. La etiqueta vuelve sola cuando se cierre la tarja. */
@@ -1883,9 +1871,8 @@ $(document).on('hidden.bs.modal', '#modalEtiquetaEtapa', function () {
         return;
     }
     $('#ifrEtiquetaEtapa').attr('src', 'about:blank');
-    /* El boton se oculta aqui tambien: si no, queda visible con el id del lote
-       anterior mientras carga la etiqueta del siguiente, y un clic en ese
-       momento imprimiria la tarja equivocada. */
+    /* El boton de tarja se oculta al cerrar: si el siguiente lote que se abre no
+       emite tarja, no puede quedar visible el del anterior. */
     $('#btnTarjaPallet').removeData('lote').hide();
     var aux_venmodant = $("#venmodant").val();
     if (aux_venmodant != "") {

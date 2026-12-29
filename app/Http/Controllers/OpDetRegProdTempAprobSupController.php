@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Barryvdh\DomPDF\Facade as PDF;   // la tarja de pallet se entrega como PDF
 use App\Models\ApsucEtapaProdBodega;
 use App\Models\CategoriaGrupoValMes;
 use App\Models\Empresa;
@@ -901,6 +900,11 @@ class OpDetRegProdTempAprobSupController extends Controller
                     $respData['opdetregprod_id']     = $opdetregprod->id;
                     $respData['opdetregprod_codigo'] = $opdetregprod->codigo;
                     $respData['es_ultima_etapa'] = $esUltimaEtapa ? 1 : 0;
+                    /* Si la etapa emite tarja de pallet: lo decide la bandera de
+                       configuracion, no el nombre de la etapa. La pantalla lo usa
+                       para mostrar el boton de tarja junto al de la etiqueta. */
+                    $aux_apsucTarja = optional($opdetregprod->opdet)->areaproduccionsucetapaprod;
+                    $respData['imprime_tarja'] = ($aux_apsucTarja && $aux_apsucTarja->imprime_tarja) ? 1 : 0;
                 }
                 return response()->json($respData);
 
@@ -1088,15 +1092,12 @@ class OpDetRegProdTempAprobSupController extends Controller
         // Misma aptitud que en la etiqueta de bodega (ver nota alli).
         $aptoAlimento = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
 
-        /* Si la etapa del lote emite tarja de pallet. Viaja DENTRO de la etiqueta
-           -en un <meta>- y no como parametro de quien la abre: asi el boton de
-           la tarja aparece desde cualquiera de las pantallas que muestran la
-           etiqueta, sin que cada una tenga que saberlo de antemano ni hacer una
-           consulta aparte. Mismo camino que ya usa el meta 'lote-codigo'. */
+        /* La etiqueta declara si su lote lleva tarja, y si quien la mira puede
+           verla: el boton del pie se dibuja a partir de esto, asi que aparece en
+           cualquier pantalla que muestre la etiqueta. El permiso se exige aqui
+           tambien porque quien ve la etiqueta no siempre tiene el de la tarja:
+           sin esto se le dibujaria un boton que solo al pulsarlo le dice que no. */
         $aux_apsucEtiq = $opdet->areaproduccionsucetapaprod;
-        /* Y ademas que el usuario pueda imprimirla: quien ve la etiqueta no
-           siempre tiene 'ver-tarja-regprod'. Sin esto se le dibujaba un boton
-           que solo al pulsarlo le decia que no tiene permiso. */
         $imprimeTarja  = ($aux_apsucEtiq && $aux_apsucEtiq->imprime_tarja
                           && can('ver-tarja-regprod', false) === true) ? 1 : 0;
 
@@ -1104,8 +1105,7 @@ class OpDetRegProdTempAprobSupController extends Controller
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'productoNombre','producto_id', 'operarioNombre', 'maquina',
             'maquinaNombre', 'proximaEtapaNombre', 'empresaNombre', 'clienteNombre',
-            'aptoAlimento', 'imprimeTarja'
-        ));
+            'aptoAlimento', 'imprimeTarja'));
     }
 
     /**
@@ -1134,12 +1134,8 @@ class OpDetRegProdTempAprobSupController extends Controller
      */
     private function tarjaNoDisponible($mensaje, $detalle = '')
     {
-        /* Se responde HTML y no un PDF: el motivo se lee igual dentro del
-           visor del modal, y generar un PDF para decir "no puede" seria
-           trabajo de mas. */
         return response(
-            '<html><head><meta charset="utf-8">'
-            . '</head><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            '<html><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
             . '<strong>' . e($mensaje) . '</strong>'
             . ($detalle ? '<br><br>' . e($detalle) : '')
             . '</body></html>'
@@ -1236,21 +1232,12 @@ class OpDetRegProdTempAprobSupController extends Controller
         $empresaNombre = optional(Empresa::first())->nombre ?? '';
         $aptoAlimento  = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
 
-        /* PDF y no HTML: imprimir una pagina HTML desde un iframe escondido
-           salia en blanco. Con un PDF el usuario lo ve en el visor del
-           navegador y manda a imprimir desde ahi, que es el mismo camino que
-           ya usan las demas impresiones del sistema (guias, acuerdos). */
-        $pdf = PDF::loadView('opdetregprodtempaprobsup.tarja-pallet', compact(
+        return view('opdetregprodtempaprobsup.tarja-pallet', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'campos', 'etapaNombre', 'productoNombre', 'producto_id',
             'operarioNombre', 'maquinaNombre', 'clienteNombre',
             'empresaNombre', 'aptoAlimento'
-        ))->setPaper('letter', 'portrait');
-
-        /* stream y no download: el navegador lo muestra en su visor en vez de
-           bajarlo al disco. El nombre es el que sale si el usuario decide
-           guardarlo desde ese visor. */
-        return $pdf->stream('tarja-pallet-' . $produccion->codigo . '.pdf');
+        ));
     }
 
 }
