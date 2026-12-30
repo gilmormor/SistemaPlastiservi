@@ -22,7 +22,12 @@ function cargarCcParams(apsucetapaprod_id) {
         var html = '';
         _ccParamsCache = {};
         if (!resp.params || resp.params.length === 0) {
-            html = '<tr><td colspan="8" class="text-center text-muted">Sin parámetros CC configurados para esta etapa.</td></tr>';
+            /* Cuando el servidor niega el acceso (sin permiso, o etapa de otra
+               sucursal) manda params vacio con el motivo: sin esto se leia como
+               "no hay parametros configurados", que es otra cosa. */
+            html = resp.mensaje
+                 ? '<tr><td colspan="8" class="text-center" style="color:#9c2b21;">' + resp.mensaje + '</td></tr>'
+                 : '<tr><td colspan="8" class="text-center text-muted">Sin parámetros CC configurados para esta etapa.</td></tr>';
         } else {
             $.each(resp.params, function(i, p) {
                 _ccParamsCache[p.id] = p;
@@ -175,7 +180,8 @@ function eliminarCcParam(id, apsucetapaprod_id) {
                 cargarCcParams(apsucetapaprod_id);
                 actualizarResumenCcParam(apsucetapaprod_id);
             } else if (resp.mensaje === 'ne') {
-                Biblioteca.notificaciones('No tiene permisos.', 'Params CC', 'error');
+                // resp.motivo llega cuando el bloqueo no es por permiso sino por sucursal
+                Biblioteca.notificaciones(resp.motivo || 'No tiene permisos.', 'Params CC', 'error');
             } else {
                 Biblioteca.notificaciones('Error al eliminar.', 'Params CC', 'error');
             }
@@ -189,6 +195,12 @@ function actualizarResumenCcParam(apsucetapaprod_id) {
     $.get('/ccparam_apsucetapaprod/' + apsucetapaprod_id + '/listar', function(resp) {
         var $cel = $('#resumen-ccparams-' + apsucetapaprod_id);
         if (!resp.params || resp.params.length === 0) {
+            /* Mismo caso que en cargarCcParams(): si el servidor nego el acceso
+               manda el motivo, y "Sin parametros CC" seria enganioso. */
+            if (resp.mensaje) {
+                $cel.html('<span class="text-muted" title="' + resp.mensaje + '">—</span>');
+                return;
+            }
             $cel.html('<span class="text-muted">Sin parámetros CC</span>');
         } else {
             var etiquetas = resp.params.map(function(p){ return p.etiqueta; }).join(', ');

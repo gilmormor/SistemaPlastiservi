@@ -53,12 +53,42 @@ salida propia, en el formato que la pantalla entiende (vista, redirect, json o
 
 ### Lo que sigue abierto
 
-`CcParamApsucetapaprodController`: `listar`, `guardar`, `actualizar` y
-`eliminar` entran por id y piden permiso, pero no acotan la sucursal.
-`apsucetapaprod` cuelga de `areaproduccionsuc` → sucursal, así que quien tenga
-`guardar-param-cc-por-etapa` puede configurar los parámetros de CC de la etapa de
-otra sucursal. **Prioridad baja**: es configuración maestra con permiso de
-administración, no datos de clientes. Mismo patrón para cerrarlo.
+`CcParamApsucetapaprodController` ya está cerrado. Lo que queda son los **maestros
+de la misma pantalla** (`areaproduccionsucetapaprod/editar`), todos con permiso
+pero sin sucursal:
+
+- **`EtapaProdCampoController` — el gemelo literal.** Mismo modal, mismos cuatro
+  métodos por `apsucetapaprod_id` (`listar`, `guardar`, `actualizar`, `eliminar`),
+  cuatro `can()` y cero menciones de sucursal. Son los campos adicionales por
+  etapa, que alimentan el registro de producción. **Se cierra copiando
+  `motivoEtapa()` tal cual** desde `CcParamApsucetapaprodController`.
+- **`AreaProduccionSucEtapaProdController`**, seis métodos: `editar`/`actualizar`
+  (este hace `etapaprods()->sync()`, o sea añade y borra etapas de la sucursal que
+  sea), `guardarordenetapaprod()`, y `listarBodegas`/`guardarBodega`/`eliminarBodega`.
+  `guardarBodega` **no valida que la `invbodega_id` sea de la sucursal de la etapa**:
+  el select la filtra, el POST acepta cualquiera — "un filtro no es un permiso" en
+  su forma literal, y esa tabla decide a qué bodega entra la producción.
+  `sucetapaprodpage()` no tiene **ni `can()` ni sucursal**, y su condición por
+  defecto es `" true "`.
+- Por confirmar (barrido rápido, no leídos entero): `PersonaEtapaProdController`
+  (`editar`, `actualizar` — y es el maestro del control de acceso por etapa),
+  `AreaProduccionSucFaseController`, `AreaProduccionOrdenController`.
+
+**Prioridad baja**, la misma que tenía `ccparam`: es configuración maestra y hoy
+esos permisos los tiene solo el rol Administrador.
+
+### Dos cosas que conviene saber antes de tocarlos
+
+- **El grupo `['middleware' => ['auth']]` de `routes/web.php` está comentado**
+  (línea 111), así que muchas rutas quedan sin él. Hoy no se cuela nadie porque
+  `can()` va primero y sin sesión no hay rol, pero eso depende del orden de las
+  líneas: si la guarda de sucursal quedara antes, `sucursalesDelUsuario()` haría
+  `Usuario::findOrFail(null)`. `CcParamApsucetapaprodController` ya exige la
+  sesión en su constructor; los demás de esta lista, no.
+- **El borrado lógico del área deja los parámetros sin salida:** si se borra el
+  `areaproduccionsuc`, sus parámetros de CC quedan ilegibles e inborrables para
+  todos, administrador incluido ("No se encontro la etapa indicada"). Hoy no hay
+  ninguna en ese estado.
 
 **Por qué nada de esto se notaba:** todos los lotes y muestras de la base son de
 la sucursal 1, y los usuarios con esos permisos la tienen asignada. Se abre el
