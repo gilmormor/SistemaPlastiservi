@@ -63,8 +63,12 @@
 
         .firmas { display: table; width: 100%; margin-top: 10mm; }
         .firma { display: table-cell; width: 50%; padding: 0 8mm; text-align: center; vertical-align: bottom; }
-        .firma .linea { border-top: 1px solid #000; padding-top: 1.5mm; font-size: 9pt; text-transform: uppercase; }
+        /* line-height: el rotulo pasa a dos lineas (Nombre y Firma / Entrega
+           Conforme) y sin esto quedaban pegadas. */
+        .firma .linea { border-top: 1px solid #000; padding-top: 1.5mm; font-size: 9pt;
+                        text-transform: uppercase; line-height: 1.45; }
 
+        .nota { margin-top: 8mm; font-size: 9pt; }
         .pie { margin-top: 6mm; font-size: 8pt; color: #555; text-align: center; }
 
         /* Al imprimir no deben salir los botones de la pantalla ni fondos de UI. */
@@ -101,7 +105,9 @@
             <th>Cliente</th>
             {{-- Una OT libre -de stock- no tiene cliente: se dice, en vez de
                  dejar la celda vacia y que parezca un dato que falto. --}}
-            <td colspan="3">{{ $clienteNombre ?: '(sin cliente — OT libre)' }}</td>
+            {{-- El RUT delante del nombre: es lo que bodega y el cliente
+                 cotejan en la recepcion. --}}
+            <td colspan="3">{{ $clienteNombre ? trim(($clienteRut ? $clienteRut . ' - ' : '') . $clienteNombre) : '(sin cliente — OT libre)' }}</td>
         </tr>
         <tr>
             <th>OT / OP</th>
@@ -110,18 +116,20 @@
             <td>{{ $produccion->aprobfechahora ? \Carbon\Carbon::parse($produccion->aprobfechahora)->format('d/m/Y H:i') : '—' }}</td>
         </tr>
         <tr>
-            <th>Operario</th>
-            <td>{{ $operarioNombre }}</td>
-            <th>Máquina</th>
-            <td>{{ $maquinaNombre }}</td>
-        </tr>
-        <tr>
             <th>Producción</th>
+            {{-- Solo la cantidad: los kilos pasaron a "Datos del pallet" como
+                 Kilos Totales Neto, y repetirlos aqui era decir el mismo
+                 numero dos veces en la misma hoja. --}}
             <td colspan="3">
                 {{ number_format($produccion->cantprod, 0, ',', '.') }} {{ $produccion->unidadmedidasal->nombre ?? 'UM' }}
-                &nbsp;/&nbsp;
-                {{ number_format($produccion->kgprod, 2, ',', '.') }} kg
             </td>
+        </tr>
+        <tr>
+            {{-- La forma de embalar del item de la OT: es la instruccion con la
+                 que bodega recibe el pallet. Si esta vacia la celda queda en
+                 blanco, para anotarla a mano, igual que los campos de etapa. --}}
+            <th>Embalaje</th>
+            <td colspan="3">{{ $otdet->formaembalar ?: ' ' }}</td>
         </tr>
     </table>
 
@@ -136,6 +144,16 @@
 
     <div class="titulo-bloque">Datos del pallet</div>
     <table class="campos">
+        {{-- Kilos Totales Neto sale del registro, no de la configuracion: es el
+             peso que se entrega y tiene que estar en toda tarja, tenga o no
+             campos configurados la etapa. Los demas -Unidades por Bulto,
+             Cantidad de Bultos, Tara, Total Unidades- SI son campos de la
+             etapa: su rotulo se cambia en "Etapas por area de produccion", sin
+             tocar esta vista. --}}
+        <tr>
+            <th>Kilos Totales Neto</th>
+            <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td>
+        </tr>
         {{-- Los campos NO estan escritos aqui: vienen de la configuracion de la
              etapa. Si manana se agrega uno, sale en la tarja sin tocar la vista. --}}
         @forelse($campos as $c)
@@ -157,18 +175,26 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="2" style="text-align:center;font-weight:normal;font-size:11pt;">
-                Esta etapa no tiene campos adicionales configurados.
-            </td></tr>
+            {{-- Sin campos configurados se dejan las lineas en blanco y no un
+                 aviso: la hoja se cuelga del pallet y esto se anota a mano. --}}
+            <tr><th>Unidades por Bulto</th><td>&nbsp;</td></tr>
+            <tr><th>Cantidad de Bultos</th><td>&nbsp;</td></tr>
+            <tr><th>Tara</th><td>&nbsp;</td></tr>
+            <tr><th>Total Unidades</th><td>&nbsp;</td></tr>
         @endforelse
     </table>
 
     <div class="firmas">
-        {{-- Dos firmas, no tres: el operario ya queda identificado arriba, en
-             la fila "Operario" de los datos del lote, asi que firmar era
-             repetir el mismo dato. --}}
-        <div class="firma"><div class="linea">Supervisor</div></div>
-        <div class="firma"><div class="linea">Recepción bodega</div></div>
+        {{-- Mismos rotulos que el formato en papel BD. Reg.02, que es el que
+             bodega y el cliente ya conocen. Dos firmas, no tres: quien
+             registro el lote queda en el log del registro de produccion. --}}
+        <div class="firma"><div class="linea">Nombre y Firma<br>Entrega Conforme</div></div>
+        <div class="firma"><div class="linea">Nombre y Firma<br>Recepción Conforme</div></div>
+    </div>
+
+    {{-- La nota del formato en papel: es la instruccion que sigue bodega. --}}
+    <div class="nota">
+        Nota : Se debe guardar una copia en bodega como respaldo de entrega y recepción conforme.
     </div>
 
     <div class="pie">

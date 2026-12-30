@@ -1224,29 +1224,23 @@ class OpDetRegProdTempAprobSupController extends Controller
             [$produccion->id, $apsuc->id]
         );
 
-        // Operario que registro el lote
-        $aux_oper = \App\Models\Operario::find($produccion->operario_id);
-        $operarioNombre = $aux_oper ? $aux_oper->nombre : '—';
-
-        /* Maquina real del registro, con el mismo respaldo que usa la etiqueta:
-           si el lote no tiene maquina registrada se cae a la programada. */
-        $maquina = null;
-        $aux_maqreg = OpDetRegProdMaq::where('opdetregprod_id', $produccion->id)->first();
-        if ($aux_maqreg) {
-            $maquina = Maquina::find($aux_maqreg->maquina_id);
-        }
-        if (!$maquina && $opdet->opdetmaquina && $opdet->opdetmaquina->maquina) {
-            $maquina = $opdet->opdetmaquina->maquina;
-        }
-        $maquinaNombre = $maquina ? $maquina->nombre : '—';
+        /* Operario y maquina ya no se calculan: la tarja dejo de mostrarlos.
+           Quien registro el lote sigue quedando en el log del registro de
+           produccion, que es donde se consulta. La etiqueta de etapa si los
+           muestra y no se toca. */
 
         $productoData   = Producto::atributosProducto($produccion->producto_id);
         $productoNombre = $productoData['nombre'] ?? '—';
         $producto_id    = $produccion->producto_id;
 
+        /* Razon social y RUT: el RUT es lo que bodega y el cliente cotejan en
+           la recepcion, y hasta ahora solo salia el nombre. Una OT libre -de
+           stock- no tiene cliente, asi que los dos quedan en null. */
         $clienteNombre = null;
+        $clienteRut    = null;
         if ($otdet->otdetnvdet && $otdet->otdetnvdet->notaventadetalle) {
             $clienteNombre = $ot->cliente->razonsocial ?? null;
+            $clienteRut    = $ot->cliente->rut ?? null;
         }
 
         $etapaNombre   = $apsuc->etapaprod->nombre ?? '—';
@@ -1256,7 +1250,7 @@ class OpDetRegProdTempAprobSupController extends Controller
         return view('opdetregprodtempaprobsup.tarja-pallet', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'campos', 'etapaNombre', 'productoNombre', 'producto_id',
-            'operarioNombre', 'maquinaNombre', 'clienteNombre',
+            'clienteNombre', 'clienteRut',
             'empresaNombre', 'aptoAlimento'
         ));
     }
