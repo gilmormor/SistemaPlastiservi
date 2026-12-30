@@ -34,10 +34,48 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
         $this->command->info('Módulo Producción: permisos, menús y vínculos con Administrador poblados correctamente.');
     }
 
+    /**
+     * El slug de un permiso NO se inventa: lo deriva del nombre el mantenedor de
+     * permisos (public/assets/pages/scripts/admin/permiso/crear.js), que hace
+     * nombre.toLowerCase().replace(/ /g,'-'). Un slug escrito a mano que no
+     * coincide con esa regla deja la tabla con dos criterios conviviendo y luego
+     * nadie encuentra el permiso por su nombre. Paso de verdad: 26 permisos del
+     * Modulo Produccion/CC quedaron asi y hubo que corregirlos uno a uno.
+     * Por eso esto REVIENTA el seeder en vez de avisar: si no corta, el par malo
+     * se inserta igual y el problema viaja a produccion.
+     */
+    private function slugEsperado($nombre)
+    {
+        return str_replace(' ', '-', mb_strtolower($nombre, 'UTF-8'));
+    }
+
     private function insertarSiNoExistePermiso($nombre, $slug)
     {
-        $existe = DB::table('permiso')->where('slug', $slug)->exists();
-        if ($existe) {
+        $esperado = $this->slugEsperado($nombre);
+        if ($slug !== $esperado) {
+            throw new \Exception(
+                "Permiso '$nombre': el slug '$slug' no sigue el estandar. Deberia ser '$esperado'."
+            );
+        }
+
+        if (DB::table('permiso')->where('slug', $slug)->exists()) {
+            return;
+        }
+
+        /* Tambien por NOMBRE, no solo por slug: en una base sembrada antes de la
+           correccion de slugs el permiso existe con el nombre bueno y el slug
+           viejo ('Listar Proceso Intermedio' / 'listar-etapa-externa'). Mirando
+           solo el slug nuevo, este seeder insertaria un SEGUNDO permiso con el
+           mismo nombre; despues CorregirSlugPermisoSeeder veria el slug nuevo
+           ocupado y no tocaria el original, que es el que tiene los roles. El
+           resultado: dos permisos iguales en la pantalla de roles y los usuarios
+           sin acceso, en silencio. Por eso aqui se avisa y no se inserta. */
+        $porNombre = DB::table('permiso')->where('nombre', $nombre)->first();
+        if ($porNombre) {
+            $this->command->warn(
+                "  '$nombre' ya existe con slug '{$porNombre->slug}' (se esperaba '$slug'): "
+                . "no se inserta. Ejecutar CorregirSlugPermisoSeeder."
+            );
             return;
         }
         DB::table('permiso')->insert([
@@ -121,32 +159,36 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             ['Editar ccparam', 'editar-ccparam'],
             ['Guardar ccparam', 'guardar-ccparam'],
             ['Eliminar ccparam', 'eliminar-ccparam'],
-            ['Listar Parametros CC', 'listar-ccparam'],
-            ['Actualizar Parametros CC', 'actualizar-ccparam'],
-            ['Listar Param CC por Etapa', 'listar-ccparam-apsucetapaprod'],
-            ['Guardar Param CC por Etapa', 'guardar-ccparam-apsucetapaprod'],
-            ['Actualizar Param CC por Etapa', 'actualizar-ccparam-apsucetapaprod'],
-            ['Eliminar Param CC por Etapa', 'eliminar-ccparam-apsucetapaprod'],
+            ['Listar Parametros CC', 'listar-parametros-cc'],
+            ['Actualizar Parametros CC', 'actualizar-parametros-cc'],
+            ['Listar Param CC por Etapa', 'listar-param-cc-por-etapa'],
+            ['Guardar Param CC por Etapa', 'guardar-param-cc-por-etapa'],
+            ['Actualizar Param CC por Etapa', 'actualizar-param-cc-por-etapa'],
+            ['Eliminar Param CC por Etapa', 'eliminar-param-cc-por-etapa'],
             ['Ver PDF Muestra CC', 'ver-pdf-muestra-cc'],
-            ['Ver Etiqueta Registro Producción', 'ver-etiqueta-regprod'],
+            /* Sin tilde a proposito: el slug se deriva del nombre tal cual
+               (minusculas y espacios por guiones) y en toda la tabla permiso no
+               hay un solo slug acentuado. Con tilde en el nombre saldria
+               'ver-etiqueta-registro-produccion' con tilde y se saldria del estandar. */
+            ['Ver Etiqueta Registro Produccion', 'ver-etiqueta-registro-produccion'],
             // Tarja de pallet: permiso aparte del de la etiqueta. Son dos
             // documentos distintos y no todos los que ven la etiqueta en
             // despacho o inventario tienen por que imprimir la tarja.
-            ['Ver Tarja de Pallet', 'ver-tarja-regprod'],
-            ['Supervisar CC Muestras', 'supervisar-ccregistmuestra'],
-            ['Listar CC Desbloqueo Muestras', 'listar-cc-muestra-desbloqueo'],
-            ['Guardar CC Desbloqueo Muestras', 'guardar-cc-muestra-desbloqueo'],
+            ['Ver Tarja de Pallet', 'ver-tarja-de-pallet'],
+            ['Supervisar CC Muestras', 'supervisar-cc-muestras'],
+            ['Listar CC Desbloqueo Muestras', 'listar-cc-desbloqueo-muestras'],
+            ['Guardar CC Desbloqueo Muestras', 'guardar-cc-desbloqueo-muestras'],
             ['Listar Reporte CC Muestra', 'listar-reporte-cc-muestra'],
-            ['Reporte CC por Lote', 'reporte-cc-lote'],
+            ['Reporte CC por Lote', 'reporte-cc-por-lote'],
             // Estos ya existían en el ambiente de referencia usado para generar este
             // seeder (con id distinto al de biblioteca), pero en otros ambientes
             // (ej. "marchablanca") no existen para nada. Se agregan aquí también
             // para que se creen si faltan, no solo para vincularlos a Administrador.
-            ['Listar Muestras CC', 'listar-ccregistmuestra'],
-            ['Crear Muestra CC', 'crear-ccregistmuestra'],
-            ['Ver Muestra CC', 'ver-ccregistmuestra'],
-            ['Liberar Muestra CC', 'liberar-ccregistmuestra'],
-            ['Anular Muestra CC', 'anular-ccregistmuestra'],
+            ['Listar Muestras CC', 'listar-muestras-cc'],
+            ['Crear Muestra CC', 'crear-muestra-cc'],
+            ['Ver Muestra CC', 'ver-muestra-cc'],
+            ['Liberar Muestra CC', 'liberar-muestra-cc'],
+            ['Anular Muestra CC', 'anular-muestra-cc'],
             ['Trazabilidad Documento', 'trazabilidad-documento'],
         ];
 
@@ -287,12 +329,12 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             'crear-invbodegatipo', 'editar-invbodegatipo', 'guardar-invbodegatipo', 'eliminar-invbodegatipo',
             'listar-registro-produccion-aprobar-supervidor', 'ver-pdf-op',
             'cambiar-estatus-requiere-fabricacion-nota-de-venta', 'listar--ccparam', 'crear-ccparam',
-            'editar-ccparam', 'guardar-ccparam', 'eliminar-ccparam', 'listar-ccparam', 'actualizar-ccparam',
-            'listar-ccparam-apsucetapaprod', 'guardar-ccparam-apsucetapaprod', 'actualizar-ccparam-apsucetapaprod',
-            'eliminar-ccparam-apsucetapaprod', 'ver-pdf-muestra-cc', 'ver-etiqueta-regprod',
-            'ver-tarja-regprod',
-            'supervisar-ccregistmuestra', 'listar-cc-muestra-desbloqueo', 'guardar-cc-muestra-desbloqueo',
-            'listar-reporte-cc-muestra', 'reporte-cc-lote',
+            'editar-ccparam', 'guardar-ccparam', 'eliminar-ccparam', 'listar-parametros-cc', 'actualizar-parametros-cc',
+            'listar-param-cc-por-etapa', 'guardar-param-cc-por-etapa', 'actualizar-param-cc-por-etapa',
+            'eliminar-param-cc-por-etapa', 'ver-pdf-muestra-cc', 'ver-etiqueta-registro-produccion',
+            'ver-tarja-de-pallet',
+            'supervisar-cc-muestras', 'listar-cc-desbloqueo-muestras', 'guardar-cc-desbloqueo-muestras',
+            'listar-reporte-cc-muestra', 'reporte-cc-por-lote',
             // Faltaba: se creaba en seedPermisos() pero no se vinculaba a ningun rol,
             // mientras el menu si estaba vinculado. La opcion salia en el menu del
             // administrador y al pulsarla can() la denegaba. Detectado 2026-12-22.
@@ -300,8 +342,8 @@ class ModuloProduccionMenuPermisoSeeder extends Seeder
             // Estos ya existían en producción con un id distinto al de biblioteca
             // (creados por una migración anterior que solo insertaba el permiso,
             // sin vincularlo a ningún rol). Detectado 2026-07-29 al probar en producción.
-            'listar-ccregistmuestra', 'crear-ccregistmuestra', 'ver-ccregistmuestra',
-            'liberar-ccregistmuestra', 'anular-ccregistmuestra', 'reporte-cobertura-cc',
+            'listar-muestras-cc', 'crear-muestra-cc', 'ver-muestra-cc',
+            'liberar-muestra-cc', 'anular-muestra-cc', 'reporte-cobertura-cc',
         ];
 
         foreach ($slugsPermisos as $slug) {

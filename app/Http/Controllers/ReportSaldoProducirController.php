@@ -41,7 +41,7 @@ class ReportSaldoProducirController extends Controller
 
     public function index()
     {
-        can('reporte-saldo-producir');
+        can('reporte-saldo-por-producir');
 
         $users = Usuario::findOrFail(auth()->id());
         $sucurArray = $users->sucursales->pluck('id')->toArray();
@@ -61,7 +61,7 @@ class ReportSaldoProducirController extends Controller
      */
     public function listadopage(Request $request)
     {
-        can('reporte-saldo-producir');
+        can('reporte-saldo-por-producir');
 
         $aux_sucursal = (int) $request->sucursal_id;
         if (!$aux_sucursal) {
@@ -87,7 +87,7 @@ class ReportSaldoProducirController extends Controller
     /** El desglose completo de un producto: bodega por bodega y venta por venta. */
     public function detalle($producto_id, Request $request)
     {
-        can('reporte-saldo-producir');
+        can('reporte-saldo-por-producir');
 
         $aux_sucursal = (int) $request->sucursal_id;
         $aux_prod = Producto::atributosProducto((int) $producto_id);

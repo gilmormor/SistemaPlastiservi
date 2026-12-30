@@ -76,7 +76,7 @@ $(document).ready(function () {
                 // Etiqueta Etapa — link igual que en op/seguimiento
                 if (data.opdetregprod_id) {
                     $('td', row).eq(1).html(
-                        '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')"'
+                        '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-registro-produccion\')"'
                         + ' data-lote="' + data.opdetregprod_id + '"'
                         + ' title="Ver etiqueta — Lote de producción ' + (data.lote_codigo || data.opdetregprod_id) + '"'
                         + ' style="color:#2980b9;font-weight:600;">'

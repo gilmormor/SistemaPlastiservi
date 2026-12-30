@@ -15,7 +15,7 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function index()
     {
-        can('supervisar-ccregistmuestra');
+        can('supervisar-cc-muestras');
         return view('ccregistmuestra.supervisar');
     }
 
@@ -24,7 +24,7 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function page()
     {
-        can('supervisar-ccregistmuestra');
+        can('supervisar-cc-muestras');
         /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
            permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
            esto cualquiera supervisaria las muestras de todas las sucursales. */
@@ -75,7 +75,7 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function actuar(Request $request, $id)
     {
-        can('supervisar-ccregistmuestra');
+        can('supervisar-cc-muestras');
         $muestra = CcRegistMuestra::whereNull('deleted_at')->findOrFail($id);
 
         if ($muestra->sta_env != 1) {

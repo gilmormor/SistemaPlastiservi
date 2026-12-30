@@ -10,7 +10,7 @@
 --
 -- Antes de ejecutar, comprobar si la base esta sembrada:
 --   SELECT nombre FROM menu    WHERE url  = 'etapaexterna';
---   SELECT nombre FROM permiso WHERE slug = 'listar-etapa-externa';
+--   SELECT nombre, slug FROM permiso WHERE slug IN ('listar-etapa-externa','listar-proceso-intermedio');
 --   SELECT id, nombre, etiqueta FROM ccparam WHERE id IN (9, 10, 12);
 -- Si no devuelven filas, la base no esta sembrada: no ejecutar.
 --
@@ -18,9 +18,16 @@
 -- ============================================================================
 
 -- 1. Renombre visible "Etapa Externa" -> "Proceso Intermedio"
---    Las rutas y los slugs de permiso NO cambian a proposito.
-UPDATE `permiso` SET `nombre` = 'Listar Proceso Intermedio' WHERE `slug` = 'listar-etapa-externa';
-UPDATE `permiso` SET `nombre` = 'Crear Proceso Intermedio'  WHERE `slug` = 'crear-etapa-externa';
+--    Las rutas del menu NO cambian a proposito.
+--    Los slugs SI cambiaron (listar-etapa-externa -> listar-proceso-intermedio),
+--    porque el slug se deriva del nombre. Por eso el WHERE acepta LOS DOS: este
+--    archivo tiene que funcionar igual en una base ya corregida por
+--    CorregirSlugPermisoSeeder y en una que todavia tenga el slug viejo. Con
+--    solo el slug nuevo, en marcha blanca estos UPDATE no harian nada.
+UPDATE `permiso` SET `nombre` = 'Listar Proceso Intermedio'
+  WHERE `slug` IN ('listar-etapa-externa', 'listar-proceso-intermedio');
+UPDATE `permiso` SET `nombre` = 'Crear Proceso Intermedio'
+  WHERE `slug` IN ('crear-etapa-externa', 'crear-proceso-intermedio');
 
 UPDATE `menu` SET `nombre` = 'Proceso Intermedio'              WHERE `url` = 'etapaexterna';
 UPDATE `menu` SET `nombre` = 'Trazabilidad Proceso Intermedio' WHERE `url` = 'etapaexterna/listado';

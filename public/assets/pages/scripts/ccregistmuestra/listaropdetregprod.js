@@ -136,7 +136,7 @@ function consultar() {
                        del registro, igual que los chips del resto del modulo. */
                     var aux_cod = row.lote_codigo || d;
                     return '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso('
-                         + d + ',\'ver-etiqueta-regprod\')" data-lote="' + d + '"'
+                         + d + ',\'ver-etiqueta-registro-produccion\')" data-lote="' + d + '"'
                          + ' title="Ver etiqueta — Lote de producción ' + aux_cod + '"'
                          + ' style="color:#2980b9;font-weight:600;cursor:pointer;">'
                          + '<i class="fa fa-tag"></i> ' + aux_cod + '</a>' + badge;

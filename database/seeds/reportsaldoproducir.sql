@@ -13,8 +13,15 @@
 -- No usa ids fijos: inserta por slug / por url solo si falta. Idempotente.
 
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Reporte Saldo por Producir','reporte-saldo-producir',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'reporte-saldo-producir');
+SELECT 'Reporte Saldo por Producir','reporte-saldo-por-producir',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'reporte-saldo-por-producir')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Reporte Saldo por Producir');
 
 -- Cuelga del mismo menu que Inv Stock (se resuelve por su menu_id para no
 -- depender de un id fijo, que puede diferir entre bases).
@@ -26,7 +33,7 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT 1 FROM `menu` WHERE `url` = 'reportsaldo
 
 INSERT INTO `permiso_rol` (`permiso_id`,`rol_id`,`created_at`,`updated_at`)
 SELECT p.id, 1, NOW(), NOW() FROM `permiso` p
-WHERE p.slug = 'reporte-saldo-producir'
+WHERE p.slug = 'reporte-saldo-por-producir'
   AND NOT EXISTS (SELECT 1 FROM (SELECT permiso_id, rol_id FROM `permiso_rol`) AS pr
                   WHERE pr.permiso_id = p.id AND pr.rol_id = 1);
 

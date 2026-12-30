@@ -268,7 +268,7 @@ class OpDetRegProdTempAprobSupController extends Controller
                conexion", que no le dice nada al usuario.
                ------------------------------------------------------------------ */
             if (!can('listar-registro-produccion-aprobar-supervidor', false)
-                and !can('listar-registro-produccion-aprobar-lote', false)) {
+                and !can('listar-aprobar-reg-prod-x-lote', false)) {
                 return response()->json([
                     'resp'    => 0,
                     'tipmen'  => 'error',
@@ -950,10 +950,10 @@ class OpDetRegProdTempAprobSupController extends Controller
     public function etiquetaBodega($opdetregprod_id)
     {
         /* Mismo criterio que etiquetaEtapa(): ver una etiqueta de un lote es
-           'ver-etiqueta-regprod', no el permiso del modulo del supervisor. Hoy
+           'ver-etiqueta-registro-produccion', no el permiso del modulo del supervisor. Hoy
            solo la abre listaropdet.js, pero si manana la enlaza una pantalla de
            produccion o de bodega no hay que volver a tocar esto. */
-        if (can('ver-etiqueta-regprod', false) !== true) {
+        if (can('ver-etiqueta-registro-produccion', false) !== true) {
             return $this->hojaNoDisponible('No tiene permiso para ver la etiqueta del lote.');
         }
         $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
@@ -1015,14 +1015,14 @@ class OpDetRegProdTempAprobSupController extends Controller
     {
         /* La etiqueta de etapa la consultan 7 pantallas ajenas al modulo del
            supervisor (registro de produccion, CC, reportes, despacho,
-           trazabilidad, seguimiento de OP). Su permiso es 'ver-etiqueta-regprod',
+           trazabilidad, seguimiento de OP). Su permiso es 'ver-etiqueta-registro-produccion',
            el mismo que valida verEtiquetaEtapaConPermiso() en general.js antes de
            abrir el modal; exigir aqui el del supervisor dejaba el iframe con el
            mensaje de 'no tienes permisos' aunque el modal si hubiera abierto. */
         /* can() con redirect NO detiene la ejecucion: el redirect se pierde y
            el codigo sigue, asi que un usuario sin permiso recibia la etiqueta
            igual. Hay que comprobarlo con return propio. */
-        if (can('ver-etiqueta-regprod', false) !== true) {
+        if (can('ver-etiqueta-registro-produccion', false) !== true) {
             return $this->hojaNoDisponible('No tiene permiso para ver la etiqueta del lote.');
         }
         $produccion = OpDetRegProd::findOrFail($opdetregprod_id);
@@ -1119,7 +1119,7 @@ class OpDetRegProdTempAprobSupController extends Controller
            sin esto se le dibujaria un boton que solo al pulsarlo le dice que no. */
         $aux_apsucEtiq = $opdet->areaproduccionsucetapaprod;
         $imprimeTarja  = ($aux_apsucEtiq && $aux_apsucEtiq->imprime_tarja
-                          && can('ver-tarja-regprod', false) === true) ? 1 : 0;
+                          && can('ver-tarja-de-pallet', false) === true) ? 1 : 0;
 
         return view('opdetregprodtempaprobsup.etiqueta-etapa', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
@@ -1166,12 +1166,12 @@ class OpDetRegProdTempAprobSupController extends Controller
     {
         /* Permiso propio y no el del supervisor: la tarja la va a abrir tambien
            quien solo consulta (registro de produccion, trazabilidad), igual que
-           pasa con 'ver-etiqueta-regprod'.
+           pasa con 'ver-etiqueta-registro-produccion'.
 
            can(..., false) y return propio: can() con redirect hace
            redirect()->send(), que NO detiene la ejecucion -el metodo seguiria y
            la hoja viajaria en el cuerpo detras del 302-. */
-        if (can('ver-tarja-regprod', false) !== true) {
+        if (can('ver-tarja-de-pallet', false) !== true) {
             return $this->hojaNoDisponible('No tiene permiso para ver la tarja de pallet.');
         }
 

@@ -11,7 +11,7 @@ class CcParamController extends Controller
 {
     public function index()
     {
-        can('listar-ccparam');
+        can('listar-parametros-cc');
         return view('ccparam.index');
     }
 
@@ -55,7 +55,7 @@ class CcParamController extends Controller
 
     public function actualizar(ValidarCcParam $request, $id)
     {
-        can('actualizar-ccparam');
+        can('actualizar-parametros-cc');
         $ccparam = CcParam::findOrFail($id);
         $ccparam->update($request->all());
         return redirect('ccparam')->with('mensaje', 'Parámetro CC actualizado con éxito.');

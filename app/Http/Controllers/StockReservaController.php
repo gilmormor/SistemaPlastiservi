@@ -41,7 +41,7 @@ class StockReservaController extends Controller
     /** Pantalla con el listado de reservas y el formulario para crear. */
     public function index()
     {
-        can('listar-stock-reserva');
+        can('listar-reserva-de-stock');
 
         $tablas['clientes'] = Cliente::orderBy('razonsocial')
             ->whereNull('deleted_at')->get(['id', 'rut', 'razonsocial']);
@@ -62,7 +62,7 @@ class StockReservaController extends Controller
      */
     public function listadopage(Request $request)
     {
-        can('listar-stock-reserva');
+        can('listar-reserva-de-stock');
 
         $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
         if (!count($aux_sucursales)) {
@@ -162,7 +162,7 @@ class StockReservaController extends Controller
      */
     public function stockProducto($producto_id)
     {
-        can('listar-stock-reserva');
+        can('listar-reserva-de-stock');
 
         $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
 
@@ -206,7 +206,7 @@ class StockReservaController extends Controller
     /** Crea la reserva. */
     public function guardar(Request $request)
     {
-        can('crear-stock-reserva');
+        can('crear-reserva-de-stock');
 
         $aux_ibp_id = (int) $request->input('invbodegaproducto_id');
         $aux_cant   = (float) str_replace(',', '.', str_replace('.', '', $request->input('cant')));
@@ -292,7 +292,7 @@ class StockReservaController extends Controller
      */
     public function traza(Request $request, $id)
     {
-        can('listar-stock-reserva');
+        can('listar-reserva-de-stock');
 
         $aux_r = DB::table('stockreserva as r')
                     ->join('invbodegaproducto as ibp', 'ibp.id', '=', 'r.invbodegaproducto_id')
@@ -349,7 +349,7 @@ class StockReservaController extends Controller
 
     public function liberar(Request $request, $id)
     {
-        can('liberar-stock-reserva');
+        can('liberar-reserva-de-stock');
 
         $reserva = StockReserva::find((int) $id);
         if (!$reserva) {

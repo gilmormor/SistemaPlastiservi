@@ -43,7 +43,7 @@ class EtapaExternaController extends Controller
      */
     public function index()
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
         return view('etapaexterna.index');
     }
 
@@ -273,7 +273,7 @@ class EtapaExternaController extends Controller
      */
     public function buscarLote($id)
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
         try {
             $aux_datos = $this->datosLote($id, true);
         } catch (\Exception $e) {
@@ -442,7 +442,7 @@ class EtapaExternaController extends Controller
      */
     public function guardarPlanilla(Request $request)
     {
-        can('crear-etapa-externa');
+        can('crear-proceso-intermedio');
 
         $request->validate([
             'opdetregprod_id' => 'required|numeric',
@@ -495,7 +495,7 @@ class EtapaExternaController extends Controller
      */
     public function guardarEtiqueta(Request $request)
     {
-        can('crear-etapa-externa');
+        can('crear-proceso-intermedio');
 
         $request->validate([
             'opdetregprod_id' => 'required|numeric',
@@ -575,7 +575,7 @@ class EtapaExternaController extends Controller
      */
     public function imprimirPlanilla($id)
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
         $planilla  = EtapaExtPlanilla::findOrFail($id);
         $aux_datos = $this->datosLote($planilla->opdetregprod_id);
 
@@ -601,7 +601,7 @@ class EtapaExternaController extends Controller
      */
     public function imprimirEtiqueta($id)
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
         $etiqueta  = EtapaExtEtiqueta::findOrFail($id);
         $aux_datos = $this->datosLote($etiqueta->opdetregprod_id);
 
@@ -623,7 +623,7 @@ class EtapaExternaController extends Controller
 
     public function listado()
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
         return view('etapaexterna.listado');
     }
 
@@ -633,7 +633,7 @@ class EtapaExternaController extends Controller
      */
     public function listadopage(Request $request)
     {
-        can('listar-etapa-externa');
+        can('listar-proceso-intermedio');
 
         $query = DB::table('etapaextetiqueta as e')
             ->leftJoin('etapaextplanilla as p', 'p.id', '=', 'e.etapaextplanilla_id')

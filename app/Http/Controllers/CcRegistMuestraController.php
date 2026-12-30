@@ -25,7 +25,7 @@ class CcRegistMuestraController extends Controller
      */
     public function index()
     {
-        can('listar-ccregistmuestra');
+        can('listar-muestras-cc');
         return view('ccregistmuestra.index');
     }
 
@@ -34,7 +34,7 @@ class CcRegistMuestraController extends Controller
      */
     public function ccregistmuestrapage()
     {
-        can('listar-ccregistmuestra');
+        can('listar-muestras-cc');
         /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
            permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
            esto cualquiera veria los lotes de todas las sucursales. */
@@ -107,7 +107,7 @@ class CcRegistMuestraController extends Controller
      */
     public function listaropdetregprod()
     {
-        can('listar-ccregistmuestra');
+        can('listar-muestras-cc');
         // Solo las etapas medibles, igual que el listado: ofrecer en el filtro
         // una etapa que nunca va a devolver filas confunde.
         $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
@@ -128,7 +128,7 @@ class CcRegistMuestraController extends Controller
      */
     public function crear($opdetregprod_id)
     {
-        can('crear-ccregistmuestra');
+        can('crear-muestra-cc');
 
         $reg = DB::select("
             SELECT
@@ -222,7 +222,7 @@ class CcRegistMuestraController extends Controller
      */
     public function guardar(Request $request)
     {
-        can('crear-ccregistmuestra');
+        can('crear-muestra-cc');
 
         // R2: Muestra sin parámetros — se registra que no se pudo tomar la muestra
         if ($request->input('sin_parametros') == '1') {
@@ -325,7 +325,7 @@ class CcRegistMuestraController extends Controller
      */
     public function ver($id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam', 'usuario', 'usuarioStaenv', 'anulacion'])->findOrFail($id);
         $opdetregprod = DB::select("
             SELECT odrp.id, odrp.kgprod, odrp.cantprod, odrp.created_at,
@@ -352,7 +352,7 @@ class CcRegistMuestraController extends Controller
      */
     public function etiquetaCompacta($id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with(['usuario'])->findOrFail($id);
         $reg = $this->_getDatosReg($muestra->opdetregprod_id);
 
@@ -375,7 +375,7 @@ class CcRegistMuestraController extends Controller
      */
     public function etiquetaCompleta($id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam', 'usuario'])->findOrFail($id);
         $reg = $this->_getDatosReg($muestra->opdetregprod_id);
 
@@ -427,7 +427,7 @@ class CcRegistMuestraController extends Controller
      */
     public function aprobar(Request $request, $id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::whereNull('deleted_at')->findOrFail($id);
         // Bloquear solo si ya fue aprobada por el supervisor (sta_env=2) o está en tránsito (sta_env=1)
         if ($muestra->sta_env == 2 || $muestra->sta_env == 1) {
@@ -449,7 +449,7 @@ class CcRegistMuestraController extends Controller
      */
     public function editar(Request $request, $id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam'])
             ->whereNull('deleted_at')->findOrFail($id);
         // Solo bloquear edición cuando ya fue aprobada por el supervisor (sta_env=2)
@@ -487,7 +487,7 @@ class CcRegistMuestraController extends Controller
      */
     public function actualizar(Request $request, $id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam'])
             ->whereNull('deleted_at')->findOrFail($id);
         // Solo bloquear actualización cuando ya fue aprobada por el supervisor (sta_env=2)
@@ -554,7 +554,7 @@ class CcRegistMuestraController extends Controller
      */
     public function anular(Request $request, $id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::with('anulacion')->findOrFail($id);
         if ($muestra->anulacion) {
             $msg = 'La muestra ya fue anulada.';
@@ -592,7 +592,7 @@ class CcRegistMuestraController extends Controller
      */
     public function verxopdetregprod($opdetregprod_id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestras = CcRegistMuestra::where('opdetregprod_id', $opdetregprod_id)
             ->whereNull('deleted_at')
             ->with(['dets', 'usuario'])
@@ -641,7 +641,7 @@ class CcRegistMuestraController extends Controller
      */
     public function listaropdetregprodpage(Request $request)
     {
-        can('listar-ccregistmuestra');
+        can('listar-muestras-cc');
 
         $fechad           = $request->input('fechad', '');
         $fechah           = $request->input('fechah', '');
@@ -763,7 +763,7 @@ class CcRegistMuestraController extends Controller
      */
     public function desbloquear(Request $request, $id)
     {
-        can('ver-ccregistmuestra');
+        can('ver-muestra-cc');
         $muestra = CcRegistMuestra::findOrFail($id);
 
         if ($muestra->status != 3) {

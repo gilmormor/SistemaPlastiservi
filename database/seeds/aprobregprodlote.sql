@@ -25,8 +25,15 @@
 -- No usa ids fijos: inserta por slug / por url solo si falta. Idempotente.
 
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Listar Aprobar Reg Prod x Lote','listar-registro-produccion-aprobar-lote',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-registro-produccion-aprobar-lote');
+SELECT 'Listar Aprobar Reg Prod x Lote','listar-aprobar-reg-prod-x-lote',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-aprobar-reg-prod-x-lote')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Listar Aprobar Reg Prod x Lote');
 
 -- Cuelga del mismo menu padre que "Aprobar Registro Produccion" (Produccion),
 -- resuelto por su url para no depender de un id fijo entre bases.
@@ -40,7 +47,7 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT 1 FROM `menu` WHERE `url` = 'aprobregpro
 
 INSERT INTO `permiso_rol` (`permiso_id`,`rol_id`,`created_at`,`updated_at`)
 SELECT p.id, 1, NOW(), NOW() FROM `permiso` p
-WHERE p.slug = 'listar-registro-produccion-aprobar-lote'
+WHERE p.slug = 'listar-aprobar-reg-prod-x-lote'
   AND NOT EXISTS (SELECT 1 FROM (SELECT permiso_id, rol_id FROM `permiso_rol`) AS pr
                   WHERE pr.permiso_id = p.id AND pr.rol_id = 1);
 
@@ -60,7 +67,7 @@ SELECT p.id, pr2.rol_id, NOW(), NOW()
           FROM `permiso_rol` pr
           JOIN `permiso` p2 ON p2.id = pr.permiso_id
          WHERE p2.slug = 'listar-registro-produccion-aprobar-supervidor') AS pr2
- WHERE p.slug = 'listar-registro-produccion-aprobar-lote'
+ WHERE p.slug = 'listar-aprobar-reg-prod-x-lote'
    AND NOT EXISTS (SELECT 1 FROM (SELECT permiso_id, rol_id FROM `permiso_rol`) AS x
                    WHERE x.permiso_id = p.id AND x.rol_id = pr2.rol_id);
 

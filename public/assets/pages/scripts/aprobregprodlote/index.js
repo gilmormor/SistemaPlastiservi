@@ -246,7 +246,7 @@ function cargarUltimos() {
                    + (f.es_mio == 1 ? ' <span class="label label-success" style="font-size:10px;">yo</span>' : '')
                    + '</td>'
                    + '<td><a class="btn-accion-tabla btn-sm tooltipsC" title="Ver etiqueta del lote ' + (f.lote_codigo || f.lote_id) + '"'
-                   + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-regprod\')">'
+                   + ' onclick="verEtiquetaEtapaConPermiso(' + f.lote_id + ', \'ver-etiqueta-registro-produccion\')">'
                    + '<i class="fa fa-fw fa-tag"></i></a>'
                    /* Segundo icono SOLO si la etapa emite tarja: desde aqui se
                       reimprime sin tener que volver a aprobar nada, que es lo

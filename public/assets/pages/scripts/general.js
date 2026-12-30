@@ -1657,7 +1657,7 @@ function genpdfCC(id, aux_venmodant, aux_slug) { // GENERAR PDF Muestra Control 
 // aux_venmodant: id de un modal anterior a ocultar mientras se ve la etiqueta (se
 // restaura automáticamente al cerrar). Se ignora si no se pasa o si ese modal no existe.
 function verEtiquetaEtapaConPermiso(opdetregprod_id, aux_slug, aux_venmodant) {
-    aux_slug = aux_slug || "ver-etiqueta-regprod";
+    aux_slug = aux_slug || "ver-etiqueta-registro-produccion";
     aux_venmodant = aux_venmodant || "";
     var csrf = $('meta[name="csrf-token"]').attr('content') || $('input[name=_token]').first().val();
     $.ajax({
@@ -1743,7 +1743,7 @@ function verTarjaPalletConPermiso(opdetregprod_id, aux_venmodant) {
     $.ajax({
         url:  '/generales_valpermiso',
         type: 'POST',
-        data: { slug: 'ver-tarja-regprod', _token: csrf },
+        data: { slug: 'ver-tarja-de-pallet', _token: csrf },
         success: function (respuesta) {
             if (respuesta.resp) {
                 /* El campo oculto puede no existir en la pagina: se crea al vuelo

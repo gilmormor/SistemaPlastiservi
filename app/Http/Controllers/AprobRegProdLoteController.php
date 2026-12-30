@@ -48,7 +48,7 @@ class AprobRegProdLoteController extends Controller
 
     public function index()
     {
-        can('listar-registro-produccion-aprobar-lote');
+        can('listar-aprobar-reg-prod-x-lote');
 
         $aux_etapas = $this->etapasDelUsuario();
         if (count($aux_etapas) == 0) {
@@ -91,7 +91,7 @@ class AprobRegProdLoteController extends Controller
      */
     public function page(Request $request)
     {
-        can('listar-registro-produccion-aprobar-lote');
+        can('listar-aprobar-reg-prod-x-lote');
 
         $datas = $this->consultaSql($request);
 
@@ -126,7 +126,7 @@ class AprobRegProdLoteController extends Controller
      */
     public function ultimos(Request $request)
     {
-        can('listar-registro-produccion-aprobar-lote');
+        can('listar-aprobar-reg-prod-x-lote');
 
         $user       = Usuario::findOrFail(auth()->id());
         $sucurArray = $user->sucursales->pluck('id')->toArray();
@@ -185,7 +185,7 @@ class AprobRegProdLoteController extends Controller
         $aux_nombres = [];
         /* Una sola vez y fuera del bucle: el permiso es del usuario, no de la
            fila, y can() consulta la base en cada llamada. */
-        $aux_puedeTarja = (can('ver-tarja-regprod', false) === true);
+        $aux_puedeTarja = (can('ver-tarja-de-pallet', false) === true);
         foreach ($datas as &$d) {
             if (!array_key_exists($d->producto_id, $aux_nombres)) {
                 $aux_nombres[$d->producto_id] = Producto::atributosProducto($d->producto_id)["nombre"];
@@ -218,7 +218,7 @@ class AprobRegProdLoteController extends Controller
      */
     public function rechazados(Request $request)
     {
-        can('listar-registro-produccion-aprobar-lote');
+        can('listar-aprobar-reg-prod-x-lote');
 
         $user       = Usuario::findOrFail(auth()->id());
         $sucurArray = $user->sucursales->pluck('id')->toArray();

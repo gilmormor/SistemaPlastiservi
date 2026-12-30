@@ -11,19 +11,40 @@
 
 -- ---------------------------------------------------------------- permisos
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Listar Reserva de Stock','listar-stock-reserva',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-stock-reserva');
+SELECT 'Listar Reserva de Stock','listar-reserva-de-stock',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-reserva-de-stock')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Listar Reserva de Stock');
 
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Crear Reserva de Stock','crear-stock-reserva',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'crear-stock-reserva');
+SELECT 'Crear Reserva de Stock','crear-reserva-de-stock',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'crear-reserva-de-stock')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Crear Reserva de Stock');
 
 -- Liberar va aparte de crear a proposito: soltar stock apartado para un cliente
 -- es una decision comercial, y puede querer limitarse a menos gente que la de
 -- reservar.
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Liberar Reserva de Stock','liberar-stock-reserva',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'liberar-stock-reserva');
+SELECT 'Liberar Reserva de Stock','liberar-reserva-de-stock',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'liberar-reserva-de-stock')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Liberar Reserva de Stock');
 
 -- ------------------------------------------------------------------- menu
 -- Cuelga del menu de Inventario, el mismo padre que Inventario Control (se
@@ -40,7 +61,7 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT 1 FROM `menu` WHERE `url` = 'stockreserv
 -- pantalla de roles segun quien deba reservar y quien liberar.
 INSERT INTO `permiso_rol` (`permiso_id`,`rol_id`,`created_at`,`updated_at`)
 SELECT p.id, 1, NOW(), NOW() FROM `permiso` p
-WHERE p.slug IN ('listar-stock-reserva','crear-stock-reserva','liberar-stock-reserva')
+WHERE p.slug IN ('listar-reserva-de-stock','crear-reserva-de-stock','liberar-reserva-de-stock')
   AND NOT EXISTS (SELECT 1 FROM (SELECT permiso_id, rol_id FROM `permiso_rol`) AS pr
                   WHERE pr.permiso_id = p.id AND pr.rol_id = 1);
 

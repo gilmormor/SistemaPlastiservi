@@ -16,7 +16,7 @@ class CcParamApsucetapaprodController extends Controller
      */
     public function listar($apsucetapaprod_id)
     {
-        can('listar-ccparam-apsucetapaprod');
+        can('listar-param-cc-por-etapa');
         $params = DB::select("
             SELECT
                 cap.id,
@@ -47,7 +47,7 @@ class CcParamApsucetapaprodController extends Controller
      */
     public function guardar(Request $request)
     {
-        can('guardar-ccparam-apsucetapaprod');
+        can('guardar-param-cc-por-etapa');
 
         $request->validate([
             'apsucetapaprod_id' => 'required|integer|exists:areaproduccionsucetapaprod,id',
@@ -96,7 +96,7 @@ class CcParamApsucetapaprodController extends Controller
      */
     public function actualizar(Request $request, $id)
     {
-        can('actualizar-ccparam-apsucetapaprod');
+        can('actualizar-param-cc-por-etapa');
 
         $request->validate([
             'valor_min' => 'nullable|numeric',
@@ -127,7 +127,7 @@ class CcParamApsucetapaprodController extends Controller
      */
     public function eliminar(Request $request, $id)
     {
-        if (can('eliminar-ccparam-apsucetapaprod', false)) {
+        if (can('eliminar-param-cc-por-etapa', false)) {
             if ($request->ajax()) {
                 $cap = CcParamApsucetapaprod::findOrFail($id);
                 if (CcParamApsucetapaprod::destroy($id)) {
@@ -149,7 +149,7 @@ class CcParamApsucetapaprodController extends Controller
      */
     public function listarDisponibles($apsucetapaprod_id)
     {
-        can('listar-ccparam-apsucetapaprod');
+        can('listar-param-cc-por-etapa');
         $params = DB::select("
             SELECT cp.id, cp.etiqueta, cp.nombre, cp.tipo, cp.unidad
             FROM   ccparam cp

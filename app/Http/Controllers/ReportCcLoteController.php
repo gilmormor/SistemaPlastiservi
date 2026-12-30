@@ -13,7 +13,7 @@ class ReportCcLoteController extends Controller
 {
     public function index()
     {
-        can('reporte-cc-lote');
+        can('reporte-cc-por-lote');
         return view('reportcclote.index');
     }
 
@@ -39,7 +39,7 @@ class ReportCcLoteController extends Controller
 
     public function exportPdf(Request $request)
     {
-        can('reporte-cc-lote');
+        can('reporte-cc-por-lote');
         $loteId = \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id);
         if (!$loteId) {
             abort(422, 'ID de lote requerido.');
@@ -261,7 +261,7 @@ class ReportCcLoteController extends Controller
                Exige tambien el permiso: quien ve este reporte no siempre puede
                ver la tarja, y dibujarle el icono para decirle que no al
                pulsarlo es el mismo criterio que sigue el boton de la etiqueta. */
-            'imprime_tarja'       => (($lr->imprime_tarja ?? 0) && can('ver-tarja-regprod', false) === true) ? 1 : 0,
+            'imprime_tarja'       => (($lr->imprime_tarja ?? 0) && can('ver-tarja-de-pallet', false) === true) ? 1 : 0,
         ];
     }
 }

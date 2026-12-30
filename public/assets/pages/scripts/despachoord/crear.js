@@ -739,7 +739,7 @@ $(document).on('click', '.od-ver-origen', function () {
 		   vuelve solo al cerrarla. */
 		var aux_org = f.lote
 			? '<a href="javascript:void(0)" ' +
-			  'onclick="verEtiquetaEtapaConPermiso(' + f.lote + ', \'ver-etiqueta-regprod\', \'modalOrigenBodega\')" ' +
+			  'onclick="verEtiquetaEtapaConPermiso(' + f.lote + ', \'ver-etiqueta-registro-produccion\', \'modalOrigenBodega\')" ' +
 			  'title="Ver etiqueta del lote ' + (f.lote_codigo || f.lote) + '" style="color:#2980b9;font-weight:600;">' +
 			  '<i class="fa fa-tag"></i> Lote ' + (f.lote_codigo || f.lote) + '</a>'
 			: '<span class="text-muted"><i class="fa fa-cube"></i> Sin lote ' +

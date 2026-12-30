@@ -19,7 +19,7 @@ class CcDesbloqueoController extends Controller
      */
     public function index()
     {
-        can('listar-cc-muestra-desbloqueo');
+        can('listar-cc-desbloqueo-muestras');
 
         // Solo las etapas medibles: un rechazo solo puede existir donde hay
         // parametros CC configurados, asi que el resto nunca devuelve filas.
@@ -47,7 +47,7 @@ class CcDesbloqueoController extends Controller
      */
     public function page(Request $request)
     {
-        can('listar-cc-muestra-desbloqueo');
+        can('listar-cc-desbloqueo-muestras');
 
         /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
            permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
@@ -208,7 +208,7 @@ class CcDesbloqueoController extends Controller
      */
     public function desbloquear(Request $request, $id)
     {
-        can('guardar-cc-muestra-desbloqueo');
+        can('guardar-cc-desbloqueo-muestras');
 
         $muestra = CcRegistMuestra::findOrFail($id);
 

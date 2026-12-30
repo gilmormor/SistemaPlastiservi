@@ -243,10 +243,10 @@ function consultarpage(data){
                         // En el modulo Produccion, invmov.idmovmod guarda el opdetregprod_id,
                         // o sea el lote. El enlace estaba sin onclick y no hacia nada: ahora abre
                         // la etiqueta de ese lote. Se usa la version con permiso de general.js
-                        // (valida 'ver-etiqueta-regprod' y avisa si el usuario no lo tiene).
+                        // (valida 'ver-etiqueta-registro-produccion' y avisa si el usuario no lo tiene).
                         // Entrada y salida de una misma aprobacion comparten idmovmod, asi que
                         // las dos filas abren la etiqueta del mismo lote: es lo correcto.
-                        aux_text = "<a class='btn-accion-tabla btn-sm tooltipsC' style='cursor:pointer;' title='Etiqueta del lote: " + data.idmovmod + "' onclick='verEtiquetaEtapaConPermiso(" + data.idmovmod + ",\"ver-etiqueta-regprod\")'>" +
+                        aux_text = "<a class='btn-accion-tabla btn-sm tooltipsC' style='cursor:pointer;' title='Etiqueta del lote: " + data.idmovmod + "' onclick='verEtiquetaEtapaConPermiso(" + data.idmovmod + ",\"ver-etiqueta-registro-produccion\")'>" +
                             data.idmovmod +
                         "</a>";
                     }

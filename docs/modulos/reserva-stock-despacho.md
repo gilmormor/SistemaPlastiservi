@@ -10,7 +10,7 @@ Tres piezas que resuelven lo mismo desde ángulos distintos: **el stock de una b
 |------|-------------|
 | `stockreserva` | Apartar stock para un cliente o una NV **sin mover nada** (reserva blanda; el picking es la dura) |
 | `prodreasignacion` | Entregar la producción de una NV a otra. Parcial: de 600 se pueden dar 400 |
-| `reportsaldoproducir` | Explica el número que ve el vendedor en la NV. Permiso `reporte-saldo-producir` (id 630), menú 244 |
+| `reportsaldoproducir` | Explica el número que ve el vendedor en la NV. Permiso `reporte-saldo-por-producir` (id 630), menú 244 |
 
 ### Tres números distintos, no confundirlos
 
@@ -891,7 +891,7 @@ Detalles de presentacion que son parte de la explicacion:
 - El reparto se hace en orden cronologico y solo sobre las salidas, de modo que la suma de la
   columna Imputado es exactamente el consumido. Verificado en las 3 reservas vivas.
 
-Ruta `stockreserva/{id}/traza`, con el permiso `listar-stock-reserva` y el mismo filtro de
+Ruta `stockreserva/{id}/traza`, con el permiso `listar-reserva-de-stock` y el mismo filtro de
 sucursales del listado (un enlace no es un permiso). La columna Saldo corrio los indices del
 `createdRow` en `stockreserva/index.js`: el bloque "Para" pisaba el saldo hasta corregirlos.
 

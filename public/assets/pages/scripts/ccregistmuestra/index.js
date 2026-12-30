@@ -57,7 +57,7 @@ $(document).ready(function () {
 
             // Reg. Prod. — clickeable abre etiqueta de registro de producción
             $('td', row).eq(4).html(
-                '<a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')" class="tooltipsC" title="Ver etiqueta Reg. Prod. ' + (data.lote_codigo || data.opdetregprod_id) + '" style="text-decoration:underline;cursor:pointer;">'
+                '<a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-registro-produccion\')" class="tooltipsC" title="Ver etiqueta Reg. Prod. ' + (data.lote_codigo || data.opdetregprod_id) + '" style="text-decoration:underline;cursor:pointer;">'
                 + (data.lote_codigo || data.opdetregprod_id) + '</a>'
             );
 

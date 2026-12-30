@@ -10,14 +10,28 @@
 
 -- ---------------------------------------------------------------- permisos
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Listar Reasignacion Produccion','listar-prod-reasignacion',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-prod-reasignacion');
+SELECT 'Listar Reasignacion Produccion','listar-reasignacion-produccion',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'listar-reasignacion-produccion')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Listar Reasignacion Produccion');
 
 -- Crear y deshacer van juntos a proposito: quien puede quitarle una produccion
 -- a un cliente tiene que poder devolversela.
 INSERT INTO `permiso` (`nombre`,`slug`,`created_at`,`updated_at`)
-SELECT 'Crear Reasignacion Produccion','crear-prod-reasignacion',NOW(),NOW() FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'crear-prod-reasignacion');
+SELECT 'Crear Reasignacion Produccion','crear-reasignacion-produccion',NOW(),NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `permiso` WHERE `slug` = 'crear-reasignacion-produccion')
+  -- Tambien por nombre: en una base sembrada antes de la correccion de
+  -- slugs este permiso existe con el nombre bueno y el slug viejo. Mirando
+  -- solo el slug nuevo se insertaria un SEGUNDO permiso igual, y el
+  -- original -el que tiene los roles- se quedaria con el slug que ya nadie
+  -- consulta: los usuarios pierden el acceso sin que nada avise.
+  AND NOT EXISTS (SELECT 1 FROM (SELECT `nombre` FROM `permiso`) AS pn
+                  WHERE pn.`nombre` = 'Crear Reasignacion Produccion');
 
 -- ------------------------------------------------------------------- menu
 -- Cuelga del menu de Produccion, el mismo padre que Registro de Produccion.
@@ -30,7 +44,7 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT 1 FROM `menu` WHERE `url` = 'prodreasign
 -- -------------------------------------------------------- asignar al rol 1
 INSERT INTO `permiso_rol` (`permiso_id`,`rol_id`,`created_at`,`updated_at`)
 SELECT p.id, 1, NOW(), NOW() FROM `permiso` p
-WHERE p.slug IN ('listar-prod-reasignacion','crear-prod-reasignacion')
+WHERE p.slug IN ('listar-reasignacion-produccion','crear-reasignacion-produccion')
   AND NOT EXISTS (SELECT 1 FROM (SELECT permiso_id, rol_id FROM `permiso_rol`) AS pr
                   WHERE pr.permiso_id = p.id AND pr.rol_id = 1);
 

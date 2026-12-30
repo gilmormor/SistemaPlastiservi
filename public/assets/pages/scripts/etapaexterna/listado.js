@@ -35,7 +35,7 @@ $(document).ready(function () {
             { data: 'created_at', render: function (d) { return formatoFechaHora(d); } },
             /* El numero de lote abre su etiqueta en el modal estandar
                (verEtiquetaEtapaConPermiso de general.js, permiso
-               ver-etiqueta-regprod), el mismo que usan las otras pantallas. */
+               ver-etiqueta-registro-produccion), el mismo que usan las otras pantallas. */
             {
                 data: 'lote_codigo',
                 render: function (d, type, row) {
@@ -151,7 +151,7 @@ $(document).ready(function () {
 function enlaceEtiquetaLote(id, codigo) {
     var aux_txt = codigo || id;
     return '<a href="javascript:;" title="Ver la etiqueta del lote ' + aux_txt + '" '
-         /* Sin segundo parametro: general.js ya usa 'ver-etiqueta-regprod'
+         /* Sin segundo parametro: general.js ya usa 'ver-etiqueta-registro-produccion'
             como permiso por defecto.
             El onclick lleva el ID, no el codigo: "...(2-2-9)" lo evaluaba el
             navegador como una resta y la etiqueta no abria. */

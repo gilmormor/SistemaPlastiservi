@@ -92,7 +92,7 @@ $(document).ready(function () {
                 // etiqueta; el código va en el texto y en el tooltip.
                 var codLote = data.codigo_lote ? data.codigo_lote : data.opdetregprod_id;
                 $('td', row).eq(4).html(
-                    '<a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-regprod\')" class="tooltipsC"'
+                    '<a href="javascript:void(0);" onclick="verEtiquetaEtapaConPermiso(' + data.opdetregprod_id + ',\'ver-etiqueta-registro-produccion\')" class="tooltipsC"'
                     + ' title="Ver etiqueta del lote ' + codLote + '" style="text-decoration:underline;cursor:pointer;">'
                     + codLote + '</a>'
                 );

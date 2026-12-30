@@ -39,7 +39,7 @@ class ProdReasignacionController extends Controller
 
     public function index()
     {
-        can('listar-prod-reasignacion');
+        can('listar-reasignacion-produccion');
 
         $tablas['clientes'] = Cliente::orderBy('razonsocial')
             ->whereNull('deleted_at')->get(['id', 'razonsocial']);
@@ -55,7 +55,7 @@ class ProdReasignacionController extends Controller
      */
     public function consultar($id)
     {
-        can('listar-prod-reasignacion');
+        can('listar-reasignacion-produccion');
 
         /* porTexto() y NO (int): el (int) de '2-2-16' es 2, y esta pantalla
            MUEVE produccion de un dueño a otro. Reasignar el lote equivocado no
@@ -183,7 +183,7 @@ class ProdReasignacionController extends Controller
      */
     public function destinos($producto_id, Request $request)
     {
-        can('listar-prod-reasignacion');
+        can('listar-reasignacion-produccion');
 
         /* Mismos criterios que usa el reporte de Pendientes por Producto para
            decidir que item sigue esperando material. No basta con que la nota de
@@ -271,7 +271,7 @@ class ProdReasignacionController extends Controller
 
     public function guardar(Request $request)
     {
-        can('crear-prod-reasignacion');
+        can('crear-reasignacion-produccion');
 
         $aux_lote_txt = $request->input('opdetregprod_id');
         list($lote, $aux_errLote) = OpDetRegProd::porTexto($aux_lote_txt, true);
@@ -417,7 +417,7 @@ class ProdReasignacionController extends Controller
     /** Deshacer: el lote vuelve a su nota de venta de origen. */
     public function anular(Request $request, $id)
     {
-        can('crear-prod-reasignacion');
+        can('crear-reasignacion-produccion');
 
         $r = ProdReasignacion::find((int) $id);
         if (!$r) {
@@ -449,7 +449,7 @@ class ProdReasignacionController extends Controller
      */
     public function solicitudes($id)
     {
-        can('listar-prod-reasignacion');
+        can('listar-reasignacion-produccion');
 
         $aux_reasig = ProdReasignacion::find((int) $id);
         if (!$aux_reasig) {
@@ -485,7 +485,7 @@ class ProdReasignacionController extends Controller
 
     public function listadopage(Request $request)
     {
-        can('listar-prod-reasignacion');
+        can('listar-reasignacion-produccion');
 
         $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
 

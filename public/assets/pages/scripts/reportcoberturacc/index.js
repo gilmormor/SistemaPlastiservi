@@ -47,7 +47,7 @@ $(document).ready(function () {
 
                 // Lote — link a etiqueta de etapa
                 $('td', row).eq(0).html(
-                    '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.id + ',\'ver-etiqueta-regprod\')"'
+                    '<a href="javascript:void(0)" onclick="verEtiquetaEtapaConPermiso(' + data.id + ',\'ver-etiqueta-registro-produccion\')"'
                     + ' data-lote="' + data.id + '"'
                     + ' title="Ver etiqueta — Lote ' + (data.lote_codigo || data.id) + '"'
                     + ' style="color:#2980b9;font-weight:600;">'

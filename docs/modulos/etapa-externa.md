@@ -11,7 +11,7 @@ Entre una etapa y la siguiente (hoy, extrusión/impresión → sellado) hay un p
 - **Tablas:** `etapaextplanilla` y `etapaextetiqueta` (una fila **por tirada**, con `cantidad` = copias; `kilos`/`unidades` son **por paquete**).
 - **Amarre suave:** las etiquetas heredan máquina y operario de la planilla si existe, pero **no la exigen** (si se bloqueara, un día sin impresora frenaría la producción).
 - **Trazabilidad hacia el registro de producción: derivada, sin campo destino.** Se obtiene de `opdetregprod_origen` (aprobados) y `opdetregprodtemp_origen` (en curso) — método `destinosLote()`. **No agregar un campo `destino_id`:** un lote alimenta a VARIOS registros (lote 38 → #39 con 10 kg y #41 con 90 kg; lote 2 → 3, 6, 14 y 42), y un campo único no lo representa. Además así funciona para los lotes anteriores al módulo y no hay que tocar el registro de producción.
-- Solo acepta lotes con `aprobstatus = 2`. Permisos: `listar-etapa-externa`, `crear-etapa-externa` (`database/seeds/etapaexterna.sql`).
+- Solo acepta lotes con `aprobstatus = 2`. Permisos: `listar-proceso-intermedio`, `crear-proceso-intermedio` (`database/seeds/etapaexterna.sql`).
 
 **Fase 2 — forma de embalar en OT y OTNV (implementada 2026-11-19):**
 - **OT libre** (`ot/formnew.blade.php`): columna visible "Forma Embalar" entre Observación y Kg. Se guarda **solo en `otdet`**: el cliente de la OT libre es PLASTISERVI SA (producción para stock), así que no corresponde registrarlo como acuerdo en `cliente_producto`.
@@ -34,7 +34,7 @@ Entre una etapa y la siguiente (hoy, extrusión/impresión → sellado) hay un p
 
 **El listado (`etapaexterna/listado`) abre la etiqueta del lote y la planilla (2026-12-04):** las columnas **Lote**, **Producido en** y **Planilla** pintaban numeros sueltos; el rastro estaba a la vista pero no se podia abrir nada.
 
-- **La etiqueta del lote NO se reimplementa:** cada numero llama a `verEtiquetaEtapaConPermiso()` de `general.js` —permiso `ver-etiqueta-regprod`, modal `generales/modaletiquetaetapa`—, el mismo camino de las otras 10 pantallas. La vista solo **incluye** el modal y el hidden `#venmodant`, y **carga `general.js`, que esta pantalla no cargaba** (sin eso la funcion no existe: comprobado en vivo, `typeof` daba `undefined`).
+- **La etiqueta del lote NO se reimplementa:** cada numero llama a `verEtiquetaEtapaConPermiso()` de `general.js` —permiso `ver-etiqueta-registro-produccion`, modal `generales/modaletiquetaetapa`—, el mismo camino de las otras 10 pantallas. La vista solo **incluye** el modal y el hidden `#venmodant`, y **carga `general.js`, que esta pantalla no cargaba** (sin eso la funcion no existe: comprobado en vivo, `typeof` daba `undefined`).
 - **"Producido en" trae VARIOS lotes** (`GROUP_CONCAT` del controlador: el lote 50 alimenta a 9 registros), asi que se corta por la coma y va un enlace por cada uno.
 - **La planilla tiene modal propio, no `generales/modalpdf`:** la hoja es **letter landscape** y pide 1.020 px. Se carga con `?modal=1`, que evita que el documento dibuje su propio boton Imprimir —el del pie del modal lo sustituye— y el iframe se suelta al cerrar. Al lado del numero va ademas el boton de impresora que imprime directo, igual que el de la columna Accion (que ahora lleva `title="Imprimir etiquetas Proceso externo"`).
 - **Al pintar HTML en una celda, el `render` tiene DOS trampas, no una** (las dos costaron una vuelta cada una):

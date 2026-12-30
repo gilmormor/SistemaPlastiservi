@@ -96,7 +96,7 @@ echo "Base: $BD   Usuario: $US"
 mysql -u "$US" -p "$BD" --default-character-set=utf8mb4 -e "
 SELECT 'menu' t, id, nombre FROM menu WHERE url LIKE 'etapaexterna%'
 UNION ALL
-SELECT 'permiso', id, nombre FROM permiso WHERE slug LIKE '%-etapa-externa';
+SELECT 'permiso', id, nombre FROM permiso WHERE slug LIKE '%-etapa-externa' OR slug LIKE '%-proceso-intermedio';
 SELECT id, nombre, etiqueta FROM ccparam WHERE id IN (9,10,12);
 SELECT id, nombre FROM operario WHERE id = 2;"
 ```
