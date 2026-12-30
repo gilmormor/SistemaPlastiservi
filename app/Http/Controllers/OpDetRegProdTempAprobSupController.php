@@ -1155,7 +1155,8 @@ class OpDetRegProdTempAprobSupController extends Controller
     private function hojaNoDisponible($mensaje, $detalle = '')
     {
         return response(
-            '<html><body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            '<html><head><meta charset="utf-8"></head>'
+            . '<body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
             . '<strong>' . e($mensaje) . '</strong>'
             . ($detalle ? '<br><br>' . e($detalle) : '')
             . '</body></html>'

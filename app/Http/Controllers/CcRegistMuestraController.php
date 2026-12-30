@@ -799,6 +799,22 @@ class CcRegistMuestraController extends Controller
                 'desbloqueo.usuario',
             ])->findOrFail($id);
 
+            /* Un permiso no abre TODAS las muestras: este PDF lleva rut y razon
+               social del cliente, producto, OT y OP, y se pedia solo por el id
+               de la URL. Los dos listados de esta pantalla si acotan con
+               condicionSucursal('odrp.sucursal_id'); el PDF no lo hacia, asi que
+               bastaba cambiar el numero para sacar la muestra de otra sucursal.
+               Se usa el mismo trait y el mismo campo que los listados, para que
+               lo que se ve en pantalla se pueda seguir imprimiendo y no haya dos
+               definiciones de "mis sucursales". */
+            $aux_sucMuestra = OpDetRegProd::withTrashed()
+                                ->where('id', $muestra->opdetregprod_id)
+                                ->value('sucursal_id');
+            if (!in_array((int) $aux_sucMuestra, $this->sucursalesDelUsuario(), true)) {
+                $pdf = PDF::loadView('generales.pdfmensajesinsucursal');
+                return $pdf->stream('mensajesinsucursal.pdf');
+            }
+
             $opdetregprod = DB::select("
                 SELECT odrp.id, odrp.kgprod, odrp.cantprod, odrp.created_at,
                        ep.nombre AS etapaprod_nombre, prod.glosa AS producto_nombre,

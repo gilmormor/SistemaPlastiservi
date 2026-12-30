@@ -32,6 +32,79 @@ use Illuminate\Support\Facades\DB;
  */
 class EtapaExternaController extends Controller
 {
+    /* El mismo trait que usan las pantallas de CC: una sola definicion de
+       "las sucursales del usuario", y devuelve [0] en vez de una lista vacia
+       para no dejar un IN () que MySQL rechaza. */
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
+    /**
+     * Respuesta cuando la hoja no se puede mostrar.
+     *
+     * Se devuelve HTML y no un json ni un redirect: estas dos rutas se abren en
+     * una ventana de impresion, donde un redirect no se ve y un json saldria
+     * como texto crudo.
+     */
+    private function hojaNoDisponible($mensaje)
+    {
+        return response(
+            '<html><head><meta charset="utf-8"></head>'
+            . '<body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            . '<strong>' . e($mensaje) . '</strong>'
+            . '</body></html>'
+        );
+    }
+
+    /**
+     * La sucursal del lote, para los dos guardar. Devuelve el mensaje de error
+     * o null si puede trabajar con el.
+     *
+     * Hace falta aparte de la guarda de impresion: sin esto se podia crear una
+     * planilla o una tirada de etiquetas sobre el lote de otra sucursal, y el
+     * usuario quedaba con un registro guardado que luego no puede imprimir.
+     */
+    private function motivoNoPuedeUsarLote($opdetregprod_id)
+    {
+        $aux_suc = OpDetRegProd::withTrashed()->where('id', $opdetregprod_id)->value('sucursal_id');
+        if ($aux_suc === null) {
+            return 'No se encontro el lote indicado.';
+        }
+        if (!in_array((int) $aux_suc, $this->sucursalesDelUsuario(), true)) {
+            return 'Este lote no pertenece a sus sucursales.';
+        }
+        return null;
+    }
+
+    /**
+     * Permiso y sucursal para las dos hojas imprimibles, que entran por el id
+     * del documento y no por un filtro.
+     *
+     * can(..., false) y no can(): la forma con redirect hace
+     * redirect()->...->send(), que NO detiene la ejecucion. Estas rutas se abren
+     * en una ventana, no por ajax, asi que caen justo en esa rama y la hoja se
+     * armaba igual detras del 302.
+     *
+     * @return string|null  mensaje de error, o null si puede verla
+     */
+    private function motivoNoPuedeImprimir($opdetregprod_id)
+    {
+        if (can('listar-proceso-intermedio', false) !== true) {
+            return 'No tiene permiso para ver esta hoja.';
+        }
+        /* withTrashed() para poder distinguir "no existe" de "no es tuyo": con
+           find() a secas un lote borrado daria el mensaje de sucursal, que es
+           mentira. Que la hoja NO salga para un lote borrado lo decide despues
+           datosLote(), que usa porTexto() -este si excluye borrados- y exige
+           ademas que el lote este aprobado. */
+        $aux_suc = OpDetRegProd::withTrashed()->where('id', $opdetregprod_id)->value('sucursal_id');
+        if ($aux_suc === null) {
+            return 'No se encontro el lote de esta hoja.';
+        }
+        if (!in_array((int) $aux_suc, $this->sucursalesDelUsuario(), true)) {
+            return 'Este lote no pertenece a sus sucursales.';
+        }
+        return null;
+    }
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -455,6 +528,13 @@ class EtapaExternaController extends Controller
             'operario_id.required'  => 'Debe seleccionar el responsable.',
         ]);
 
+        /* La sucursal del lote, antes de crear nada: datosLote() acepta un id
+           pelado, asi que sin esto se guardaba sobre el lote de otra sucursal. */
+        $aux_motivo = $this->motivoNoPuedeUsarLote($request->opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return response()->json(['ok' => false, 'mensaje' => $aux_motivo]);
+        }
+
         try {
             $aux_datos = $this->datosLote($request->opdetregprod_id);
         } catch (\Exception $e) {
@@ -516,6 +596,13 @@ class EtapaExternaController extends Controller
             'turno.in'             => 'El turno debe ser Manana, Tarde o Noche.',
         ]);
 
+        /* La sucursal del lote, antes de crear nada: datosLote() acepta un id
+           pelado, asi que sin esto se guardaba sobre el lote de otra sucursal. */
+        $aux_motivo = $this->motivoNoPuedeUsarLote($request->opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return response()->json(['ok' => false, 'mensaje' => $aux_motivo]);
+        }
+
         try {
             $aux_datos = $this->datosLote($request->opdetregprod_id);   // valida el lote
         } catch (\Exception $e) {
@@ -575,9 +662,25 @@ class EtapaExternaController extends Controller
      */
     public function imprimirPlanilla($id)
     {
-        can('listar-proceso-intermedio');
-        $planilla  = EtapaExtPlanilla::findOrFail($id);
-        $aux_datos = $this->datosLote($planilla->opdetregprod_id);
+        $planilla = EtapaExtPlanilla::findOrFail($id);
+
+        /* La planilla lleva cliente, producto y lote, y se pide solo por el id
+           de la URL: sin esto bastaba cambiar el numero para imprimir la de
+           otra sucursal. */
+        $aux_motivo = $this->motivoNoPuedeImprimir($planilla->opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return $this->hojaNoDisponible($aux_motivo);
+        }
+
+        /* datosLote() lanza excepcion si el lote esta borrado o no esta
+           aprobado. Sin este catch era un 500 de Laravel dentro de la
+           ventana de impresion, donde el usuario no ve mas que una pagina
+           rota: mejor decirle el motivo en la misma hoja. */
+        try {
+            $aux_datos = $this->datosLote($planilla->opdetregprod_id);
+        } catch (\Exception $e) {
+            return $this->hojaNoDisponible($e->getMessage());
+        }
 
         $maquina  = Maquina::find($planilla->maquina_id);
         $operario = Operario::find($planilla->operario_id);
@@ -601,9 +704,24 @@ class EtapaExternaController extends Controller
      */
     public function imprimirEtiqueta($id)
     {
-        can('listar-proceso-intermedio');
-        $etiqueta  = EtapaExtEtiqueta::findOrFail($id);
-        $aux_datos = $this->datosLote($etiqueta->opdetregprod_id);
+        $etiqueta = EtapaExtEtiqueta::findOrFail($id);
+
+        /* Mismo cierre que en imprimirPlanilla: la etiqueta de paquete tambien
+           lleva el lote de origen con su cliente y su producto. */
+        $aux_motivo = $this->motivoNoPuedeImprimir($etiqueta->opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return $this->hojaNoDisponible($aux_motivo);
+        }
+
+        /* datosLote() lanza excepcion si el lote esta borrado o no esta
+           aprobado. Sin este catch era un 500 de Laravel dentro de la
+           ventana de impresion, donde el usuario no ve mas que una pagina
+           rota: mejor decirle el motivo en la misma hoja. */
+        try {
+            $aux_datos = $this->datosLote($etiqueta->opdetregprod_id);
+        } catch (\Exception $e) {
+            return $this->hojaNoDisponible($e->getMessage());
+        }
 
         $maquina  = Maquina::find($etiqueta->maquina_id);
         $operario = Operario::find($etiqueta->operario_id);
@@ -641,6 +759,13 @@ class EtapaExternaController extends Controller
             ->leftJoin('operario as o', 'o.id', '=', 'e.operario_id')
             ->leftJoin('usuario as u', 'u.id', '=', 'e.usuario_id')
             ->leftJoin('etapaprod as ep', 'ep.id', '=', 'e.etapaprod_id')
+            /* La sucursal del lote, igual que en las dos hojas imprimibles y
+               que en los listados de CC: sin esto la pantalla mostraba filas de
+               otra sucursal -con su codigo de lote y sus destinos- y al pulsar
+               "Ver planilla" el usuario recibia "no pertenece a sus sucursales".
+               Un filtro no es un permiso, pero aqui no habia ni filtro. */
+            ->join('opdetregprod as rsuc', 'rsuc.id', '=', 'e.opdetregprod_id')
+            ->whereIn('rsuc.sucursal_id', $this->sucursalesDelUsuario())
             ->whereNull('e.deleted_at')
             ->select('e.id', 'e.opdetregprod_id', 'e.etapaextplanilla_id', 'e.fecha',
                      DB::raw("(SELECT " . \App\Models\OpDetRegProd::sqlCodigo('otd.ot_id', 'od.op_id', 'rp.id') . "
