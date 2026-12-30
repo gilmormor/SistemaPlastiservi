@@ -116,15 +116,6 @@
             <td>{{ $produccion->aprobfechahora ? \Carbon\Carbon::parse($produccion->aprobfechahora)->format('d/m/Y H:i') : '—' }}</td>
         </tr>
         <tr>
-            <th>Producción</th>
-            {{-- Solo la cantidad: los kilos pasaron a "Datos del pallet" como
-                 Kilos Totales Neto, y repetirlos aqui era decir el mismo
-                 numero dos veces en la misma hoja. --}}
-            <td colspan="3">
-                {{ number_format($produccion->cantprod, 0, ',', '.') }} {{ $produccion->unidadmedidasal->nombre ?? 'UM' }}
-            </td>
-        </tr>
-        <tr>
             {{-- La forma de embalar del item de la OT: es la instruccion con la
                  que bodega recibe el pallet. Si esta vacia la celda queda en
                  blanco, para anotarla a mano, igual que los campos de etapa. --}}
@@ -144,19 +135,30 @@
 
     <div class="titulo-bloque">Datos del pallet</div>
     <table class="campos">
-        {{-- Kilos Totales Neto sale del registro, no de la configuracion: es el
-             peso que se entrega y tiene que estar en toda tarja, tenga o no
-             campos configurados la etapa. Los demas -Unidades por Bulto,
-             Cantidad de Bultos, Tara, Total Unidades- SI son campos de la
-             etapa: su rotulo se cambia en "Etapas por area de produccion", sin
-             tocar esta vista. --}}
-        <tr>
-            <th>Kilos Totales Neto</th>
-            <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td>
-        </tr>
-        {{-- Los campos NO estan escritos aqui: vienen de la configuracion de la
-             etapa. Si manana se agrega uno, sale en la tarja sin tocar la vista. --}}
+        {{-- El ORDEN de estas filas es el de la configuracion de la etapa
+             (etapaprod_campo.orden): Unidades por Bulto, Cantidad de Bultos,
+             Tara y Total Unidades. Se cambia ahi, no aqui.
+
+             Kilos Totales Neto es la excepcion: sale del registro (kgprod) y no
+             de la configuracion, porque tiene que estar en toda tarja aunque la
+             etapa no tenga campos. Va en la MISMA fila que la Tara, como el
+             formato en papel, asi que se emite al llegar a ese campo. Se
+             reconoce por `nombre` y no por la etiqueta: el nombre es la clave
+             tecnica -la que usan las formulas- y la etiqueta se puede cambiar
+             desde la pantalla de configuracion. --}}
+        @php $aux_kilosPuestos = false; @endphp
         @forelse($campos as $c)
+            {{-- Kilos Totales Neto va en su propia fila, justo ENCIMA de la
+                 Tara. Se emite aqui, al llegar al campo de la tara, y no como
+                 fila suelta al principio, para que las dos queden juntas sin
+                 depender del numero de orden de los demas campos. --}}
+            @if($c->nombre === 'peso_neto_pallet')
+                @php $aux_kilosPuestos = true; @endphp
+                <tr>
+                    <th>Kilos Totales Neto</th>
+                    <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td>
+                </tr>
+            @endif
             <tr>
                 <th>{{ $c->etiqueta }}</th>
                 <td>
@@ -179,9 +181,20 @@
                  aviso: la hoja se cuelga del pallet y esto se anota a mano. --}}
             <tr><th>Unidades por Bulto</th><td>&nbsp;</td></tr>
             <tr><th>Cantidad de Bultos</th><td>&nbsp;</td></tr>
+            <tr><th>Kilos Totales Neto</th>
+                <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td></tr>
             <tr><th>Tara</th><td>&nbsp;</td></tr>
             <tr><th>Total Unidades</th><td>&nbsp;</td></tr>
+            @php $aux_kilosPuestos = true; @endphp
         @endforelse
+        {{-- La etapa tiene campos, pero ninguno es la Tara: los kilos no pueden
+             quedarse fuera de la hoja. --}}
+        @if(!$aux_kilosPuestos)
+            <tr>
+                <th>Kilos Totales Neto</th>
+                <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td>
+            </tr>
+        @endif
     </table>
 
     <div class="firmas">

@@ -1212,7 +1212,7 @@ class OpDetRegProdTempAprobSupController extends Controller
            blanco igual tiene que salir en la hoja, con la celda vacia, para que
            se pueda anotar a mano. */
         $campos = DB::select(
-            "SELECT ec.id, ec.etiqueta, ec.unidad, ec.tipo, ec.decimales, ec.orden,
+            "SELECT ec.id, ec.nombre, ec.etiqueta, ec.unidad, ec.tipo, ec.decimales, ec.orden,
                     cv.valor
                FROM etapaprod_campo ec
                LEFT JOIN opdetregprod_campoval cv
