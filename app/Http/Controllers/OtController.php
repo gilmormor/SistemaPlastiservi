@@ -468,6 +468,16 @@ class OtController extends Controller
     {
         if(can('ver-pdf-ot',false)){
             $ot = Ot::findOrFail($id);
+
+            /* Mismo cierre que en OpController@exportPdf: el permiso no abre
+               las OT de cualquier sucursal. El listado de OT ya acota, pero
+               esta ruta entraba solo por el id de la URL. */
+            $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+            if (!in_array((int) $ot->sucursal_id, array_map('intval', $aux_sucursales), true)) {
+                $pdf = PDF::loadView('generales.pdfmensajesinsucursal');
+                return $pdf->stream("mensajesinsucursal.pdf");
+            }
+
             //dd($ot);
             $otdets = $ot->otdets()->get();
             //dd($otdets);
