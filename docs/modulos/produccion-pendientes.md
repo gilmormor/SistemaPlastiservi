@@ -24,40 +24,42 @@ La idea: puede no haber quien apruebe el registro de producción (falta de perso
 
 ## Rutas que entran por id y no acotan la sucursal (30/12/2026)
 
-El commit `8d6a11fc` cerró seis: las dos hojas imprimibles de proceso
-intermedio, sus dos guardar, el listado de proceso intermedio y el PDF de la
-muestra CC. **Quedan dos frentes abiertos**, por prioridad:
+**Cerrado.** El commit `8d6a11fc` cerró las seis de proceso intermedio y el PDF
+de la muestra CC; el siguiente cerró los dos frentes que quedaban:
 
-**1. `ReportCcLoteController@consultar` — el más urgente.**
-No comprueba ningún permiso (el comentario dice "cualquier usuario autenticado
-puede consultarlo") ni acota la sucursal. Con `tecleado != 1`, `porTexto()`
-acepta un id pelado, así que la respuesta sale con solo cambiar el número.
-`exportPdf()` sí pide `reporte-cc-por-lote`, pero tampoco acota: `obtenerDatos()`
-lee `odrp.sucursal_id` para buscar las etapas y nunca lo compara con las del
-usuario.
+- `ReportCcLoteController`: `index`, `consultar` y `exportPdf`.
+- `CcRegistMuestraController`: los diez métodos por id, más `guardar()`, los dos
+  índices y los dos listados.
+- `CcRegistMuestraSupervisarController@actuar` y `CcDesbloqueoController@desbloquear`,
+  que aprueban, rechazan y desbloquean por id.
 
-**2. `CcRegistMuestraController`, diez métodos por id.**
-`crear`, `ver`, `etiquetaCompacta`, `etiquetaCompleta`, `verxopdetregprod`,
-`editar`, `actualizar`, `aprobar`, `anular`, `desbloquear`. Los cuatro últimos
-**escriben**. Cerrar solo `exportPdf` dejó la puerta de al lado abierta:
-`ccregistmuestra/{id}/ver` muestra prácticamente lo mismo que el PDF.
+### Las dos trampas que costaron dos rondas de revisión
 
-**Cómo se cierran** (el patrón ya está aplicado seis veces): el trait
-`App\Http\Controllers\Traits\SucursalesUsuario` —`sucursalesDelUsuario()` o
-`condicionSucursal('odrp.sucursal_id')`— y comparar contra
-`opdetregprod.sucursal_id`, que es el campo que usan los listados de CC. No
-escribir otra copia del cálculo.
+**1. `can('x')` no interrumpe el método cuando la petición no es ajax.** Hace
+`redirect()->...->send()` y la ejecución sigue. Medido: devuelve un
+`RedirectResponse`, escribe 310 bytes y la línea siguiente corre igual.
+`ReportCcLoteController@exportPdf` **entregaba el PDF completo a un rol sin
+permiso**, con el redirect por delante.
 
-**Dos cosas que conviene recordar al hacerlo:**
-- `can('x')` sin el segundo parámetro **no interrumpe el método** cuando la
-  petición no es ajax: hace `redirect()->...->send()` y la ejecución sigue.
-  Comprobado el 30/12/2026 en las hojas de proceso intermedio, que se abren en
-  una ventana de impresión. Usar `can('x', false) !== true` con salida propia.
-- Distinguir tres mensajes —sin acceso, documento inexistente, otra sucursal—.
-  Decirle "no es de su sucursal" a quien sí la tiene lo manda a buscar donde no
-  es; para separarlos hace falta leer el registro con `withTrashed()`.
+**2. Y `request()->ajax()` lo decide el cliente**, porque lee el header
+`X-Requested-With`. Así que "este método llega por `$.post`, ahí `can()` aborta"
+**no es una garantía**: un POST hecho a mano sin ese header vuelve al caso 1.
+Esto hacía que la guarda de sucursal fuese la única barrera en los métodos que
+aprueban, anulan y desbloquean.
 
-**Por qué hoy no se nota:** todos los lotes, planillas, etiquetas y muestras de
-la base son de la sucursal 1, y los usuarios con esos permisos la tienen
-asignada. El agujero se abre el día que haya producción en Los Pinos o Puerto
-Montt, que es justo cuando nadie estará mirando esto.
+**Conclusión para lo que venga:** usar siempre `can('x', false) !== true` con
+salida propia, en el formato que la pantalla entiende (vista, redirect, json o
+`datatables([])->with(['error'=>...])`). No mirar si la ruta "es ajax".
+
+### Lo que sigue abierto
+
+`CcParamApsucetapaprodController`: `listar`, `guardar`, `actualizar` y
+`eliminar` entran por id y piden permiso, pero no acotan la sucursal.
+`apsucetapaprod` cuelga de `areaproduccionsuc` → sucursal, así que quien tenga
+`guardar-param-cc-por-etapa` puede configurar los parámetros de CC de la etapa de
+otra sucursal. **Prioridad baja**: es configuración maestra con permiso de
+administración, no datos de clientes. Mismo patrón para cerrarlo.
+
+**Por qué nada de esto se notaba:** todos los lotes y muestras de la base son de
+la sucursal 1, y los usuarios con esos permisos la tienen asignada. Se abre el
+día que haya producción en Los Pinos o Puerto Montt.

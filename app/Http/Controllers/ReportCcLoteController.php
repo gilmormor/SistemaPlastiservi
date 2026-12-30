@@ -11,16 +11,52 @@ use Illuminate\Support\Facades\DB;
 
 class ReportCcLoteController extends Controller
 {
+    /* El mismo trait que las pantallas de CC: una sola definicion de "las
+       sucursales del usuario", y devuelve [0] en vez de una lista vacia. */
+    use \App\Http\Controllers\Traits\SucursalesUsuario;
+
+    /**
+     * Accesos que dan derecho a consultar un lote.
+     *
+     * consultar() no puede exigir 'reporte-cc-por-lote' a secas: la consumen
+     * DOS pantallas, el reporte y el modal de la solicitud de despacho. Medido
+     * en la base local: 14 usuarios manejan solicitudes de despacho y solo 5
+     * tienen el permiso del reporte, asi que exigirlo dejaria a 12 sin el modal.
+     * Por eso vale cualquiera de los dos accesos, pero alguno hace falta: antes
+     * bastaba con tener sesion.
+     */
+    private function puedeConsultarLote()
+    {
+        foreach (['reporte-cc-por-lote', 'crear-solicitud-despacho',
+                  'editar-solicitud-despacho', 'listar-solicitud-despacho'] as $aux_slug) {
+            if (can($aux_slug, false) === true) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function index()
     {
-        can('reporte-cc-por-lote');
+        /* can(..., false): devuelve una vista, asi que la forma con redirect no
+           cortaba y la pantalla se renderizaba detras del 302. */
+        if (can('reporte-cc-por-lote', false) !== true) {
+            return redirect()->route('inicio')
+                ->with('mensaje', 'No tiene permiso para el reporte de CC por lote.');
+        }
         return view('reportcclote.index');
     }
 
     // Endpoint usado tanto por el modal AJAX de despachosol como por la página standalone.
-    // Sin permiso propio: cualquier usuario autenticado puede consultarlo (ya tiene acceso al despacho).
+    // Pide uno de los accesos de puedeConsultarLote(), no solo tener sesion: la
+    // respuesta trae producto, OT, OP y toda la cadena de CC del lote, y el id
+    // viaja en la URL, asi que antes se recorria cambiando el numero.
     public function consultar(Request $request)
     {
+        if (!$this->puedeConsultarLote()) {
+            return response('<div class="alert alert-danger">No tiene permiso para consultar lotes.</div>', 403);
+        }
+
         $aux_tecleado = $request->input('tecleado') == 1;
         list($aux_lote, $aux_errLote) = \App\Models\OpDetRegProd::porTexto($request->opdetregprod_id, $aux_tecleado);
         if (!$aux_lote) {
@@ -31,7 +67,8 @@ class ReportCcLoteController extends Controller
         $data = $this->obtenerDatos($loteId);
 
         if (isset($data['error'])) {
-            return response('<div class="alert alert-danger">' . e($data['error']) . '</div>', 404);
+            return response('<div class="alert alert-danger">' . e($data['error']) . '</div>',
+                            isset($data['http']) ? $data['http'] : 404);
         }
 
         return view('reportcclote.detalle', $data);
@@ -39,7 +76,14 @@ class ReportCcLoteController extends Controller
 
     public function exportPdf(Request $request)
     {
-        can('reporte-cc-por-lote');
+        /* can(..., false) y no can(): la forma con redirect no detiene la
+           ejecucion en una peticion que no es ajax, y esta devuelve un PDF.
+           Comprobado: con la forma anterior el PDF se generaba igual detras del
+           302 y el navegador se quedaba con el documento. */
+        if (can('reporte-cc-por-lote', false) !== true) {
+            $pdf = PDF::loadView('generales.pdfmensajesinacceso');
+            return $pdf->stream('sinacceso.pdf');
+        }
         $loteId = \App\Models\OpDetRegProd::idDeTexto($request->opdetregprod_id);
         if (!$loteId) {
             abort(422, 'ID de lote requerido.');
@@ -47,6 +91,14 @@ class ReportCcLoteController extends Controller
 
         $data    = $this->obtenerDatos($loteId);
         if (isset($data['error'])) {
+            /* Esta respuesta se carga en el iframe del visor de PDF, donde la
+               pagina de error de Laravel sale descuadrada. Para el caso de
+               sucursal se devuelve el mismo PDF de aviso que usa el PDF de la
+               muestra CC, para no tener dos formas de decir lo mismo. */
+            if (isset($data['http']) && $data['http'] == 403) {
+                $pdf = PDF::loadView('generales.pdfmensajesinsucursal');
+                return $pdf->stream('mensajesinsucursal.pdf');
+            }
             abort(404, $data['error']);
         }
 
@@ -83,6 +135,13 @@ class ReportCcLoteController extends Controller
 
         if (!$lote) {
             return ['error' => "No se encontró el lote #$loteId."];
+        }
+
+        /* La sucursal se comprueba aqui y no en cada entrada: obtenerDatos() es
+           el unico punto por el que pasan consultar() y exportPdf(), asi que no
+           hay forma de anadir una entrada nueva y olvidarse del filtro. */
+        if (!in_array((int) $lote->sucursal_id, $this->sucursalesDelUsuario(), true)) {
+            return ['error' => 'Este lote no pertenece a sus sucursales.', 'http' => 403];
         }
 
         // BFS bidireccional centralizado en CcValidacion::bfsLotesCadena()

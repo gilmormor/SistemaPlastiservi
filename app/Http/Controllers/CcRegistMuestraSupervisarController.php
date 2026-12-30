@@ -15,7 +15,12 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function index()
     {
-        can('supervisar-cc-muestras');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('supervisar-cc-muestras', false) !== true) {
+            return redirect()->route('inicio')
+                ->with('mensaje', 'No tiene permiso para entrar en este modulo.');
+        }
         return view('ccregistmuestra.supervisar');
     }
 
@@ -24,7 +29,11 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function page()
     {
-        can('supervisar-cc-muestras');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('supervisar-cc-muestras', false) !== true) {
+            return datatables([])->with(['error' => 'No tiene permiso para ver este listado.'])->toJson();
+        }
         /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
            permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
            esto cualquiera supervisaria las muestras de todas las sucursales. */
@@ -75,7 +84,27 @@ class CcRegistMuestraSupervisarController extends Controller
      */
     public function actuar(Request $request, $id)
     {
-        can('supervisar-cc-muestras');
+        /* can(..., false) tambien aqui: can() solo aborta cuando
+           request()->ajax() es verdadero, y eso lo decide el cliente con el
+           header X-Requested-With. Comprobado: un POST hecho a mano sin ese
+           header cae en el redirect()->send(), que no detiene el metodo, y la
+           guarda de sucursal lo deja pasar si el lote si es suyo. Por $.post
+           llega como ajax, pero no se puede depender de eso para escribir. */
+        if (can('supervisar-cc-muestras', false) !== true) {
+            return response()->json(['ok' => false, 'msg' => 'No tiene permiso para esta accion.']);
+        }
+
+        /* La sucursal del lote, antes de tocar nada: page() ya acota con
+           condicionSucursal('odrp.sucursal_id'), pero este metodo escribe y
+           entraba solo por el id de la URL. Se resuelve el lote por la muestra;
+           withTrashed() para que una muestra anulada tambien quede filtrada. */
+        $aux_lote = CcRegistMuestra::withTrashed()->where('id', $id)->value('opdetregprod_id');
+        if ($aux_lote !== null) {
+            $aux_suc = \App\Models\OpDetRegProd::withTrashed()->where('id', $aux_lote)->value('sucursal_id');
+            if (!in_array((int) $aux_suc, $this->sucursalesDelUsuario(), true)) {
+                return response()->json(['ok' => false, 'msg' => 'Esta muestra no pertenece a sus sucursales.']);
+            }
+        }
         $muestra = CcRegistMuestra::whereNull('deleted_at')->findOrFail($id);
 
         if ($muestra->sta_env != 1) {

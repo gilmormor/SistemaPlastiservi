@@ -21,11 +21,78 @@ class CcRegistMuestraController extends Controller
     use \App\Http\Controllers\Traits\SucursalesUsuario;
 
     /**
+     * ¿El lote de esta muestra es de una sucursal del usuario?
+     *
+     * Las muestras no guardan sucursal propia: cuelga del lote, en
+     * opdetregprod.sucursal_id, que es el campo con el que los dos listados de
+     * esta pantalla ya llaman a condicionSucursal(). Se usa el mismo para que
+     * lo que se ve en el listado sea exactamente lo que se puede abrir.
+     */
+    private function loteEsDeMisSucursales($opdetregprod_id)
+    {
+        return $this->motivoLote($opdetregprod_id) === null;
+    }
+
+    /**
+     * El motivo por el que no se puede usar el lote, o null si se puede.
+     * Separa "no existe" de "no es suyo": decirle a alguien que un lote no es de
+     * su sucursal cuando en realidad no existe lo manda a buscar donde no es.
+     */
+    private function motivoLote($opdetregprod_id)
+    {
+        $aux_suc = OpDetRegProd::withTrashed()->where('id', $opdetregprod_id)->value('sucursal_id');
+        if ($aux_suc === null) {
+            return 'No se encontro el lote indicado.';
+        }
+        if (!in_array((int) $aux_suc, $this->sucursalesDelUsuario(), true)) {
+            return 'Este lote no pertenece a sus sucursales.';
+        }
+        return null;
+    }
+
+    /**
+     * La sucursal de una muestra que entra por su propio id.
+     * findOrFail aparte del que haga el metodo: hay que resolver el lote antes
+     * de cargar nada, y un id inexistente debe seguir dando 404, no un aviso.
+     */
+    private function muestraEsDeMisSucursales($id)
+    {
+        $aux_lote = CcRegistMuestra::withTrashed()->where('id', $id)->value('opdetregprod_id');
+        if ($aux_lote === null) {
+            return true;   // no existe: que siga y lo resuelva el findOrFail del metodo
+        }
+        return $this->loteEsDeMisSucursales($aux_lote);
+    }
+
+    /**
+     * Aviso para los metodos que devuelven una vista (modales e iframes), donde
+     * un redirect no se ve y un json saldria como texto crudo.
+     */
+    private function avisoSinAcceso($mensaje)
+    {
+        /* 403 y no 200: asi un log distingue el bloqueo de una pantalla normal.
+           El contenido sigue siendo HTML porque estos metodos se ven dentro de
+           un modal o un iframe, donde un json saldria como texto crudo. */
+        return response(
+            '<html><head><meta charset="utf-8"></head>'
+            . '<body style="font-family:Arial,sans-serif;padding:16px;color:#9c2b21;">'
+            . '<strong>' . e($mensaje) . '</strong>'
+            . '</body></html>',
+            403
+        );
+    }
+
+    /**
      * Listado principal de muestras CC registradas.
      */
     public function index()
     {
-        can('listar-muestras-cc');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('listar-muestras-cc', false) !== true) {
+            return redirect()->route('inicio')
+                ->with('mensaje', 'No tiene permiso para entrar en este modulo.');
+        }
         return view('ccregistmuestra.index');
     }
 
@@ -34,7 +101,11 @@ class CcRegistMuestraController extends Controller
      */
     public function ccregistmuestrapage()
     {
-        can('listar-muestras-cc');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('listar-muestras-cc', false) !== true) {
+            return datatables([])->with(['error' => 'No tiene permiso para ver este listado.'])->toJson();
+        }
         /* La sucursal se acota SIEMPRE a las del usuario: un filtro no es un
            permiso, y esta pantalla ni siquiera ofrece elegirla, asi que sin
            esto cualquiera veria los lotes de todas las sucursales. */
@@ -107,7 +178,12 @@ class CcRegistMuestraController extends Controller
      */
     public function listaropdetregprod()
     {
-        can('listar-muestras-cc');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('listar-muestras-cc', false) !== true) {
+            return redirect()->route('inicio')
+                ->with('mensaje', 'No tiene permiso para entrar en este modulo.');
+        }
         // Solo las etapas medibles, igual que el listado: ofrecer en el filtro
         // una etapa que nunca va a devolver filas confunde.
         $etapaprods = EtapaProd::conParamsCc()->orderBy('nombre')->get();
@@ -128,7 +204,19 @@ class CcRegistMuestraController extends Controller
      */
     public function crear($opdetregprod_id)
     {
-        can('crear-muestra-cc');
+        /* can(..., false): responde una vista, asi que la forma con redirect no
+           cortaba la ejecucion. */
+        if (can('crear-muestra-cc', false) !== true) {
+            return redirect()->route('listaropdetregprod_ccregistmuestra')
+                ->with('mensaje', 'No tiene permiso para crear muestras.');
+        }
+
+        /* Aqui el id que llega es el del lote, no el de la muestra. */
+        $aux_motivo = $this->motivoLote($opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return redirect()->route('listaropdetregprod_ccregistmuestra')
+                ->with('mensaje', $aux_motivo);
+        }
 
         $reg = DB::select("
             SELECT
@@ -222,7 +310,22 @@ class CcRegistMuestraController extends Controller
      */
     public function guardar(Request $request)
     {
-        can('crear-muestra-cc');
+        /* can(..., false): la forma con redirect no detiene la ejecucion en una
+           peticion que no es ajax, y esta lo es (formulario normal). */
+        if (can('crear-muestra-cc', false) !== true) {
+            return redirect()->route('ccregistmuestra')
+                ->with('mensaje', 'No tiene permiso para esta accion.');
+        }
+
+        /* La sucursal del lote, antes de los validate: crear/{id} ya no abre el
+           formulario de un lote ajeno, pero el POST llega con opdetregprod_id en
+           el cuerpo y el exists:opdetregprod,id lo daba por bueno viniera de
+           donde viniera. En la rama sin_parametros la muestra nace con
+           sta_env = 2 (autoaprobada), que es justo lo que destraba el despacho. */
+        $aux_motivo = $this->motivoLote($request->input('opdetregprod_id'));
+        if ($aux_motivo !== null) {
+            return redirect()->route('ccregistmuestra')->with('mensaje', $aux_motivo);
+        }
 
         // R2: Muestra sin parámetros — se registra que no se pudo tomar la muestra
         if ($request->input('sin_parametros') == '1') {
@@ -325,7 +428,20 @@ class CcRegistMuestraController extends Controller
      */
     public function ver($id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) y no can(): la forma con redirect hace
+           redirect()->...->send(), que NO detiene la ejecucion cuando la
+           peticion no es ajax. Este metodo responde una vista, asi que caia en
+           esa rama y seguia ejecutandose detras del 302, con la guarda de
+           sucursal como unica barrera. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return $this->avisoSinAcceso('No tiene permiso para ver esta muestra.');
+        }
+
+        /* La sucursal del lote: el id viaja en la URL y sin esto se abria la
+           muestra de otra sucursal con solo cambiar el numero. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return $this->avisoSinAcceso('Esta muestra no pertenece a sus sucursales.');
+        }
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam', 'usuario', 'usuarioStaenv', 'anulacion'])->findOrFail($id);
         $opdetregprod = DB::select("
             SELECT odrp.id, odrp.kgprod, odrp.cantprod, odrp.created_at,
@@ -352,7 +468,20 @@ class CcRegistMuestraController extends Controller
      */
     public function etiquetaCompacta($id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) y no can(): la forma con redirect hace
+           redirect()->...->send(), que NO detiene la ejecucion cuando la
+           peticion no es ajax. Este metodo responde una vista, asi que caia en
+           esa rama y seguia ejecutandose detras del 302, con la guarda de
+           sucursal como unica barrera. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return $this->avisoSinAcceso('No tiene permiso para ver esta muestra.');
+        }
+
+        /* La sucursal del lote: el id viaja en la URL y sin esto se abria la
+           muestra de otra sucursal con solo cambiar el numero. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return $this->avisoSinAcceso('Esta muestra no pertenece a sus sucursales.');
+        }
         $muestra = CcRegistMuestra::with(['usuario'])->findOrFail($id);
         $reg = $this->_getDatosReg($muestra->opdetregprod_id);
 
@@ -375,7 +504,20 @@ class CcRegistMuestraController extends Controller
      */
     public function etiquetaCompleta($id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) y no can(): la forma con redirect hace
+           redirect()->...->send(), que NO detiene la ejecucion cuando la
+           peticion no es ajax. Este metodo responde una vista, asi que caia en
+           esa rama y seguia ejecutandose detras del 302, con la guarda de
+           sucursal como unica barrera. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return $this->avisoSinAcceso('No tiene permiso para ver esta muestra.');
+        }
+
+        /* La sucursal del lote: el id viaja en la URL y sin esto se abria la
+           muestra de otra sucursal con solo cambiar el numero. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return $this->avisoSinAcceso('Esta muestra no pertenece a sus sucursales.');
+        }
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam', 'usuario'])->findOrFail($id);
         $reg = $this->_getDatosReg($muestra->opdetregprod_id);
 
@@ -427,7 +569,20 @@ class CcRegistMuestraController extends Controller
      */
     public function aprobar(Request $request, $id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) tambien aqui: can() solo aborta cuando
+           request()->ajax() es verdadero, y eso lo decide el cliente con el
+           header X-Requested-With. Comprobado: un POST hecho a mano sin ese
+           header cae en el redirect()->send(), que no detiene el metodo, y la
+           guarda de sucursal lo deja pasar si el lote si es suyo. Por $.post
+           llega como ajax, pero no se puede depender de eso para escribir. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return response()->json(['ok' => false, 'msg' => 'No tiene permiso para esta accion.']);
+        }
+
+        /* La sucursal del lote, antes de modificar nada: este metodo escribe. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return response()->json(['ok' => false, 'msg' => 'Esta muestra no pertenece a sus sucursales.']);
+        }
         $muestra = CcRegistMuestra::whereNull('deleted_at')->findOrFail($id);
         // Bloquear solo si ya fue aprobada por el supervisor (sta_env=2) o está en tránsito (sta_env=1)
         if ($muestra->sta_env == 2 || $muestra->sta_env == 1) {
@@ -449,7 +604,18 @@ class CcRegistMuestraController extends Controller
      */
     public function editar(Request $request, $id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false): la forma con redirect no detiene la ejecucion en una
+           peticion que no es ajax, y esta lo es (formulario normal). */
+        if (can('ver-muestra-cc', false) !== true) {
+            return redirect()->route('ccregistmuestra')
+                ->with('mensaje', 'No tiene permiso para esta accion.');
+        }
+
+        /* La sucursal del lote: el id viaja en la URL (ver loteEsDeMisSucursales). */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return redirect()->route('ccregistmuestra')
+                ->with('mensaje', 'Esta muestra no pertenece a sus sucursales.');
+        }
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam'])
             ->whereNull('deleted_at')->findOrFail($id);
         // Solo bloquear edición cuando ya fue aprobada por el supervisor (sta_env=2)
@@ -487,7 +653,18 @@ class CcRegistMuestraController extends Controller
      */
     public function actualizar(Request $request, $id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false): la forma con redirect no detiene la ejecucion en una
+           peticion que no es ajax, y esta lo es (formulario normal). */
+        if (can('ver-muestra-cc', false) !== true) {
+            return redirect()->route('ccregistmuestra')
+                ->with('mensaje', 'No tiene permiso para esta accion.');
+        }
+
+        /* La sucursal del lote: el id viaja en la URL (ver loteEsDeMisSucursales). */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return redirect()->route('ccregistmuestra')
+                ->with('mensaje', 'Esta muestra no pertenece a sus sucursales.');
+        }
         $muestra = CcRegistMuestra::with(['dets.ccparamApsucetapaprod.ccparam'])
             ->whereNull('deleted_at')->findOrFail($id);
         // Solo bloquear actualización cuando ya fue aprobada por el supervisor (sta_env=2)
@@ -554,7 +731,20 @@ class CcRegistMuestraController extends Controller
      */
     public function anular(Request $request, $id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) tambien aqui: can() solo aborta cuando
+           request()->ajax() es verdadero, y eso lo decide el cliente con el
+           header X-Requested-With. Comprobado: un POST hecho a mano sin ese
+           header cae en el redirect()->send(), que no detiene el metodo, y la
+           guarda de sucursal lo deja pasar si el lote si es suyo. Por $.post
+           llega como ajax, pero no se puede depender de eso para escribir. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return response()->json(['ok' => false, 'msg' => 'No tiene permiso para esta accion.']);
+        }
+
+        /* La sucursal del lote, antes de modificar nada: este metodo escribe. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return response()->json(['ok' => false, 'msg' => 'Esta muestra no pertenece a sus sucursales.']);
+        }
         $muestra = CcRegistMuestra::with('anulacion')->findOrFail($id);
         if ($muestra->anulacion) {
             $msg = 'La muestra ya fue anulada.';
@@ -592,7 +782,21 @@ class CcRegistMuestraController extends Controller
      */
     public function verxopdetregprod($opdetregprod_id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) y no can(): la forma con redirect hace
+           redirect()->...->send(), que NO detiene la ejecucion cuando la
+           peticion no es ajax. Este metodo responde una vista, asi que caia en
+           esa rama y seguia ejecutandose detras del 302, con la guarda de
+           sucursal como unica barrera. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return $this->avisoSinAcceso('No tiene permiso para ver esta muestra.');
+        }
+
+        /* Tambien entra por el id del lote. Devuelve una vista: aviso en HTML,
+           con el motivo concreto (no existe / no es suyo). */
+        $aux_motivo = $this->motivoLote($opdetregprod_id);
+        if ($aux_motivo !== null) {
+            return $this->avisoSinAcceso($aux_motivo);
+        }
         $muestras = CcRegistMuestra::where('opdetregprod_id', $opdetregprod_id)
             ->whereNull('deleted_at')
             ->with(['dets', 'usuario'])
@@ -641,7 +845,11 @@ class CcRegistMuestraController extends Controller
      */
     public function listaropdetregprodpage(Request $request)
     {
-        can('listar-muestras-cc');
+        /* can(..., false): no se depende de request()->ajax(), que lo decide
+           el cliente con el header X-Requested-With. */
+        if (can('listar-muestras-cc', false) !== true) {
+            return datatables([])->with(['error' => 'No tiene permiso para ver este listado.'])->toJson();
+        }
 
         $fechad           = $request->input('fechad', '');
         $fechah           = $request->input('fechah', '');
@@ -763,7 +971,20 @@ class CcRegistMuestraController extends Controller
      */
     public function desbloquear(Request $request, $id)
     {
-        can('ver-muestra-cc');
+        /* can(..., false) tambien aqui: can() solo aborta cuando
+           request()->ajax() es verdadero, y eso lo decide el cliente con el
+           header X-Requested-With. Comprobado: un POST hecho a mano sin ese
+           header cae en el redirect()->send(), que no detiene el metodo, y la
+           guarda de sucursal lo deja pasar si el lote si es suyo. Por $.post
+           llega como ajax, pero no se puede depender de eso para escribir. */
+        if (can('ver-muestra-cc', false) !== true) {
+            return response()->json(['ok' => false, 'msg' => 'No tiene permiso para esta accion.']);
+        }
+
+        /* La sucursal del lote, antes de modificar nada: este metodo escribe. */
+        if (!$this->muestraEsDeMisSucursales($id)) {
+            return response()->json(['ok' => false, 'msg' => 'Esta muestra no pertenece a sus sucursales.']);
+        }
         $muestra = CcRegistMuestra::findOrFail($id);
 
         if ($muestra->status != 3) {
