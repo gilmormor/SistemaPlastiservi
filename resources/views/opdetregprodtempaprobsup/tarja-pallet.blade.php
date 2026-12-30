@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tarja de Pallet — Lote {{ $produccion->codigo }}</title>
+    {{-- El codigo OT-OP-Lote viaja en un <meta> para que el titulo del modal
+         que contiene este iframe muestre "2-2-11" y no el id del registro. Es
+         el mismo mecanismo que usa la etiqueta de etapa: la hoja declara su
+         dato y el JS lo lee al cargar, asi sirve para cualquier pantalla que
+         abra la tarja sin pasarle el codigo a ninguna. --}}
+    <meta name="lote-codigo" content="{{ $produccion->codigo }}">
     <style>
         /* Hoja carta: la tarja se cuelga del pallet, no se pega al paquete.
            Por eso no comparte nada con la etiqueta termica de 10,4 x 5,08 cm. */

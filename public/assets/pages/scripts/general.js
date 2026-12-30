@@ -1768,7 +1768,11 @@ function verTarjaPalletConPermiso(opdetregprod_id, aux_venmodant) {
                     $("#" + aux_venmodant).modal('hide');
                     $("#venmodanttarja").val(aux_venmodant);
                 }
-                $('#modalTarjaId').text(opdetregprod_id);
+                /* El titulo NO lleva el id del registro: el usuario reconoce el
+                   lote por su codigo OT-OP-Lote (2-2-11), no por el correlativo
+                   interno. Se deja vacio y lo rellena tarjaPalletCargada() con el
+                   <meta> de la hoja en cuanto el iframe termina de cargar. */
+                $('#modalTarjaId').text('');
                 $('#ifrTarjaPallet').attr('src', '/opdetregprodtempaprobsup/tarja-pallet/' + opdetregprod_id);
                 $('#modalTarjaPallet').modal('show');
             } else {
@@ -1832,7 +1836,29 @@ $(function () {
     if (aux_ifr) {
         $(aux_ifr).off('load.tarja').on('load.tarja', etiquetaEtapaCargada);
     }
+    /* Mismo enganche para la tarja: su titulo necesita el codigo de lote, que
+       solo conoce la hoja servida dentro del iframe. */
+    var aux_ifrt = document.getElementById('ifrTarjaPallet');
+    if (aux_ifrt) {
+        $(aux_ifrt).off('load.tarja').on('load.tarja', tarjaPalletCargada);
+    }
 });
+
+/* Se ejecuta cada vez que el iframe de la tarja termina de cargar: toma el
+   codigo OT-OP-Lote del <meta> de la hoja y lo pone en el titulo del modal.
+   Si la hoja es la de "no disponible" (sin permiso o lote de otra sucursal) no
+   trae el meta y el titulo se queda sin numero, que es lo correcto. */
+function tarjaPalletCargada() {
+    var aux_cod = '';
+    try {
+        var doc = this.contentDocument || (this.contentWindow && this.contentWindow.document);
+        if (doc) {
+            var m = doc.querySelector('meta[name="lote-codigo"]');
+            aux_cod = m ? m.getAttribute('content') : '';
+        }
+    } catch (e) { aux_cod = ''; }
+    $('#modalTarjaId').text(aux_cod);
+}
 
 /* El boton "Ver tarja" del pie del modal de la etiqueta. Oculta la etiqueta y
    abre la tarja; al cerrar la tarja vuelve la etiqueta, sin perder el modal que
@@ -1862,6 +1888,9 @@ function imprimirTarjaPallet() {
    estaba abierto antes (la etiqueta, el detalle de CC, el que sea). */
 $(document).on('hidden.bs.modal', '#modalTarjaPallet', function () {
     $('#ifrTarjaPallet').attr('src', 'about:blank');
+    /* Sin esto, la siguiente tarja se abre mostrando el codigo de la anterior
+       durante el instante que tarda en cargar el iframe. */
+    $('#modalTarjaId').text('');
     var aux_ant = $("#venmodanttarja").val();
     if (aux_ant) {
         $("#venmodanttarja").val("");
