@@ -8,7 +8,13 @@ var tabla;
 $(document).ready(function () {
     $('.datepicker').datepicker({
         language: 'es', autoclose: true, clearBtn: true, todayHighlight: true
-    }).datepicker('setDate', new Date());
+    });
+    /* Solo la fecha HASTA arranca con hoy. La fecha DESDE se deja en blanco a
+       proposito, para que la pantalla muestre todo el historico hacia atras sin
+       que el usuario tenga que borrar una fecha que el no puso. El controlador
+       solo aplica el rango cuando LAS DOS vienen con valor (OpSeguimientoController
+       linea 44), asi que con DESDE vacia no filtra por fecha. */
+    $('#fechah').datepicker('setDate', new Date());
 
     $('.numerico-entero').numeric({ decimal: false, negative: false });
 

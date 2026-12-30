@@ -40,12 +40,34 @@ class OpSeguimientoController extends Controller
         $busquedaEspecifica = !empty($request->op_id) || !empty($request->ot_id)
                            || !empty($request->nv_id);
 
-        $condFecha = 'true';
-        if (!$busquedaEspecifica && !empty($request->fechad) && !empty($request->fechah)) {
-            $fd = date_format(date_create_from_format('d/m/Y', $request->fechad), 'Y-m-d') . ' 00:00:00';
-            $fh = date_format(date_create_from_format('d/m/Y', $request->fechah), 'Y-m-d') . ' 23:59:59';
-            $condFecha = "op.created_at >= '$fd' AND op.created_at <= '$fh'";
+        /* Cada extremo del rango se aplica POR SEPARADO, no "las dos o ninguna".
+           Antes se exigian ambas: si el usuario borraba una con la X del
+           datepicker, el filtro entero se caia y la pantalla devolvia todo el
+           historico, haciendole creer que su fecha se habia aplicado. Ahora la
+           pantalla arranca con la fecha Desde en blanco a proposito -para ver
+           todo hacia atras-, asi que poner solo una de las dos es el caso
+           normal, no la excepcion.
+
+           date_create_from_format() devuelve false con un valor malformado, y
+           date_format(false, ...) revienta: esta ruta es un GET y cualquiera con
+           el permiso puede escribir la fecha a mano en la URL. Por eso se
+           comprueba el objeto antes de usarlo. */
+        $condFechas = [];
+        if (!$busquedaEspecifica) {
+            if (!empty($request->fechad)) {
+                $auxFd = date_create_from_format('d/m/Y', $request->fechad);
+                if ($auxFd) {
+                    $condFechas[] = "op.created_at >= '" . date_format($auxFd, 'Y-m-d') . " 00:00:00'";
+                }
+            }
+            if (!empty($request->fechah)) {
+                $auxFh = date_create_from_format('d/m/Y', $request->fechah);
+                if ($auxFh) {
+                    $condFechas[] = "op.created_at <= '" . date_format($auxFh, 'Y-m-d') . " 23:59:59'";
+                }
+            }
         }
+        $condFecha = empty($condFechas) ? 'true' : implode(' AND ', $condFechas);
 
         $sql = "
             SELECT
