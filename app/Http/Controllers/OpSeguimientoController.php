@@ -22,10 +22,28 @@ class OpSeguimientoController extends Controller
 
     public function page(Request $request)
     {
-        can('listar-registro-produccion');
+        /* can(..., false) con respuesta propia en vez del abort(403) generico:
+           asi el mensaje es el de esta pantalla y la ruta sigue bien aunque
+           algun dia deje de llamarse por ajax (can() solo hace abort cuando
+           request()->ajax(); si no, hace redirect()->send(), que NO detiene la
+           ejecucion).
+           La respuesta se arma con datatables() y no con un json a mano: sin
+           draw/recordsTotal/recordsFiltered, DataTables pinta el pie como
+           "Mostrando NaN a NaN de NaN". */
+        if (can('listar-registro-produccion', false) !== true) {
+            return datatables([])->with(['error' => 'No tiene permiso para ver el seguimiento de OP.'])->toJson();
+        }
 
         $user = Usuario::findOrFail(auth()->id());
         $sucurArray = $user->sucursales->pluck('id')->toArray();
+
+        /* Sin sucursales, el WHERE quedaba como IN () y MySQL devolvia un error
+           de sintaxis: la pantalla se caia con un 500 en vez de salir vacia.
+           Pasa de verdad: hay un usuario sin sucursales asignadas. */
+        if (empty($sucurArray)) {
+            return datatables([])->toJson();
+        }
+
         $sucurcadena = implode(',', $sucurArray);
 
         // Filtros
@@ -168,7 +186,27 @@ class OpSeguimientoController extends Controller
         ";
 
         $datas = DB::select($sql);
-        return datatables($datas)->toJson();
+        /* Los 4 KPIs de la cabecera se calculan AQUI y no en el navegador.
+           El JS los sacaba de tabla.rows(), que con serverSide:true solo ve la
+           pagina que se esta mostrando: los numeros contaban 25 filas y no el
+           total, asi que "Total OP" mentia en cuanto habia mas de una pagina.
+           El servidor si tiene todas las filas -esta consulta no pagina en
+           MySQL-, de modo que contarlas aqui no cuesta una consulta mas. */
+        $kpi = ['total' => count($datas), 'completas' => 0, 'enproceso' => 0, 'pendientes' => 0];
+        foreach ($datas as $d) {
+            $auxEtapas    = (int) $d->num_etapas;
+            $auxCompletas = (int) $d->etapas_completadas;
+            if ($auxEtapas > 0 && $auxCompletas === $auxEtapas) {
+                $kpi['completas']++;
+            } elseif ($auxCompletas > 0 || (int) $d->etapas_parciales > 0) {
+                $kpi['enproceso']++;
+            }
+            if ((int) $d->pend_no_enviados > 0 || (int) $d->pend_esperando_sup > 0) {
+                $kpi['pendientes']++;
+            }
+        }
+
+        return datatables($datas)->with(['kpi' => $kpi])->toJson();
     }
 
     /**
@@ -181,8 +219,40 @@ class OpSeguimientoController extends Controller
      */
     public function etapasDetalle($op_id)
     {
-        can('listar-registro-produccion');
+        /* can(..., false) con respuesta propia en vez del abort(403) generico,
+           para que el error llegue como json con un mensaje de esta pantalla y
+           la ruta aguante que algun dia se abra fuera de un ajax. */
+        if (can('listar-registro-produccion', false) !== true) {
+            return response()->json(['error' => 'No tiene permiso para ver el detalle de la OP.'], 403);
+        }
+
         $op_id = intval($op_id);
+
+        /* Un permiso no abre TODAS las OP: el listado acota por
+           ot.sucursal_id IN (sucursales del usuario), pero este detalle entraba
+           solo por el op_id de la URL, asi que bastaba cambiar el numero para
+           leer la OP de otra sucursal, con su cliente, sus kilos y sus lotes.
+           Se comprueba UNA vez aqui y no en cada una de las tres consultas:
+           la pertenencia de la OP es la misma para las tres.
+           De paso cubre el IN () vacio: un usuario sin sucursales no entra. */
+        $aux_sucursales = Usuario::findOrFail(auth()->id())->sucursales->pluck('id')->toArray();
+        if (empty($aux_sucursales)) {
+            return response()->json(['error' => 'Su usuario no tiene sucursales asignadas.'], 403);
+        }
+        $aux_opSuya = DB::table('op')
+            ->join('otdet', 'otdet.id', '=', 'op.otdet_id')
+            ->join('ot', 'ot.id', '=', 'otdet.ot_id')
+            ->where('op.id', $op_id)
+            ->whereIn('ot.sucursal_id', $aux_sucursales)
+            /* Los mismos deleted_at que el listado, para que no se pueda abrir
+               el detalle de una OP borrada que la lista ya no muestra. */
+            ->whereNull('op.deleted_at')
+            ->whereNull('otdet.deleted_at')
+            ->whereNull('ot.deleted_at')
+            ->exists();
+        if (!$aux_opSuya) {
+            return response()->json(['error' => 'Esta OP no pertenece a sus sucursales.'], 403);
+        }
 
         // 1. Resumen por etapa (opdet)
         $etapas = DB::select("

@@ -12,8 +12,8 @@ $(document).ready(function () {
     /* Solo la fecha HASTA arranca con hoy. La fecha DESDE se deja en blanco a
        proposito, para que la pantalla muestre todo el historico hacia atras sin
        que el usuario tenga que borrar una fecha que el no puso. El controlador
-       solo aplica el rango cuando LAS DOS vienen con valor (OpSeguimientoController
-       linea 44), asi que con DESDE vacia no filtra por fecha. */
+       aplica cada extremo del rango por separado, asi que con DESDE vacia
+       simplemente no hay limite inferior. */
     $('#fechah').datepicker('setDate', new Date());
 
     $('.numerico-entero').numeric({ decimal: false, negative: false });
@@ -196,6 +196,22 @@ function construirTabla(url) {
 // ── KPIs ───────────────────────────────────────────────────────────────────────
 function actualizarKPIs() {
     if (!tabla) return;
+
+    /* Si la respuesta trae los KPIs, mandan ellos. Con serverSide:true
+       tabla.rows() solo contiene la pagina visible, asi que contar aqui daba
+       25 y no el total: "Total OP" mentia en cuanto habia mas de una pagina.
+       El servidor los calcula sobre todas las filas. */
+    var aux_json = (typeof tabla.ajax === 'object' && tabla.ajax.json) ? tabla.ajax.json() : null;
+    if (aux_json && aux_json.kpi) {
+        $('#kpi-total').text(aux_json.kpi.total);
+        $('#kpi-completas').text(aux_json.kpi.completas);
+        $('#kpi-parciales').text(aux_json.kpi.enproceso);
+        $('#kpi-pendientes').text(aux_json.kpi.pendientes);
+        return;
+    }
+
+    /* Sin KPIs en la respuesta -la tabla vacia del arranque, sin ajax- se
+       cuenta lo que hay en pantalla, que es todo lo que hay. */
     var rows = tabla.rows({ search: 'applied' }).data();
     var total = rows.length, completas = 0, enProceso = 0, conPendientes = 0;
     rows.each(function (d) {
