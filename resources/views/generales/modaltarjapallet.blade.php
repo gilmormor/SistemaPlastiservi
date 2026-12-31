@@ -27,7 +27,7 @@
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
                 <h4 class="modal-title" style="font-size:14px;">
-                    <i class="fa fa-file-text-o"></i>&nbsp; Tarja de pallet &mdash; Lote <span id="modalTarjaId"></span>
+                    <i class="fa fa-file-text-o"></i>&nbsp; Registro Control de Entrega y Recepci&oacute;n Producto &mdash; Lote <span id="modalTarjaId"></span>
                 </h4>
             </div>
             <div class="modal-body modal-tarja-cuerpo" style="padding:0; height:70vh; overflow:auto; background:#525659;">

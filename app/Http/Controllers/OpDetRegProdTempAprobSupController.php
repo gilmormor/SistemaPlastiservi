@@ -1244,14 +1244,13 @@ class OpDetRegProdTempAprobSupController extends Controller
         }
 
         $etapaNombre   = $apsuc->etapaprod->nombre ?? '—';
-        $empresaNombre = optional(Empresa::first())->nombre ?? '';
         $aptoAlimento  = MateriaPrima::textoAptoAlimentoPorProducto($produccion->producto_id);
 
         return view('opdetregprodtempaprobsup.tarja-pallet', compact(
             'produccion', 'opdet', 'op', 'otdet', 'ot',
             'campos', 'etapaNombre', 'productoNombre', 'producto_id',
             'clienteNombre', 'clienteRut',
-            'empresaNombre', 'aptoAlimento'
+            'aptoAlimento'
         ));
     }
 

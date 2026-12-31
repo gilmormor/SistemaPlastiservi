@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tarja de Pallet — Lote {{ $produccion->codigo }}</title>
+    <title>Registro Control de Entrega y Recepción Producto — Lote {{ $produccion->codigo }}</title>
     {{-- El codigo OT-OP-Lote viaja en un <meta> para que el titulo del modal
          que contiene este iframe muestre "2-2-11" y no el id del registro. Es
          el mismo mecanismo que usa la etiqueta de etapa: la hoja declara su
@@ -33,7 +33,12 @@
         .cab { display: table; width: 100%; border-bottom: 3px solid #000; padding-bottom: 3mm; margin-bottom: 4mm; }
         .cab-izq { display: table-cell; vertical-align: top; }
         .cab-der { display: table-cell; vertical-align: top; text-align: right; width: 32mm; }
-        .cab h1 { font-size: 20pt; letter-spacing: 1px; text-transform: uppercase; line-height: 1.1; }
+        .cab h1 { font-size: 15pt; letter-spacing: 0; text-transform: uppercase; line-height: 1.15;
+                  padding-right: 4mm; }
+        /* height y no width: el logo es apaisado y asi no empuja al titulo.
+           print-color-adjust para que no salga lavado al imprimir. */
+        .cab .logo { height: 14mm; width: auto; display: block; margin-bottom: 2mm;
+                     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .cab .empresa { font-size: 10pt; font-weight: bold; text-transform: uppercase; }
         .cab .etapa { font-size: 12pt; margin-top: 1mm; }
 
@@ -61,7 +66,9 @@
 
         .apto { text-align: center; font-weight: bold; font-size: 11pt; padding: 2mm; border: 1px solid #000; margin-bottom: 5mm; }
 
-        .firmas { display: table; width: 100%; margin-top: 10mm; }
+        /* 30mm: hay que firmar a mano sobre la linea, y con 10mm el espacio
+           quedaba justo. */
+        .firmas { display: table; width: 100%; margin-top: 30mm; }
         .firma { display: table-cell; width: 50%; padding: 0 8mm; text-align: center; vertical-align: bottom; }
         /* line-height: el rotulo pasa a dos lineas (Nombre y Firma / Entrega
            Conforme) y sin esto quedaban pegadas. */
@@ -86,8 +93,13 @@
 
     <div class="cab">
         <div class="cab-izq">
-            @if($empresaNombre)<div class="empresa">{{ $empresaNombre }}</div>@endif
-            <h1>Tarja de Pallet</h1>
+            {{-- El mismo logo y la misma ruta que los reportes de nota de venta
+                 y solicitud de despacho: assets/$theme/dist/img. $theme lo
+                 comparte AppServiceProvider con View::share, asi que esta en
+                 toda vista. --}}
+            <img class="logo" src="{{ asset("assets/$theme/dist/img/LOGO-PLASTISERVI.png") }}" alt="Plastiservi">
+            {{-- El nombre de la empresa ya va en el logo, no se repite. --}}
+            <h1>Registro Control de Entrega y Recepción Producto</h1>
             <div class="etapa">Etapa: <strong>{{ $etapaNombre }}</strong></div>
         </div>
         <div class="cab-der">
@@ -239,7 +251,7 @@
     </div>
 
     <div class="pie">
-        Lote {{ $produccion->codigo }} · OpDet {{ $opdet->id }} · Impreso {{ date('d/m/Y H:i') }}
+        Impreso {{ date('d/m/Y H:i') }}
     </div>
 
 </div>
