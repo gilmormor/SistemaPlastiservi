@@ -146,8 +146,21 @@
              reconoce por `nombre` y no por la etiqueta: el nombre es la clave
              tecnica -la que usan las formulas- y la etiqueta se puede cambiar
              desde la pantalla de configuracion. --}}
-        @php $aux_kilosPuestos = false; @endphp
+        @php $aux_kilosPuestos = false; $aux_totalPuesto = false; @endphp
         @forelse($campos as $c)
+            {{-- Total Unidades se imprime desde el registro (cantprod) y no
+                 desde el campo configurado, para que este en toda tarja aunque
+                 la etapa no lo tenga. Es el mismo numero: ese campo tiene
+                 mapea_campo = cantprod, o sea que su valor ES cantprod. Se
+                 salta el campo para no decirlo dos veces. --}}
+            @if($c->nombre === 'total_unidades')
+                @php $aux_totalPuesto = true; @endphp
+                <tr>
+                    <th>{{ $c->etiqueta }}</th>
+                    <td>{{ number_format($produccion->cantprod, 0, ',', '.') }}@if($c->unidad)<span class="unidad">{{ $c->unidad }}</span>@endif</td>
+                </tr>
+                @continue
+            @endif
             {{-- Kilos Totales Neto va en su propia fila, justo ENCIMA de la
                  Tara. Se emite aqui, al llegar al campo de la tara, y no como
                  fila suelta al principio, para que las dos queden juntas sin
@@ -184,8 +197,9 @@
             <tr><th>Kilos Totales Neto</th>
                 <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td></tr>
             <tr><th>Tara</th><td>&nbsp;</td></tr>
-            <tr><th>Total Unidades</th><td>&nbsp;</td></tr>
-            @php $aux_kilosPuestos = true; @endphp
+            <tr><th>Total Unidades</th>
+                <td>{{ number_format($produccion->cantprod, 0, ',', '.') }}<span class="unidad">un</span></td></tr>
+            @php $aux_kilosPuestos = true; $aux_totalPuesto = true; @endphp
         @endforelse
         {{-- La etapa tiene campos, pero ninguno es la Tara: los kilos no pueden
              quedarse fuera de la hoja. --}}
@@ -193,6 +207,14 @@
             <tr>
                 <th>Kilos Totales Neto</th>
                 <td>{{ number_format($produccion->kgprod, 2, ',', '.') }}<span class="unidad">kg</span></td>
+            </tr>
+        @endif
+        {{-- La etapa tiene campos pero ninguno es Total Unidades: la cantidad
+             producida no puede faltar en la hoja. --}}
+        @if(!$aux_totalPuesto)
+            <tr>
+                <th>Total Unidades</th>
+                <td>{{ number_format($produccion->cantprod, 0, ',', '.') }}<span class="unidad">un</span></td>
             </tr>
         @endif
     </table>
