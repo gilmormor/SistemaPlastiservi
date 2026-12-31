@@ -125,7 +125,13 @@
                  dejar la celda vacia y que parezca un dato que falto. --}}
             {{-- El RUT delante del nombre: es lo que bodega y el cliente
                  cotejan en la recepcion. --}}
-            <td colspan="3">{{ $clienteNombre ? trim(($clienteRut ? $clienteRut . ' - ' : '') . $clienteNombre) : '(sin cliente — OT libre)' }}</td>
+            <td colspan="3">
+                @if($clienteNombre)
+                    @if($clienteRut)RUT: {{ substr($clienteRut, 0, -1) . '-' . substr($clienteRut, -1) }}&nbsp;&nbsp;@endif{{ $clienteNombre }}
+                @else
+                    (sin cliente — OT libre)
+                @endif
+            </td>
         </tr>
         <tr>
             <th>OT / OP</th>
