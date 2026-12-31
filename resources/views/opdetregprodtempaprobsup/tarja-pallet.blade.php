@@ -68,6 +68,12 @@
         .firma .linea { border-top: 1px solid #000; padding-top: 1.5mm; font-size: 9pt;
                         text-transform: uppercase; line-height: 1.45; }
 
+        /* No se puede seleccionar ni copiar: la tarja se imprime desde aqui,
+           no se pega en Word o Excel para imprimirla por fuera. Disuade, no
+           impide -el HTML sigue a la vista-, y no estorba al imprimir, que usa
+           la hoja tal cual. El -webkit- hace falta para Chrome. */
+        body { -webkit-user-select: none; -moz-user-select: none;
+               -ms-user-select: none; user-select: none; }
         .nota { margin-top: 8mm; font-size: 9pt; }
         .pie { margin-top: 6mm; font-size: 8pt; color: #555; text-align: center; }
 
@@ -237,6 +243,16 @@
     </div>
 
 </div>
+
+<script>
+    /* Acompanian al user-select del CSS: sin esto quedan Ctrl+C, el menu del
+       clic derecho ("Copiar") y el arrastre del texto. Igual que el CSS, esto
+       disuade: no sustituye a un permiso. No se toca Ctrl+P, que es como se
+       imprime la tarja. */
+    ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'].forEach(function (ev) {
+        document.addEventListener(ev, function (e) { e.preventDefault(); });
+    });
+</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
